@@ -7,6 +7,7 @@
 
 #include <SDL.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -3119,6 +3120,13 @@ void library_native_sort_next(void) {
   relist();
   state_save();
 }
+void library_native_set_sort(int s) {
+  if (s >= 0 && s < S_COUNT) {
+    sortBy = s;
+    relist();
+    state_save();
+  }
+}
 bool library_native_dark(void) { return settings.darkMode; }
 void library_native_toggle_dark(void) {
   settings.darkMode = !settings.darkMode;
@@ -3144,6 +3152,134 @@ void library_native_hide(int i) {
   if (i < 0 || i >= shownCount)
     return;
   games[shown[i]].hidden = true;
+  state_save();
+  relist();
+}
+bool library_native_rename(int i, const char *new_base) {
+  if (i < 0 || i >= shownCount || !new_base || !*new_base)
+    return false;
+  struct game *g = &games[shown[i]];
+  const char *slash = strrchr(g->path, '/');
+  const char *dot = strrchr(g->file, '.');
+  if (!slash || !dot)
+    return false;
+  char base[200];
+  snprintf(base, sizeof base, "%s", new_base);
+  for (char *p = base; *p; p++)
+    if (*p == '/' || *p == '\\' || *p == ':')
+      return false;
+  char path[PATH_MAX];
+  snprintf(path, sizeof path, "%.*s/%s%s", (int)(slash - g->path), g->path, base, dot);
+  if (!strcmp(path, g->path))
+    return true;
+  if (rename(g->path, path))
+    return false;
+  reloadWanted = true;
+  return true;
+}
+bool library_native_delete(int i) {
+  if (i < 0 || i >= shownCount)
+    return false;
+  if (unlink(games[shown[i]].path))
+    return false;
+  reloadWanted = true;
+  return true;
+}
+void library_native_set_search(const char *text) {
+  snprintf(search, sizeof search, "%s", text ? text : "");
+  selected = scroll = 0;
+  relist();
+}
+const char *library_native_search(void) { return search; }
+static char backupDir[PATH_MAX];
+static char backupNames[20][96];
+static char backupFiles[20][PATH_MAX];
+static int backupN, backupGame = -1;
+static int backup_cmp(const void *a, const void *b) {
+  return -strcmp(*(char *const *)a, *(char *const *)b);
+}
+static void backup_scan(int i) {
+  if (backupGame == i && backupN > 0)
+    return;
+  backupN = 0;
+  backupGame = i;
+  if (i < 0 || i >= shownCount)
+    return;
+  struct game *g = &games[shown[i]];
+  char sav[PATH_MAX * 2];
+  pd_save_path(savesDir, g->path, sav, sizeof sav);
+  const char *file = strrchr(sav, '/');
+  file = file ? file + 1 : sav;
+  const char *dot = strrchr(file, '.');
+  char stem[512];
+  snprintf(stem, sizeof stem, "%.*s.backup-", dot && dot != file ? (int)(dot - file) : (int)strlen(file), file);
+  snprintf(backupDir, sizeof backupDir, "%s/pokedaisy-backups", savesDir);
+  char *list[64];
+  int n = 0;
+  DIR *d = opendir(backupDir);
+  for (struct dirent *e; d && (e = readdir(d)) && n < 64;)
+    if (!strncmp(e->d_name, stem, strlen(stem)) && !strstr(e->d_name, ".tmp"))
+      list[n++] = strdup(e->d_name);
+  if (d)
+    closedir(d);
+  qsort(list, n, sizeof *list, backup_cmp);
+  for (int k = 0; k < n && backupN < 20; k++) {
+    snprintf(backupFiles[backupN], sizeof backupFiles[backupN], "%s/%s", backupDir, list[k]);
+    snprintf(backupNames[backupN], sizeof backupNames[backupN], "%s", list[k] + strlen(stem));
+    backupN++;
+  }
+  for (int k = 0; k < n; k++)
+    free(list[k]);
+}
+int library_native_backup_count(int i) {
+  backup_scan(i);
+  return backupN;
+}
+const char *library_native_backup_name(int i, int idx) {
+  backup_scan(i);
+  return idx >= 0 && idx < backupN ? backupNames[idx] : "";
+}
+bool library_native_restore_backup(int i, int idx) {
+  backup_scan(i);
+  if (idx < 0 || idx >= backupN)
+    return false;
+  struct game *g = &games[shown[i]];
+  char sav[PATH_MAX * 2];
+  pd_save_path(savesDir, g->path, sav, sizeof sav);
+  FILE *in = fopen(backupFiles[idx], "rb"), *out = in ? fopen(sav, "wb") : NULL;
+  if (!in || !out) {
+    if (in)
+      fclose(in);
+    if (out)
+      fclose(out);
+    return false;
+  }
+  unsigned char buf[64 * 1024];
+  size_t n;
+  bool ok = true;
+  while ((n = fread(buf, 1, sizeof buf, in)) > 0)
+    if (fwrite(buf, 1, n, out) != n) {
+      ok = false;
+      break;
+    }
+  fclose(in);
+  if (fclose(out))
+    ok = false;
+  if (ok) {
+    g->hasSave = true;
+    backupGame = -1;
+  }
+  return ok;
+}
+int library_native_hidden_count(void) {
+  int n = 0;
+  for (int i = 0; i < gameCount; i++)
+    n += games[i].hidden;
+  return n;
+}
+void library_native_show_hidden(void) {
+  for (int i = 0; i < gameCount; i++)
+    games[i].hidden = false;
   state_save();
   relist();
 }

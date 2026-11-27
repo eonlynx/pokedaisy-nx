@@ -7,8 +7,9 @@ reference screenshots.
 
 ## Hito 1 (current native launcher)
 
-- [x] Full-width rounded top bar with flower, `POKéDAISY`, six line-icon buttons
-      in the Android order (sort, search, list/grid, add, refresh, help).
+- [x] Full-width rounded top bar with flower, `POKéDAISY`, five line-icon buttons
+      that work on Horizon: sort, search, list/grid, refresh, help. The Android
+      `+` is omitted until a real Horizon file picker exists.
 - [x] Filter pills with counts: ALL, FAVORITES, RECENT, GB, GBC, GBA, DS, HACKS,
       each in its Android colour, with star/clock icons.
 - [x] List view: cover thumb, large title, secondary path, three-dot menu,
@@ -19,18 +20,35 @@ reference screenshots.
 - [x] Floating `A OPEN / B OPTIONS / Y SETTINGS` legend.
 - [x] Native 1280x720 / 1920x1080 canvas, TTF PixelSmall/PixelOperator, cached
       glass panels, HID touch and controller input.
-- [x] Game options menu in the Android `romMenuItems` order and conditions:
-      FAVORITE/UNFAVORITE, INFO, RENAME, REPLACE COVER, SET COVER, RESET COVER,
-      LINK PLAY, LOAD SAVE, RESTORE BACKUP, SAVE EDITOR, SAVE FOLDER, CHEATS,
-      HIDE, DELETE. It opens with B, the `⋮` button, or a ~400 ms touch hold;
-      closes with B/outside; D-pad/stick + A and touch selection.
-- [x] FAVORITE/UNFAVORITE, INFO and HIDE are wired to the C backend.
-- [ ] The remaining game-menu actions need their C implementations
-      (renaming, file pickers/covers, backups, save editor, cheats, link play,
-      delete): they currently say "Not available on Switch yet".
-- [ ] Search dialog/strip: the header search button is present, text entry is
-      not wired yet.
-- [ ] Settings pages beyond the theme selector.
+- [x] Sort selector (NAME / LAST PLAYED), matching Android's sort picker.
+- [x] Search through the Switch `Swkbd`, wired to `library_native_set_search`
+      and the real filtered game list.
+- [x] Game options menu with only actions that have a real backend:
+      FAVORITE/UNFAVORITE, INFO, RENAME, RESTORE BACKUP, HIDE, DELETE.
+      Opens with B, the `⋮` button, or a ~400 ms touch hold; closes with B or
+      outside; D-pad/stick + A and touch selection.
+- [x] RENAME and SEARCH use the native Switch `Swkbd`.
+- [x] DELETE asks for confirmation and removes the ROM file.
+- [x] RESTORE BACKUP lists the real `pokedaisy-backups` files and restores one.
+- [x] HIDE removes the game from the list; HIDDEN GAMES > SHOW ALL in the
+      launcher settings restores them.
+- [x] SETTINGS overlay exposes THEME/DARK MODE and HIDDEN GAMES (when any).
+- [ ] The other Android game-menu entries are not shown because their backend
+      is Android-only or not implemented on Switch: REPLACE/SET/RESET COVER,
+      LINK PLAY, LOAD SAVE, SAVE EDITOR, SAVE FOLDER, CHEATS, ADD TO HOME.
+- [ ] TOOLS (PATCH A ROM, LINK PLAY, SAVE EDITOR, TRADE SAVES, PAL PARK,
+      POKÉ TRANSFER, COLLECTION, SPRITE PACK) is not shown: none has a Switch
+      backend yet.
+- [ ] The full Android Settings pages (emulator/Companion, shaders, HUD, touch,
+      controls, achievements, coop) belong to the in-game Companion on Switch;
+      they are not duplicated in the launcher.
+- [ ] NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED badges.
+- [ ] Touch drag scrolling and momentum; current: tap + wheel/buttons.
+- [ ] Animated DaisyBackdrop petals/blobs; current: cached static art.
+- [ ] Launcher media page from the dual-screen launcher: fanart/screenshot
+      background, logo, box art, screenshot/video, facts, story auto-scroll.
+- [ ] ScreenScraper media/sign-in (optional on Switch; local covers first).
+- [ ] Haptics/click sounds.
 - [ ] NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED badges.
 - [ ] Add games / file picker on Switch (the Android document picker has no
       direct Horizon equivalent).

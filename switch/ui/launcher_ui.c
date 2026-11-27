@@ -32,15 +32,15 @@
 /* ---- palette: OptionColors / DaisyBackdrop / CategoryArt, from app/ ---- */
 typedef struct {
   uint32_t page_top, page_bottom;
-  uint32_t panel, panel_alt, border, text, muted, selected_fill, accent, shadow;
+  uint32_t panel, panel_alt, border, text, muted, selected_fill, accent, danger, shadow;
   uint32_t blob[3];
 } Palette;
 
 static const Palette LIGHT = {
-    0xFBFAFE, 0xF2EEF8, 0xFFFFFF, 0xF4F2F8, 0xD8D4E3, 0x3A3A44, 0x7C7C88, 0xFFF9EC, 0xFFB238, 0xD6D6CE,
+    0xFBFAFE, 0xF2EEF8, 0xFFFFFF, 0xF4F2F8, 0xD8D4E3, 0x3A3A44, 0x7C7C88, 0xFFF9EC, 0xFFB238, 0xCB0707, 0xD6D6CE,
     {0xFFD2CC, 0xFFF0B0, 0xD6E2FF}};
 static const Palette DARK = {
-    0x171925, 0x0E1016, 0x1D2128, 0x242A35, 0x3A4150, 0xE3E6EC, 0x8F95A3, 0x2A2F3A, 0xFFB238, 0x0B0D11,
+    0x171925, 0x0E1016, 0x1D2128, 0x242A35, 0x3A4150, 0xE3E6EC, 0x8F95A3, 0x2A2F3A, 0xFFB238, 0xFF6A5C, 0x0B0D11,
     {0x6A2F45, 0x6A4418, 0x233A7A}};
 
 static const uint32_t PILL_COLOR[8] = {0x4A5670, 0xE0A010, 0x2F7FD8, 0x8A8A94,
@@ -64,9 +64,10 @@ static int touchCard;
 static char notice[160];
 static Uint32 noticeUntil;
 static bool infoOpen;
+static bool deleteOpen, backupOpen, sortOpen;
+static int deleteSel, backupSel, backupN, sortSel;
 enum {
-  MA_FAVORITE, MA_INFO, MA_RENAME, MA_REPLACE, MA_SET_COVER, MA_RESET_COVER, MA_LINK, MA_LOAD_SAVE,
-  MA_RESTORE, MA_SAVE_EDITOR, MA_SAVE_FOLDER, MA_CHEATS, MA_HIDE, MA_DELETE
+  MA_FAVORITE, MA_INFO, MA_RENAME, MA_RESTORE, MA_HIDE, MA_DELETE
 };
 struct MenuEntry { const char *label; int action; bool enabled; };
 static struct MenuEntry menu[16];
@@ -250,6 +251,18 @@ static int text_width(const char *text, int font, int px) {
   int w = 0, h = 0;
   return TTF_SizeUTF8(f, text, &w, &h) == 0 ? w : 0;
 }
+static bool keyboard_text(const char *header, const char *initial, char *out, size_t outsz) {
+  SwkbdConfig kbd;
+  if (R_FAILED(swkbdCreate(&kbd, 0)))
+    return false;
+  swkbdConfigSetHeaderText(&kbd, header);
+  swkbdConfigSetInitialText(&kbd, initial ? initial : "");
+  swkbdConfigSetStringLenMax(&kbd, (u32)(outsz - 1));
+  swkbdConfigSetType(&kbd, SwkbdType_Normal);
+  Result rc = swkbdShow(&kbd, out, outsz);
+  swkbdClose(&kbd);
+  return R_SUCCEEDED(rc);
+}
 static void text_blit(struct pd_canvas *c, SDL_Surface *s, int x, int y) {
   if (!s)
     return;
@@ -429,7 +442,7 @@ static void layout(void) {
 }
 static void header_rect(int i, int *x, int *y, int *w, int *h) {
   layout();
-  int rx = L.header_x + L.header_w - L.margin - 6 * L.btn - 5 * L.btn_gap;
+  int rx = L.header_x + L.header_w - L.margin - 5 * L.btn - 4 * L.btn_gap;
   *x = rx + i * (L.btn + L.btn_gap);
   *y = L.header_y + (L.header_h - L.btn) / 2;
   *w = L.btn;
@@ -505,11 +518,6 @@ static void icon_grid(struct pd_canvas *c, int cx, int cy, int s, uint32_t col) 
     for (int x = 0; x < 2; x++)
       round_fill(c, cx - s / 2 + x * (q + g), cy - s / 2 + y * (q + g), q, q, 2 * ui, col, 255);
 }
-static void icon_plus(struct pd_canvas *c, int cx, int cy, int s, uint32_t col) {
-  int t = s / 5;
-  round_fill(c, cx - s / 2, cy - t / 2, s, t, t / 2, col, 255);
-  round_fill(c, cx - t / 2, cy - s / 2, t, s, t / 2, col, 255);
-}
 static void icon_refresh(struct pd_canvas *c, int cx, int cy, int s, uint32_t col) {
   int r = s / 2 - 2 * ui;
   stroke_circle(c, cx, cy, r, 2 * ui, col, 255);
@@ -518,15 +526,6 @@ static void icon_refresh(struct pd_canvas *c, int cx, int cy, int s, uint32_t co
 static void icon_help(struct pd_canvas *c, int cx, int cy, int s, uint32_t col) {
   stroke_circle(c, cx, cy, s / 2 - 2 * ui, 2 * ui, col, 255);
   text_draw(c, cx, cy - s / 3, "?", 0, s / 2, col, 0xFFFFFFFFu, 1);
-}
-static void icon_gear(struct pd_canvas *c, int cx, int cy, int s, uint32_t col) {
-  int r = s / 2 - 3 * ui;
-  stroke_circle(c, cx, cy, r, 2 * ui, col, 255);
-  for (int k = 0; k < 8; k++) {
-    float a = (float)k * (float)M_PI / 4;
-    int x = cx + (int)(cosf(a) * (r + 3 * ui)), y = cy + (int)(sinf(a) * (r + 3 * ui));
-    fill_circle(c, x, y, 2 * ui, col, 255);
-  }
 }
 static void icon_star(struct pd_canvas *c, int cx, int cy, int s, uint32_t col) {
   int r = s / 2;
@@ -557,8 +556,7 @@ static void draw_button_icon(struct pd_canvas *c, int i, int cx, int cy, int s, 
   case 0: icon_sort(c, cx, cy, s, col); break;
   case 1: icon_search(c, cx, cy, s, col); break;
   case 2: icon_grid(c, cx, cy, s, col); break;
-  case 3: icon_plus(c, cx, cy, s, col); break;
-  case 4: icon_refresh(c, cx, cy, s, col); break;
+  case 3: icon_refresh(c, cx, cy, s, col); break;
   default: icon_help(c, cx, cy, s, col); break;
   }
 }
@@ -631,9 +629,15 @@ static void draw_header(struct pd_canvas *c) {
   layout();
   glass_panel(c, L.header_x, L.header_y, L.header_w, L.header_h, 14 * ui, p->border, p->panel, false);
   draw_flower(c, L.header_x + 18 * ui, L.header_y + L.header_h / 2, 5 * ui, library_native_dark());
-  text_draw(c, L.header_x + 32 * ui, L.header_y + (L.header_h - 15 * ui) / 2, "POKéDAISY", 1, 15 * ui, p->text,
-            p->shadow, 0);
-  for (int i = 0; i < 6; i++) {
+  char title[96];
+  const char *q = library_native_search();
+  if (q && *q)
+    snprintf(title, sizeof title, "SEARCH: %s", q);
+  else
+    snprintf(title, sizeof title, "POKéDAISY");
+  text_fit(c, L.header_x + 32 * ui, L.header_y + (L.header_h - 15 * ui) / 2, L.header_w - 32 * ui - 5 * L.btn - 4 * L.btn_gap - 30 * ui,
+           title, 1, 15 * ui, p->text, p->shadow);
+  for (int i = 0; i < 5; i++) {
     int x, y, w, h;
     header_rect(i, &x, &y, &w, &h);
     uint32_t border = (focus == 2 && headerSel == i) ? p->accent : p->border;
@@ -742,6 +746,9 @@ static void draw_notice(struct pd_canvas *c) {
 }
 static void draw_options(struct pd_canvas *c);
 static void draw_info(struct pd_canvas *c);
+static void draw_delete(struct pd_canvas *c);
+static void draw_backup(struct pd_canvas *c);
+static void draw_sort(struct pd_canvas *c);
 static void draw_settings(struct pd_canvas *c);
 
 /* ---- frame ---- */
@@ -808,6 +815,12 @@ static void render_frame(void) {
     draw_options(&fc);
   if (infoOpen)
     draw_info(&fc);
+  if (deleteOpen)
+    draw_delete(&fc);
+  if (backupOpen)
+    draw_backup(&fc);
+  if (sortOpen)
+    draw_sort(&fc);
   if (settingsOpen)
     draw_settings(&fc);
   dirty = false;
@@ -846,32 +859,17 @@ static void draw_overlay_base(struct pd_canvas *c, const char *title, const char
   if (rowY)
     *rowY = y + 46 * ui;
 }
-static bool ext_is(const char *file, const char *ext) {
-  const char *d = file ? strrchr(file, '.') : NULL;
-  return d && !strcasecmp(d + 1, ext);
-}
 static void build_menu(void) {
   menuN = 0;
   const struct library_native_game *g = library_native_at(sel);
   if (!g)
     return;
-  bool gb = ext_is(g->file, "gb"), gbc = ext_is(g->file, "gbc"), nds = ext_is(g->file, "nds");
   menu[menuN++] = (struct MenuEntry){g->favorite ? "UNFAVORITE" : "FAVORITE", MA_FAVORITE, true};
   menu[menuN++] = (struct MenuEntry){"INFO", MA_INFO, true};
-  menu[menuN++] = (struct MenuEntry){"RENAME", MA_RENAME, false};
-  menu[menuN++] = (struct MenuEntry){"REPLACE COVER", MA_REPLACE, false};
-  menu[menuN++] = (struct MenuEntry){"SET COVER", MA_SET_COVER, false};
-  menu[menuN++] = (struct MenuEntry){"RESET COVER", MA_RESET_COVER, false};
-  if (!gb && !gbc && !nds)
-    menu[menuN++] = (struct MenuEntry){"LINK PLAY", MA_LINK, false};
-  menu[menuN++] = (struct MenuEntry){"LOAD SAVE", MA_LOAD_SAVE, false};
-  menu[menuN++] = (struct MenuEntry){"RESTORE BACKUP", MA_RESTORE, false};
-  if (!gb && !gbc && !nds)
-    menu[menuN++] = (struct MenuEntry){"SAVE EDITOR", MA_SAVE_EDITOR, false};
-  menu[menuN++] = (struct MenuEntry){"SAVE FOLDER", MA_SAVE_FOLDER, false};
-  menu[menuN++] = (struct MenuEntry){"CHEATS", MA_CHEATS, false};
+  menu[menuN++] = (struct MenuEntry){"RENAME", MA_RENAME, true};
+  menu[menuN++] = (struct MenuEntry){"RESTORE BACKUP", MA_RESTORE, true};
   menu[menuN++] = (struct MenuEntry){"HIDE", MA_HIDE, true};
-  menu[menuN++] = (struct MenuEntry){"DELETE", MA_DELETE, false};
+  menu[menuN++] = (struct MenuEntry){"DELETE", MA_DELETE, true};
 }
 static void options_layout(int *px, int *py, int *pw, int *ph, int *cols, int *rows, int *itemW, int *itemH) {
   layout();
@@ -903,49 +901,18 @@ static void menu_icon(struct pd_canvas *c, int action, int cx, int cy, int s, ui
     line(c, cx - s / 3, cy + s / 3, cx + s / 3, cy - s / 3, 2 * ui, col, 255);
     fill_tri(c, cx + s / 3, cy - s / 3, cx + s / 2, cy - s / 2, cx + s / 4, cy - s / 6, col, 255);
     break;
-  case MA_REPLACE: icon_search(c, cx, cy, s, col); break;
-  case MA_SET_COVER:
-    round_stroke(c, cx - s / 2, cy - s / 3, s, 2 * s / 3, 3 * ui, 2 * ui, col, 255);
-    fill_circle(c, cx - s / 6, cy - s / 8, ui + 1, col, 255);
-    line(c, cx - s / 2, cy + s / 3, cx, cy - s / 8, 2 * ui, col, 255);
-    line(c, cx, cy - s / 8, cx + s / 2, cy + s / 3, 2 * ui, col, 255);
-    break;
-  case MA_RESET_COVER: icon_refresh(c, cx, cy, s, col); break;
-  case MA_LINK:
-    stroke_circle(c, cx - s / 6, cy, s / 3, 2 * ui, col, 255);
-    stroke_circle(c, cx + s / 6, cy, s / 3, 2 * ui, col, 255);
-    break;
-  case MA_LOAD_SAVE:
-    round_stroke(c, cx - s / 2, cy - s / 2, s, s, 3 * ui, 2 * ui, col, 255);
-    line(c, cx, cy + s / 4, cx, cy - s / 4, 2 * ui, col, 255);
-    fill_tri(c, cx - s / 5, cy - s / 8, cx + s / 5, cy - s / 8, cx, cy - s / 2, col, 255);
-    break;
   case MA_RESTORE: icon_clock(c, cx, cy, s, col); break;
-  case MA_SAVE_EDITOR:
-    round_stroke(c, cx - s / 2, cy - s / 3, s, 2 * s / 3, 3 * ui, 2 * ui, col, 255);
-    line(c, cx - s / 3, cy - s / 6, cx + s / 3, cy - s / 6, 2, col, 255);
-    line(c, cx - s / 3, cy + s / 8, cx + s / 3, cy + s / 8, 2, col, 255);
-    break;
-  case MA_SAVE_FOLDER:
-    round_fill(c, cx - s / 2, cy - s / 3, s / 2, s / 4, 2 * ui, col, 255);
-    round_stroke(c, cx - s / 2, cy - s / 6, s, s / 2, 3 * ui, 2 * ui, col, 255);
-    break;
-  case MA_CHEATS:
-    line(c, cx - s / 3, cy - s / 3, cx - s / 2, cy, 2 * ui, col, 255);
-    line(c, cx - s / 2, cy, cx - s / 3, cy + s / 3, 2 * ui, col, 255);
-    line(c, cx + s / 3, cy - s / 3, cx + s / 2, cy, 2 * ui, col, 255);
-    line(c, cx + s / 2, cy, cx + s / 3, cy + s / 3, 2 * ui, col, 255);
-    break;
   case MA_HIDE:
     stroke_circle(c, cx, cy, s / 3, 2 * ui, col, 255);
     fill_circle(c, cx, cy, ui + 1, col, 255);
     line(c, cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2, 2 * ui, col, 255);
     break;
-  default:
+  case MA_DELETE:
     round_stroke(c, cx - s / 3, cy - s / 3, 2 * s / 3, 2 * s / 3, 2 * ui, 2 * ui, col, 255);
     line(c, cx - s / 4, cy - s / 3, cx - s / 4, cy + s / 3, 2 * ui, col, 255);
     line(c, cx + s / 4, cy - s / 3, cx + s / 4, cy + s / 3, 2 * ui, col, 255);
     break;
+  default: break;
   }
 }
 static void draw_options(struct pd_canvas *c) {
@@ -997,12 +964,83 @@ static void draw_info(struct pd_canvas *c) {
   text_draw(c, x + 18 * ui, y + 96 * ui, line, 0, 8 * ui, p->muted, 0xFFFFFFFFu, 0);
   text_draw(c, x + 18 * ui, y + h - 24 * ui, "B / A CLOSE", 0, 7 * ui, p->accent, p->shadow, 0);
 }
+static void draw_delete(struct pd_canvas *c) {
+  const Palette *p = library_native_dark() ? &DARK : &LIGHT;
+  const struct library_native_game *g = library_native_at(sel);
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++)
+      blend(c, x, y, 0x000000, 120);
+  int w = 430 * ui, h = 120 * ui, x = (W - w) / 2, y = (H - h) / 2;
+  glass_panel(c, x, y, w, h, 14 * ui, p->border, p->panel, false);
+  text_draw(c, x + 18 * ui, y + 14 * ui, "DELETE GAME?", 1, 11 * ui, p->danger, p->shadow, 0);
+  text_fit(c, x + 18 * ui, y + 40 * ui, w - 36 * ui, g ? g->title : "", 0, 9 * ui, p->text, p->shadow);
+  const char *rows[2] = {"DELETE", "CANCEL"};
+  for (int i = 0; i < 2; i++) {
+    int ry = y + 70 * ui + i * 20 * ui;
+    if (i == deleteSel)
+      round_fill(c, x + 12 * ui, ry - 2 * ui, w - 24 * ui, 18 * ui, 6 * ui, p->selected_fill, 255);
+    text_draw(c, x + 24 * ui, ry, rows[i], 0, 8 * ui, i == 0 ? p->danger : p->text, p->shadow, 0);
+  }
+}
+static void draw_backup(struct pd_canvas *c) {
+  const Palette *p = library_native_dark() ? &DARK : &LIGHT;
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++)
+      blend(c, x, y, 0x000000, 120);
+  int entries = backupN > 10 ? 10 : backupN;
+  int w = 520 * ui, h = (entries ? entries : 1) * 18 * ui + 56 * ui;
+  int x = (W - w) / 2, y = (H - h) / 2;
+  glass_panel(c, x, y, w, h, 14 * ui, p->border, p->panel, false);
+  text_draw(c, x + 18 * ui, y + 14 * ui, "RESTORE BACKUP", 1, 11 * ui, p->text, p->shadow, 0);
+  if (!backupN)
+    text_draw(c, x + 18 * ui, y + 44 * ui, "NO BACKUPS YET", 0, 8 * ui, p->muted, p->shadow, 0);
+  for (int i = 0; i < entries; i++) {
+    int ry = y + 40 * ui + i * 18 * ui;
+    if (i == backupSel)
+      round_fill(c, x + 12 * ui, ry - 2 * ui, w - 24 * ui, 17 * ui, 5 * ui, p->selected_fill, 255);
+    text_fit(c, x + 24 * ui, ry, w - 48 * ui, library_native_backup_name(sel, i), 0, 7 * ui, p->text, p->shadow);
+  }
+  text_draw(c, x + 18 * ui, y + h - 20 * ui, "A RESTORE   B CLOSE", 0, 7 * ui, p->accent, p->shadow, 0);
+}
+static void draw_sort(struct pd_canvas *c) {
+  const Palette *p = library_native_dark() ? &DARK : &LIGHT;
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++)
+      blend(c, x, y, 0x000000, 120);
+  int w = 320 * ui, h = 92 * ui, x = (W - w) / 2, y = (H - h) / 2;
+  glass_panel(c, x, y, w, h, 14 * ui, p->border, p->panel, false);
+  text_draw(c, x + 18 * ui, y + 14 * ui, "SORT BY", 1, 11 * ui, p->text, p->shadow, 0);
+  const char *rows[2] = {"NAME", "LAST PLAYED"};
+  for (int i = 0; i < 2; i++) {
+    int ry = y + 44 * ui + i * 18 * ui;
+    if (i == sortSel)
+      round_fill(c, x + 12 * ui, ry - 2 * ui, w - 24 * ui, 16 * ui, 5 * ui, p->selected_fill, 255);
+    text_draw(c, x + 24 * ui, ry, rows[i], 0, 8 * ui, p->text, p->shadow, 0);
+  }
+}
 static void draw_settings(struct pd_canvas *c) {
   const Palette *p = library_native_dark() ? &DARK : &LIGHT;
-  const char *rows[2] = {"THEME", "CLOSE"};
-  const char *values[2] = {library_native_dark() ? "DARK" : "LIGHT", NULL};
+  const char *rows[3];
+  const char *values[3];
+  static char hiddenValue[32];
+  int n = 0;
+  rows[n] = "THEME";
+  values[n] = library_native_dark() ? "DARK" : "LIGHT";
+  n++;
+  int hidden = library_native_hidden_count();
+  if (hidden > 0) {
+    snprintf(hiddenValue, sizeof hiddenValue, "%d  SHOW ALL", hidden);
+    rows[n] = "HIDDEN GAMES";
+    values[n] = hiddenValue;
+    n++;
+  }
+  rows[n] = "CLOSE";
+  values[n] = NULL;
+  n++;
+  if (settingsSel >= n)
+    settingsSel = n - 1;
   (void)p;
-  draw_overlay_base(c, "LAUNCHER SETTINGS", rows, values, 2, settingsSel, NULL);
+  draw_overlay_base(c, "LAUNCHER SETTINGS", rows, values, n, settingsSel, NULL);
 }
 
 /* ---- input ---- */
@@ -1014,25 +1052,28 @@ static void set_notice(const char *text) {
 static void header_action(int i) {
   switch (i) {
   case 0:
-    library_native_sort_next();
-    set_notice(library_native_sort() ? "Sorted by last played" : "Sorted by name");
+    sortOpen = true;
+    sortSel = library_native_sort();
     break;
-  case 1:
-    set_notice("Search: connect a USB keyboard or use the next milestone");
+  case 1: {
+    char q[64];
+    if (keyboard_text("SEARCH GAMES", library_native_search(), q, sizeof q)) {
+      library_native_set_search(q);
+      sel = 0;
+      scroll = 0;
+    }
     break;
+  }
   case 2:
     library_native_toggle_grid();
     scroll = 0;
     break;
   case 3:
-    set_notice("Add games: put them in roms/ and press refresh");
-    break;
-  case 4:
     library_native_refresh();
     set_notice("Rescanning games...");
     break;
   default:
-    set_notice("A OPEN   B OPTIONS   X LIST/GRID   Y SETTINGS");
+    set_notice("A OPEN   B OPTIONS   Y SETTINGS");
     break;
   }
   dirty = true;
@@ -1055,23 +1096,56 @@ static void menu_action(void) {
     optionsOpen = false;
     infoOpen = true;
     break;
+  case MA_RENAME: {
+    const struct library_native_game *g = library_native_at(sel);
+    if (!g)
+      break;
+    char initial[200], out[200];
+    snprintf(initial, sizeof initial, "%s", g->file);
+    char *dot = strrchr(initial, '.');
+    if (dot)
+      *dot = 0;
+    if (keyboard_text("RENAME GAME", initial, out, sizeof out)) {
+      if (!library_native_rename(sel, out))
+        set_notice("Rename failed");
+      else
+        set_notice("Renamed");
+      optionsOpen = false;
+    }
+    break;
+  }
+  case MA_RESTORE:
+    backupN = library_native_backup_count(sel);
+    backupSel = 0;
+    backupOpen = true;
+    optionsOpen = false;
+    break;
   case MA_HIDE:
     library_native_hide(sel);
     optionsOpen = false;
     set_notice("Game hidden");
     break;
+  case MA_DELETE:
+    deleteOpen = true;
+    deleteSel = 1; // CANCEL
+    optionsOpen = false;
+    break;
   default:
     optionsOpen = false;
-    set_notice("Not available on Switch yet");
     break;
   }
   dirty = true;
 }
 static void setting_action(void) {
+  int hidden = library_native_hidden_count();
   if (settingsSel == 0) {
     library_native_toggle_dark();
     build_background();
     dirty = true;
+  } else if (hidden > 0 && settingsSel == 1) {
+    library_native_show_hidden();
+    settingsOpen = false;
+    set_notice("Hidden games are back");
   } else
     settingsOpen = false;
   dirty = true;
@@ -1083,6 +1157,53 @@ void launcher_ui_keys(unsigned down) {
   sel = library_native_selected();
   if (sel >= n)
     sel = n ? n - 1 : 0;
+  if (deleteOpen) {
+    if (down & LIB_B) {
+      deleteOpen = false;
+      dirty = true;
+    } else if (down & LIB_UP || down & LIB_DOWN) {
+      deleteSel ^= 1;
+      dirty = true;
+    } else if (down & LIB_A) {
+      bool ok = deleteSel == 0 && library_native_delete(sel);
+      deleteOpen = false;
+      set_notice(ok ? "Game deleted" : "Delete cancelled");
+    }
+    return;
+  }
+  if (backupOpen) {
+    if (down & LIB_B) {
+      backupOpen = false;
+      dirty = true;
+    } else if (down & LIB_UP) {
+      if (backupN)
+        backupSel = (backupSel + backupN - 1) % backupN;
+      dirty = true;
+    } else if (down & LIB_DOWN) {
+      if (backupN)
+        backupSel = (backupSel + 1) % backupN;
+      dirty = true;
+    } else if (down & LIB_A) {
+      bool ok = backupN > 0 && library_native_restore_backup(sel, backupSel);
+      backupOpen = false;
+      set_notice(ok ? "Save restored" : "No backup restored");
+    }
+    return;
+  }
+  if (sortOpen) {
+    if (down & LIB_B) {
+      sortOpen = false;
+      dirty = true;
+    } else if (down & LIB_UP || down & LIB_DOWN) {
+      sortSel ^= 1;
+      dirty = true;
+    } else if (down & LIB_A) {
+      library_native_set_sort(sortSel);
+      sortOpen = false;
+      set_notice(sortSel ? "Sorted by last played" : "Sorted by name");
+    }
+    return;
+  }
   if (infoOpen) {
     if (down & (LIB_B | LIB_A)) {
       infoOpen = false;
@@ -1108,14 +1229,15 @@ void launcher_ui_keys(unsigned down) {
     return;
   }
   if (settingsOpen) {
+    int rows = 2 + (library_native_hidden_count() > 0 ? 1 : 0);
     if (down & LIB_B) {
       settingsOpen = false;
       dirty = true;
     } else if (down & LIB_UP) {
-      settingsSel = (settingsSel + 1) % 2;
+      settingsSel = (settingsSel + rows - 1) % rows;
       dirty = true;
     } else if (down & LIB_DOWN) {
-      settingsSel = (settingsSel + 1) % 2;
+      settingsSel = (settingsSel + 1) % rows;
       dirty = true;
     } else if (down & LIB_A)
       setting_action();
@@ -1128,8 +1250,8 @@ void launcher_ui_keys(unsigned down) {
     return;
   }
   if (focus == 2) {
-    if (down & LIB_LEFT) headerSel = (headerSel + 5) % 6, dirty = true;
-    else if (down & LIB_RIGHT) headerSel = (headerSel + 1) % 6, dirty = true;
+    if (down & LIB_LEFT) headerSel = (headerSel + 4) % 5, dirty = true;
+    else if (down & LIB_RIGHT) headerSel = (headerSel + 1) % 5, dirty = true;
     else if (down & LIB_DOWN) focus = 1, dirty = true;
     else if (down & LIB_B) focus = 0, dirty = true;
     else if (down & LIB_A) header_action(headerSel);
@@ -1200,6 +1322,55 @@ void launcher_ui_pointer(int x, int y, bool click, int wheel) {
   if (!click)
     return;
   sel = library_native_selected();
+  if (deleteOpen) {
+    int w = 430 * ui, h = 120 * ui, bx = (W - w) / 2, by = (H - h) / 2;
+    for (int i = 0; i < 2; i++) {
+      int ry = by + 70 * ui + i * 20 * ui;
+      if (x >= bx + 12 * ui && x < bx + w - 12 * ui && y >= ry - 2 * ui && y < ry + 16 * ui) {
+        deleteSel = i;
+        if (i == 0) {
+          bool ok = library_native_delete(sel);
+          set_notice(ok ? "Game deleted" : "Delete failed");
+        }
+        deleteOpen = false;
+        return;
+      }
+    }
+    deleteOpen = false;
+    return;
+  }
+  if (backupOpen) {
+    int entries = backupN > 10 ? 10 : backupN;
+    int w = 520 * ui, h = (entries ? entries : 1) * 18 * ui + 56 * ui;
+    int bx = (W - w) / 2, by = (H - h) / 2;
+    for (int i = 0; i < entries; i++) {
+      int ry = by + 40 * ui + i * 18 * ui;
+      if (x >= bx + 12 * ui && x < bx + w - 12 * ui && y >= ry - 2 * ui && y < ry + 16 * ui) {
+        backupSel = i;
+        bool ok = library_native_restore_backup(sel, i);
+        backupOpen = false;
+        set_notice(ok ? "Save restored" : "No backup restored");
+        return;
+      }
+    }
+    backupOpen = false;
+    return;
+  }
+  if (sortOpen) {
+    int w = 320 * ui, h = 92 * ui, bx = (W - w) / 2, by = (H - h) / 2;
+    for (int i = 0; i < 2; i++) {
+      int ry = by + 44 * ui + i * 18 * ui;
+      if (x >= bx + 12 * ui && x < bx + w - 12 * ui && y >= ry - 2 * ui && y < ry + 16 * ui) {
+        sortSel = i;
+        library_native_set_sort(sortSel);
+        sortOpen = false;
+        set_notice(sortSel ? "Sorted by last played" : "Sorted by name");
+        return;
+      }
+    }
+    sortOpen = false;
+    return;
+  }
   if (infoOpen) {
     infoOpen = false;
     dirty = true;
@@ -1230,7 +1401,7 @@ void launcher_ui_pointer(int x, int y, bool click, int wheel) {
     return;
   }
   if (settingsOpen) {
-    int total = 2;
+    int total = 2 + (library_native_hidden_count() > 0 ? 1 : 0);
     int bx, by, bw, bh;
     overlay_row(0, total, &bx, &by, &bw, &bh);
     int ry = by + 46 * ui;
@@ -1244,7 +1415,7 @@ void launcher_ui_pointer(int x, int y, bool click, int wheel) {
     }
     return;
   }
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 5; i++) {
     int bx, by, bw, bh;
     header_rect(i, &bx, &by, &bw, &bh);
     if (x >= bx && x < bx + bw && y >= by && y < by + bh) {
@@ -1285,7 +1456,7 @@ void launcher_ui_pointer(int x, int y, bool click, int wheel) {
 void launcher_ui_hold(int x, int y, bool held) {
   if (!active)
     return;
-  if (optionsOpen || settingsOpen || infoOpen) {
+  if (optionsOpen || settingsOpen || infoOpen || deleteOpen || backupOpen || sortOpen) {
     touchWasDown = false;
     touchLong = false;
     return;
