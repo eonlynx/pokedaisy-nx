@@ -10,7 +10,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <signal.h>
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__SWITCH__)
 #include <spawn.h>
 #endif
 #include <stdio.h>
@@ -18,7 +18,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__SWITCH__)
 #include <sys/wait.h>
 #endif
 #include <time.h>
@@ -459,7 +459,7 @@ enum net {
  * library_close kills a running one, so quitting doesn't wait for a download. */
 static char curlConfig[PATH_MAX];
 static SDL_mutex *curlLock;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__SWITCH__)
 static pid_t curlPid;
 extern char **environ;
 
@@ -579,7 +579,8 @@ static void curl_kill(void) {
   SDL_UnlockMutex(curlLock);
 }
 #else
-/* No posix_spawn on Windows: local covers still show; SteamGridDB downloads wait for a port that can run curl. */
+/* No posix_spawn on Windows or the Switch: local covers still show; SteamGridDB downloads wait for a port that can run
+ * curl. */
 static bool curl_config_write(void) { return false; }
 static int curl_run(const char *const *args, char **out) {
   (void)args;

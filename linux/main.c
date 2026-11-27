@@ -11,7 +11,9 @@
 #include "pd_menu.h"
 #include <SDL.h>
 #include <dirent.h>
-#ifdef _WIN32
+#if defined(PD_STATIC_CORE)
+/* The core is linked into this executable: no dlopen and no .so beside the binary. */
+#elif defined(_WIN32)
 #include "win32_dl.h"
 #else
 #include <dlfcn.h>
@@ -33,8 +35,11 @@
 
 #include "library.h"
 
-/* The cores' file ending: dlopen'd .so objects on Linux, .dll on Windows. */
-#ifdef _WIN32
+/* The cores' file ending: dlopen'd .so objects on Linux, .dll on Windows; none when the core is linked in. */
+#if defined(PD_STATIC_CORE)
+#define PD_CORE_EXT ""
+#define PD_HOST_NAME "PokeDaisy Switch"
+#elif defined(_WIN32)
 #include "SDL_syswm.h"
 #include <windows.h>
 #define PD_CORE_EXT ".dll"
@@ -864,6 +869,50 @@ static struct {
   void *(*get_memory_data)(unsigned);
   size_t (*get_memory_size)(unsigned);
 } core;
+#ifdef PD_STATIC_CORE
+/* The linked core's entry points (libretro.h declares the types, not these). */
+extern void retro_init(void);
+extern void retro_deinit(void);
+extern void retro_set_environment(retro_environment_t);
+extern void retro_set_video_refresh(retro_video_refresh_t);
+extern void retro_set_audio_sample(retro_audio_sample_t);
+extern void retro_set_audio_sample_batch(retro_audio_sample_batch_t);
+extern void retro_set_input_poll(retro_input_poll_t);
+extern void retro_set_input_state(retro_input_state_t);
+extern void retro_get_system_info(struct retro_system_info *);
+extern void retro_get_system_av_info(struct retro_system_av_info *);
+extern bool retro_load_game(const struct retro_game_info *);
+extern void retro_unload_game(void);
+extern void retro_run(void);
+extern size_t retro_serialize_size(void);
+extern bool retro_serialize(void *, size_t);
+extern bool retro_unserialize(const void *, size_t);
+extern void *retro_get_memory_data(unsigned);
+extern size_t retro_get_memory_size(unsigned);
+
+static bool core_open(const char *path) {
+  (void)path;
+  core.init = retro_init;
+  core.deinit = retro_deinit;
+  core.set_environment = retro_set_environment;
+  core.set_video_refresh = retro_set_video_refresh;
+  core.set_audio_sample = retro_set_audio_sample;
+  core.set_audio_sample_batch = retro_set_audio_sample_batch;
+  core.set_input_poll = retro_set_input_poll;
+  core.set_input_state = retro_set_input_state;
+  core.get_system_info = retro_get_system_info;
+  core.get_system_av_info = retro_get_system_av_info;
+  core.load_game = retro_load_game;
+  core.unload_game = retro_unload_game;
+  core.run = retro_run;
+  core.serialize_size = retro_serialize_size;
+  core.serialize = retro_serialize;
+  core.unserialize = retro_unserialize;
+  core.get_memory_data = retro_get_memory_data;
+  core.get_memory_size = retro_get_memory_size;
+  return true;
+}
+#else
 static bool core_open(const char *path) {
   core.dl = dlopen(path, RTLD_NOW | RTLD_LOCAL);
   if (!core.dl) {
@@ -897,6 +946,14 @@ static bool core_open(const char *path) {
   SYM(get_memory_size, "retro_get_memory_size")
 #undef SYM
   return true;
+}
+#endif
+static void core_close(void) {
+#ifndef PD_STATIC_CORE
+  if (core.dl)
+    dlclose(core.dl);
+#endif
+  memset(&core, 0, sizeof core);
 }
 
 /* The core's options: their defaults as it declares them, and the panel this host has. */
@@ -1709,6 +1766,12 @@ static void settings_migrate(void) {
 }
 static const char *core_for(const char *path) {
   const char *ext = strrchr(path, '.');
+#ifdef PD_STATIC_CORE
+  /* One core is linked in: mGBA runs Game Boy, Game Boy Color and GBA. DS needs DSperate, absent from this build. */
+  if (ext && (!strcasecmp(ext, ".gba") || !strcasecmp(ext, ".gb") || !strcasecmp(ext, ".gbc")))
+    return "pokedaisy_gbc_libretro";
+  return NULL;
+#else
   if (ext && !strcasecmp(ext, ".gba"))
     return "pokedaisy_gba_libretro" PD_CORE_EXT;
   if (ext && (!strcasecmp(ext, ".gb") || !strcasecmp(ext, ".gbc")))
@@ -1716,6 +1779,7 @@ static const char *core_for(const char *path) {
   if (ext && !strcasecmp(ext, ".nds"))
     return "pokedaisy_ds_libretro" PD_CORE_EXT;
   return NULL;
+#endif
 }
 /* The game list shows the main Pokemon games only (the firmware's folders hold every other game too), told by the cart's
  * header: a GBA game code of FireRed / LeafGreen / Emerald / Ruby / Sapphire (the hacks keep theirs) or a hack's own,
@@ -1780,9 +1844,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
 #endif
   const char *coreName = core_for(path);
-  char corePath[PATH_MAX * 2];
+  char corePath[PATH_MAX * 2] = "";
+#ifndef PD_STATIC_CORE
   const char *dir = getenv("POCKET_CORE_DIR") ? getenv("POCKET_CORE_DIR") : exeDir;
   snprintf(corePath, sizeof corePath, "%s/%s", dir, coreName ? coreName : "");
+#endif
   if (!coreName || !core_open(corePath)) {
     appError = 1;
     notice(coreName ? "Core missing: put it beside " PD_HOST_NAME : "Unsupported ROM");
@@ -1794,7 +1860,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   unsigned char *rom = system.need_fullpath ? NULL : read_file(path, &romSize, 64u << 20);
   if (!system.need_fullpath && (!rom || romSize < 0x150)) {
     free(rom);
-    dlclose(core.dl);
+    core_close();
     appError = 1;
     notice("Cannot read ROM");
     return;
@@ -1830,7 +1896,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
   if (!save_backup(sav, backups)) {
     free(rom);
-    dlclose(core.dl);
+    core_close();
     appError = 1;
     notice("Save backup failed; game not opened");
     return;
@@ -1850,7 +1916,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   struct retro_game_info info = {path, rom, romSize, NULL};
   if (!core.load_game(&info)) {
     core.deinit();
-    dlclose(core.dl);
+    core_close();
     free(rom);
     appError = 1;
     notice("ROM load failed");
@@ -2237,8 +2303,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   rewind_clear();
   core.unload_game();
   core.deinit();
-  dlclose(core.dl);
-  memset(&core, 0, sizeof core);
+  core_close();
   free(rom);
   if (audio)
     SDL_ClearQueuedAudio(audio);
@@ -2460,7 +2525,7 @@ static void exe_dir(const char *argv0) {
   if (n > 0)
     p[n] = 0;
   else
-    snprintf(p, sizeof p, "%s", argv0);
+    snprintf(p, sizeof p, "%s", argv0 ? argv0 : ".");
   char *slash = strrchr(p, '/');
   if (slash)
     *slash = 0;
@@ -2476,6 +2541,9 @@ static void exe_dir(const char *argv0) {
 int main(int argc, char **argv) {
   const char *rom = NULL, *shot = NULL;
   int frames = 0;
+#ifdef __SWITCH__
+  root = "sdmc:/switch/pokedaisy"; // the SD card's app folder; --data still overrides it
+#endif
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--data") && i + 1 < argc)
       root = argv[++i];
@@ -2489,10 +2557,12 @@ int main(int argc, char **argv) {
       rom = argv[i];
   }
   exe_dir(argv[0]);
+#ifndef __SWITCH__ // no terminal signals on the console; quitting goes through the menu
   signal(SIGINT, stop);
   signal(SIGTERM, stop);
 #ifdef SIGHUP // a closed terminal or session: the save goes to the card like a quit (no SIGHUP on Windows)
   signal(SIGHUP, stop);
+#endif
 #endif
   pd_mkdir(root);
   char path[PATH_MAX * 2];
@@ -2504,7 +2574,13 @@ int main(int argc, char **argv) {
   snprintf(savesDir, sizeof savesDir, "%s/saves", root);
   snprintf(hostIni, sizeof hostIni, "%s/host.ini", root);
   host_load();
+#ifdef __SWITCH__
+  // SDL's names on the Switch pad are its printed labels (A right, B bottom): no Xbox-place swap. POCKET_FACE_LABELS=0
+  // still forces the swapped layout.
+  faceLabels = !(getenv("POCKET_FACE_LABELS") && !strcmp(getenv("POCKET_FACE_LABELS"), "0"));
+#else
   faceLabels = getenv("POCKET_FACE_LABELS") && !strcmp(getenv("POCKET_FACE_LABELS"), "1");
+#endif
   comboMenu = !(getenv("POCKET_MENU_COMBO") && !strcmp(getenv("POCKET_MENU_COMBO"), "off"));
   // A window manager can give another window the focus over the game (plorpOS's in-game menu on the GKD): the
   // controller has to keep reaching the host then.
@@ -2519,8 +2595,17 @@ int main(int argc, char **argv) {
   // screen keeping its shape, so a window there was letterboxed and EXPAND couldn't reach the edges.
   const char *desktop = getenv("XDG_CURRENT_DESKTOP");
   bool fullscreen = hostSet.fullscreen || getenv("POCKET_FULLSCREEN") != NULL || (desktop && strstr(desktop, "gamescope"));
-  if (fullscreen && SDL_GetCurrentDisplayMode(0, &display))
+#ifdef __SWITCH__
+  fullscreen = true; // one screen, and the app is it
+#endif
+  if (fullscreen && SDL_GetCurrentDisplayMode(0, &display)) {
+#ifdef __SWITCH__
+    display.w = 1920; // a driver that answers nothing still has the panel
+    display.h = 1080;
+#else
     fullscreen = false;
+#endif
+  }
   // POCKET_WINDOW=WxH: a window the size of a device's panel, for trying a layout on a desktop.
   int winW = W, winH = H;
   const char *size = getenv("POCKET_WINDOW");

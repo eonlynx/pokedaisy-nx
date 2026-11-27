@@ -72,5 +72,9 @@ __pycache__/
 *.cia
 *.smdh
 
+# Nintendo Switch build output (switch/PORT.md)
+/build-switch*/
+*.nro
+
 # ROM lists for make rom-support LIST=... (scripts/rom_agent/): local paths, never committed
 roms-to-add*.txt

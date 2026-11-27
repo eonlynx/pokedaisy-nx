@@ -3,7 +3,10 @@ project(pokedaisy_gbc_libretro C)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5) # mGBA 0.10 declares an old minimum
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set(CMAKE_C_VISIBILITY_PRESET hidden)
+option(POCKET_STATIC_CORE "Build the core as a static archive for a single-image port" OFF)
+if(NOT POCKET_STATIC_CORE)
+  set(CMAKE_C_VISIBILITY_PRESET hidden)
+endif()
 # Everything below, the pinned mGBA included, is built the way mGBA's own libretro target builds it.
 foreach(feature BUILD_QT BUILD_SDL BUILD_GL BUILD_GLES2 BUILD_GLES3 BUILD_SHARED USE_DISCORD_RPC USE_LUA USE_FFMPEG USE_LIBZIP USE_PNG USE_SQLITE3 USE_ELF USE_LZMA USE_DEBUGGERS)
   set(${feature} OFF CACHE BOOL "" FORCE)
@@ -26,7 +29,20 @@ get_target_property(MGBA_INC mgba_libretro INCLUDE_DIRECTORIES)
 list(FILTER MGBA_SRC EXCLUDE REGEX "platform/libretro/libretro\\.c$") # pd_libretro.c includes it, renamed
 set(APP ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/cpp)
 file(GLOB PD_CORE CONFIGURE_DEPENDS ../3ds/core/*.c)
-add_library(pokedaisy_gbc_libretro SHARED ${MGBA_SRC} pd_libretro.c pd_lr_mem.c ${PD_CORE}
+# mGBA's CMake adds its POSIX VFS only under UNIX, which a Switch build is not; a static link needs every symbol, so
+# compile the fd and dirent backends here too (Windows uses vfs-w32.c and keeps its own path).
+set(PD_VFS_SRC)
+if(NOT WIN32)
+  list(APPEND PD_VFS_SRC
+    ../third_party/mgba/src/util/vfs/vfs-fd.c
+    ../third_party/mgba/src/util/vfs/vfs-dirent.c)
+endif()
+if(POCKET_STATIC_CORE)
+  set(PD_CORE_LIB STATIC)
+else()
+  set(PD_CORE_LIB SHARED)
+endif()
+add_library(pokedaisy_gbc_libretro ${PD_CORE_LIB} ${MGBA_SRC} ${PD_VFS_SRC} pd_libretro.c pd_lr_mem.c ${PD_CORE}
   ../linux/hud.c ../linux/quick_menu.c ../linux/fly.c ../linux/flight.c ../linux/flash.c ../linux/field_items.c ../linux/wild.c ../linux/gb_field.c
   ../linux/polished_field.c
   pd_flight_area.c ${APP}/pk_call.c ${APP}/pk_flight.c ${APP}/pk_wide.c ${APP}/pk_wide_gb.c ${APP}/pk_gb_field.c)
@@ -34,11 +50,15 @@ set_source_files_properties(${APP}/pk_wide.c ${APP}/pk_wide_gb.c PROPERTIES COMP
 # The launcher core draws a Game Boy game's margins off the field as a glow; the app keeps plain bars (pk_wide_gb.c).
 set_source_files_properties(${APP}/pk_wide_gb.c PROPERTIES COMPILE_DEFINITIONS PK_WIDE_GB_GLOW=1)
 set_target_properties(pokedaisy_gbc_libretro PROPERTIES PREFIX "" COMPILE_DEFINITIONS "${MGBA_DEFS};${MGBA_DIR_DEFS};_GNU_SOURCE")
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+  # newlib has setjmp but not sigsetjmp/SA_SIGINFO; the EXPAND fault guard is POSIX-only.
+  target_compile_definitions(pokedaisy_gbc_libretro PRIVATE PK_WIDE_NO_GUARD=1)
+endif()
 target_include_directories(pokedaisy_gbc_libretro PRIVATE ${MGBA_INC} ${MGBA}/include ${CMAKE_CURRENT_BINARY_DIR}/mgba/include ${MGBA}/src/platform/libretro ${MGBA}/src ../3ds/core ../linux ${APP})
 target_link_libraries(pokedaisy_gbc_libretro PRIVATE m)
 # Only retro_* leaves the object: a second mGBA is resident beside the stock core (ADR-0006).
 # An ELF version script is Linux's: a Windows .dll exports the retro_* entry points by itself.
-if(NOT WIN32)
+if(NOT WIN32 AND NOT POCKET_STATIC_CORE)
   target_link_options(pokedaisy_gbc_libretro PRIVATE -Wl,--exclude-libs,ALL -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/retro.map)
 endif()
 
