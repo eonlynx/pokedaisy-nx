@@ -64,7 +64,7 @@ static int touchCard;
 static char notice[160];
 static Uint32 noticeUntil;
 static bool infoOpen;
-static bool deleteOpen, backupOpen, sortOpen;
+static bool deleteOpen, backupOpen, sortOpen, backupConfirm;
 static int deleteSel, backupSel, backupN, sortSel;
 enum {
   MA_FAVORITE, MA_INFO, MA_RENAME, MA_RESTORE, MA_HIDE, MA_DELETE
@@ -1000,7 +1000,9 @@ static void draw_backup(struct pd_canvas *c) {
       round_fill(c, x + 12 * ui, ry - 2 * ui, w - 24 * ui, 17 * ui, 5 * ui, p->selected_fill, 255);
     text_fit(c, x + 24 * ui, ry, w - 48 * ui, library_native_backup_name(sel, i), 0, 7 * ui, p->text, p->shadow);
   }
-  text_draw(c, x + 18 * ui, y + h - 20 * ui, "A RESTORE   B CLOSE", 0, 7 * ui, p->accent, p->shadow, 0);
+  text_draw(c, x + 18 * ui, y + h - 20 * ui,
+            backupConfirm ? "A AGAIN: RESTORE THIS ONE   B CLOSE" : "A RESTORE   B CLOSE", 0, 7 * ui, p->accent,
+            p->shadow, 0);
 }
 static void draw_sort(struct pd_canvas *c) {
   const Palette *p = library_native_dark() ? &DARK : &LIGHT;
@@ -1117,6 +1119,7 @@ static void menu_action(void) {
   case MA_RESTORE:
     backupN = library_native_backup_count(sel);
     backupSel = 0;
+    backupConfirm = false;
     backupOpen = true;
     optionsOpen = false;
     break;
@@ -1174,19 +1177,28 @@ void launcher_ui_keys(unsigned down) {
   if (backupOpen) {
     if (down & LIB_B) {
       backupOpen = false;
+      backupConfirm = false;
       dirty = true;
     } else if (down & LIB_UP) {
       if (backupN)
         backupSel = (backupSel + backupN - 1) % backupN;
+      backupConfirm = false;
       dirty = true;
     } else if (down & LIB_DOWN) {
       if (backupN)
         backupSel = (backupSel + 1) % backupN;
+      backupConfirm = false;
       dirty = true;
     } else if (down & LIB_A) {
-      bool ok = backupN > 0 && library_native_restore_backup(sel, backupSel);
-      backupOpen = false;
-      set_notice(ok ? "Save restored" : "No backup restored");
+      if (backupN && !backupConfirm) {
+        backupConfirm = true;
+        set_notice("Press A again to restore this backup");
+      } else {
+        bool ok = backupN > 0 && library_native_restore_backup(sel, backupSel);
+        backupOpen = false;
+        backupConfirm = false;
+        set_notice(ok ? "Save restored" : "No backup restored");
+      }
     }
     return;
   }
@@ -1346,10 +1358,18 @@ void launcher_ui_pointer(int x, int y, bool click, int wheel) {
     for (int i = 0; i < entries; i++) {
       int ry = by + 40 * ui + i * 18 * ui;
       if (x >= bx + 12 * ui && x < bx + w - 12 * ui && y >= ry - 2 * ui && y < ry + 16 * ui) {
-        backupSel = i;
-        bool ok = library_native_restore_backup(sel, i);
-        backupOpen = false;
-        set_notice(ok ? "Save restored" : "No backup restored");
+        if (backupSel != i) {
+          backupSel = i;
+          backupConfirm = false;
+        } else if (!backupConfirm) {
+          backupConfirm = true;
+          set_notice("Press again to restore this backup");
+        } else {
+          bool ok = library_native_restore_backup(sel, i);
+          backupOpen = false;
+          backupConfirm = false;
+          set_notice(ok ? "Save restored" : "No backup restored");
+        }
         return;
       }
     }
