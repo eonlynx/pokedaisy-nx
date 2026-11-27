@@ -56,6 +56,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
 endif()
 target_include_directories(pokedaisy_gbc_libretro PRIVATE ${MGBA_INC} ${MGBA}/include ${CMAKE_CURRENT_BINARY_DIR}/mgba/include ${MGBA}/src/platform/libretro ${MGBA}/src ../3ds/core ../linux ${APP})
 target_link_libraries(pokedaisy_gbc_libretro PRIVATE m)
+# Switch: the emulator core is the hot path. FullDex builds its emulation core at -O3; -O2 was the release default.
+# POCKET_LTO adds -flto to the core archive and the NRO link (tested with devkitA64; see switch/README).
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+  target_compile_options(pokedaisy_gbc_libretro PRIVATE -O3)
+  if(POCKET_LTO)
+    set_property(TARGET pokedaisy_gbc_libretro PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+  endif()
+endif()
 # Only retro_* leaves the object: a second mGBA is resident beside the stock core (ADR-0006).
 # An ELF version script is Linux's: a Windows .dll exports the retro_* entry points by itself.
 if(NOT WIN32 AND NOT POCKET_STATIC_CORE)

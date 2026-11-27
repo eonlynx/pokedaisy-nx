@@ -1061,6 +1061,12 @@ static bool environment(unsigned cmd, void *data) {
     for (int i = 0; i < optionN && !v->value; i++)
       if (!strcmp(options[i].key, v->key))
         v->value = options[i].value;
+#ifdef __SWITCH__
+    // mGBA's libretro default is "Don't Remove" (idleOptimization="ignore"). FullDex runs "Detect and Remove", which
+    // skips the CPU's empty wait loops. It is a core setting, not a GBA-only one: GB/GBC keep working and benefit too.
+    if (!strcmp(v->key, "mgba_idle_optimization"))
+      v->value = "Detect and Remove";
+#endif
     return v->value != NULL;
   }
   case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
@@ -1390,12 +1396,27 @@ static double resamplePos;
 static int16_t prevL, prevR;
 static unsigned audioSkip, audioKeepEvery = 1;
 static bool muted;
+static int audioBufferSamples = 512; // the device buffer; larger on Switch (FullDex's 2048)
 static void audio_open(void) {
   SDL_AudioSpec want = {0};
   want.freq = OUT_RATE;
   want.format = AUDIO_S16SYS;
   want.channels = 2;
-  want.samples = 512;
+#ifdef __SWITCH__
+  // Horizon: 512-sample buffers left the sound thread dry between them (it played ~41 kHz instead of 48), so the
+  // queue grew and was dropped: crackle and speed-up. FullDex keeps 2048 on the Switch. POCKET_AUDIO_SAMPLES allows
+  // an A/B test without rebuilding.
+  audioBufferSamples = 2048;
+  const char *envSamples = getenv("POCKET_AUDIO_SAMPLES");
+  if (envSamples) {
+    int n = atoi(envSamples);
+    if (n >= 256 && n <= 8192)
+      audioBufferSamples = n;
+  }
+#else
+  audioBufferSamples = 512;
+#endif
+  want.samples = (Uint16)audioBufferSamples;
   audio = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
   if (audio)
     SDL_PauseAudioDevice(audio, 0);
@@ -1464,7 +1485,16 @@ static void audio_sample(int16_t l, int16_t r) {
 static void audio_trim(double gameHz, double paceHz) {
   double rate = paceHz > 0 && gameHz > 0 ? paceHz / gameHz : 1;
   if (audio) {
-    double queued = SDL_GetQueuedAudioSize(audio) / 4.0, target = OUT_RATE * 0.06;
+    // Keep two device buffers plus a frame of jitter queued. FullDex keeps ~4096 samples (85 ms) at 48 kHz; the old
+    // 2880-sample target was less than two 2048-sample buffers, so the device could still run dry.
+    double target = OUT_RATE * 0.06;
+#ifdef __SWITCH__
+    if (audioBufferSamples >= 2048)
+      target = OUT_RATE * 0.09;
+    else if (audioBufferSamples >= 1024)
+      target = OUT_RATE * 0.075;
+#endif
+    double queued = SDL_GetQueuedAudioSize(audio) / 4.0;
     double d = (target - queued) / target;
     d = d > 1 ? 1 : d < -1 ? -1 : d;
     rate *= 1 - 0.005 * d; // short of the target: a little more output per input sample
@@ -1934,7 +1964,21 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
   core.get_system_av_info(&av);
   srcRate = av.timing.sample_rate > 0 ? av.timing.sample_rate : 32768;
-  double hz = av.timing.fps > 0 ? av.timing.fps : 59.7275;
+  const double gameHz = av.timing.fps > 0 ? av.timing.fps : 59.7275; // the core's own rate (GBA/GB: 59.7275)
+  // Switch: run at the panel's 60.0 Hz and resample the core's audio by 60/gameHz (FullDex's Fps = 60.0 with
+  // mCoreCalculateFramerateRatio). The core still emulates at its native rate; only the host's pacing changes.
+  // Linux/3DS and the other hosts keep the native rate. POCKET_PACE_HZ allows an A/B test on hardware.
+#ifdef __SWITCH__
+  double hz = 60.0;
+  const char *envPace = getenv("POCKET_PACE_HZ");
+  if (envPace) {
+    double n = atof(envPace);
+    if (n >= 50.0 && n <= 75.0)
+      hz = n;
+  }
+#else
+  double hz = gameHz;
+#endif
   frameW = frameH = 0;
   frame_texture();
   // The battery save: the file's bytes into the core's, and written back whenever they change.
@@ -2298,7 +2342,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     uint64_t now = SDL_GetPerformanceCounter(), f = SDL_GetPerformanceFrequency();
     pacing_check((double)(now - lastFrame) * 1000.0 / f);
     lastFrame = now;
-    audio_trim(hz, vsyncPaced ? screenHz : hz);
+    audio_trim(gameHz, vsyncPaced ? screenHz : hz);
     if (!vsyncPaced && !maxFrames) {
       due += (uint64_t)(f / hz);
       if (now < due)
@@ -2630,7 +2674,19 @@ int main(int argc, char **argv) {
   set_window_icon(window);
 #endif
   // Presents wait for the refresh (the pacing, above); a driver without it gets the timer.
-  renderer = window ? SDL_CreateRenderer(window, -1, getenv("POCKET_NO_VSYNC") ? 0 : SDL_RENDERER_PRESENTVSYNC) : NULL;
+  // FullDex's realtime player on Switch uses the accelerated renderer with vsync; POCKET_RENDERER=software asks for
+  // SDL's software blit path instead (no vsync), to compare both on hardware. The fallback stays the same.
+  Uint32 rendererFlags = getenv("POCKET_NO_VSYNC") ? 0 : SDL_RENDERER_PRESENTVSYNC;
+  const char *rendererName = getenv("POCKET_RENDERER");
+  if (rendererName && (!strcmp(rendererName, "software") || !strcmp(rendererName, "sw")))
+    rendererFlags = SDL_RENDERER_SOFTWARE;
+  else if (rendererName && !strcmp(rendererName, "accelerated"))
+    rendererFlags |= SDL_RENDERER_ACCELERATED;
+#ifdef __SWITCH__
+  else
+    rendererFlags |= SDL_RENDERER_ACCELERATED;
+#endif
+  renderer = window ? SDL_CreateRenderer(window, -1, rendererFlags) : NULL;
   if (!renderer && window)
     renderer = SDL_CreateRenderer(window, -1, 0);
   if (!renderer) {

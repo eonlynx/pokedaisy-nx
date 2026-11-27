@@ -11,6 +11,9 @@ endif()
 
 # The libretro core is linked into the NRO: the console has no dlopen and no .so beside the binary.
 set(POCKET_STATIC_CORE ON CACHE BOOL "" FORCE)
+# LTO for the static core and the NRO link. Off by default because a devkitA64 upgrade can change the linker plugin;
+# the Switch build enables it after a successful link (see README).
+option(POCKET_LTO "Link-time optimization for the static core and the NRO" OFF)
 add_subdirectory(../libretro core)
 
 # The toolchain already searches the devkitPro portlibs; pkg-config's include path comes back with a Windows drive
@@ -49,6 +52,9 @@ if(POCKET_VERSION)
   target_compile_definitions(pokedaisy-switch PRIVATE POCKET_VERSION="${CMAKE_MATCH_1}")
 endif()
 target_link_libraries(pokedaisy-switch PRIVATE pokedaisy_gbc_libretro pd_puff ${SDL2_LIBRARIES} m)
+if(POCKET_LTO)
+  set_property(TARGET pokedaisy-switch PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+endif()
 
 nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy.nacp
   NAME "PokeDaisy"

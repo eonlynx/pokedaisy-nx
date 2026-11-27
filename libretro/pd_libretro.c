@@ -1872,76 +1872,80 @@ RETRO_API void retro_run(void) {
   // COMPANION; each only where the game can, dimmed with why when not now.
   struct quick_item quick[QUICK_COUNT];
   int quickN = 0;
-  char repelWhy[32] = "";
-  const bool pcMenu = polishedActions && (quickOpen || quick_key());
-  const char *pcFieldWhy = pcMenu ? pd_field_input_reason(game.sha1, pd_lr_read_memory, core) : NULL;
-  if (pcOk || gbf || polishedActions)
-    quick[quickN++] = (struct quick_item){QUICK_PC, false, false,
-        pcMenu ? polished_pc_reason(game.sha1, pd_lr_read_memory, core) : NULL, 0, 0, NULL};
-  if (flyCfg || gbf || polishedActions) {
-    int flyer = pcMenu ? pd_field_input_flyer(game.sha1, pd_lr_read_memory, core) : fly_flyer(&snap);
-    const char *why = flyer < 0 ? "No one in your party knows FLY" : NULL;
-    if (pcMenu)
-      why = pcFieldWhy ? pcFieldWhy : pd_field_input_fly_reason(game.sha1, pd_lr_read_memory, core);
-    quick[quickN++] = (struct quick_item){QUICK_FLY, false, false, why,
-        flyer < 0 || flyer >= snap.partyCount ? 0 : snap.party[flyer].species, 0, NULL};
-  }
-  if (freeFlight)
-    quick[quickN++] = (struct quick_item){QUICK_FLIGHT, false, false,
-        fly_flyer(&snap) < 0 ? "No one in your party knows FLY" : NULL, 0, 0, NULL};
-  if (flashCfg) {
-    // FLASH (QuickMenu.kt's quickBlocked): who knows it, then whether it's dark here at all.
-    int dark = flash_dark(core, flashCfg, &snap);
-    quick[quickN++] = (struct quick_item){QUICK_FLASH, false, false,
-        flash_flasher(&snap) < 0 ? flash_reason(FLASH_NO_FLASHER) : dark == 0 ? flash_reason(FLASH_CANT_USE_HERE) : NULL,
-        0, 0, NULL};
-  }
-  if (itemsOk || polishedActions) {
-    repelKindCount = 0;
-    for (int k = 0; k < REPEL_KINDS; k++) {
-      int item = polishedActions ? (int)pd_pc_repels[k].id : repel_kinds[k][0];
-      if ((!polishedActions || pcMenu) && bag_count(&snap, item) > 0)
-        repelKinds[repelKindCount++] = item;
+  // Built only while it is on screen (or the key that opens it is pressed): FLASH reads the map, REPEL reads the bag
+  // and the other rows read party/state. Doing that every frame with the panel closed was pure per-frame work.
+  if (quickOpen || quick_key()) {
+    char repelWhy[32] = "";
+    const bool pcMenu = polishedActions && (quickOpen || quick_key());
+    const char *pcFieldWhy = pcMenu ? pd_field_input_reason(game.sha1, pd_lr_read_memory, core) : NULL;
+    if (pcOk || gbf || polishedActions)
+      quick[quickN++] = (struct quick_item){QUICK_PC, false, false,
+          pcMenu ? polished_pc_reason(game.sha1, pd_lr_read_memory, core) : NULL, 0, 0, NULL};
+    if (flyCfg || gbf || polishedActions) {
+      int flyer = pcMenu ? pd_field_input_flyer(game.sha1, pd_lr_read_memory, core) : fly_flyer(&snap);
+      const char *why = flyer < 0 ? "No one in your party knows FLY" : NULL;
+      if (pcMenu)
+        why = pcFieldWhy ? pcFieldWhy : pd_field_input_fly_reason(game.sha1, pd_lr_read_memory, core);
+      quick[quickN++] = (struct quick_item){QUICK_FLY, false, false, why,
+          flyer < 0 || flyer >= snap.partyCount ? 0 : snap.party[flyer].species, 0, NULL};
     }
-    int left = pcMenu ? polished_byte(PD_PC_REPEL_STEPS) : itemsOk ? repel_steps(core, game.cfg) : 0;
-    if (left)
-      snprintf(repelWhy, sizeof repelWhy, "%d steps left", left);
-    const char *why = pcFieldWhy ? pcFieldWhy : left ? repelWhy : repelKindCount ? NULL : "No REPEL in your bag";
-    int icon = polishedActions ? (int)pd_pc_repels[0].id : repel_kinds[0][0];
-    quick[quickN++] = (struct quick_item){QUICK_REPEL, false, false, why, 0,
-        repelKindCount ? repelKinds[repelKindCount - 1] : icon, NULL};
-  }
-  if (bikeOk || polishedActions) {
-    int bike = polishedActions ? (pcMenu && bag_count(&snap, PD_PC_BICYCLE) ? PD_PC_BICYCLE : 0) : bag_bike(&snap);
-    bool riding = pcMenu ? polished_byte(PD_PC_PLAYER_STATE) == 1 :
-        (fieldFlags & PK_FIELD_AVATAR) && (fieldFlags & PK_FIELD_BIKE);
-    quick[quickN++] = (struct quick_item){QUICK_BIKE, false, false,
-        pcFieldWhy ? pcFieldWhy : bike ? NULL : "No bike in your bag", 0,
-        bike ? bike : polishedActions ? PD_PC_BICYCLE : 360, riding ? "GET OFF" : NULL};
-  }
-  if (wildSwitch || gbf || polishedActions)
-    quick[quickN++] = (struct quick_item){QUICK_WILD, settings.wildOff, false,
-        settings.wildOff ? NULL : pcFieldWhy, 0, 0, NULL};
-  if (pdHost) {
-    // The slot's file looked at only while the menu is open (a file check a frame cost frames on SD cards).
-    static bool stateThere;
-    static int stateChecked;
-    if (quickOpen && --stateChecked <= 0) {
-      stateThere = quick_state_exists();
-      stateChecked = 30;
-    } else if (!quickOpen) {
-      stateChecked = 0;
+    if (freeFlight)
+      quick[quickN++] = (struct quick_item){QUICK_FLIGHT, false, false,
+          fly_flyer(&snap) < 0 ? "No one in your party knows FLY" : NULL, 0, 0, NULL};
+    if (flashCfg) {
+      // FLASH (QuickMenu.kt's quickBlocked): who knows it, then whether it's dark here at all.
+      int dark = flash_dark(core, flashCfg, &snap);
+      quick[quickN++] = (struct quick_item){QUICK_FLASH, false, false,
+          flash_flasher(&snap) < 0 ? flash_reason(FLASH_NO_FLASHER) : dark == 0 ? flash_reason(FLASH_CANT_USE_HERE) : NULL,
+          0, 0, NULL};
     }
-    quick[quickN++] = (struct quick_item){QUICK_SAVE_STATE, false, false, NULL, 0, 0, NULL};
-    quick[quickN++] = (struct quick_item){QUICK_LOAD_STATE, false, false, stateThere ? NULL : "No state saved yet", 0, 0, NULL};
-    quick[quickN++] = (struct quick_item){QUICK_FF, false, quickFf, NULL, 0, 0, NULL};
+    if (itemsOk || polishedActions) {
+      repelKindCount = 0;
+      for (int k = 0; k < REPEL_KINDS; k++) {
+        int item = polishedActions ? (int)pd_pc_repels[k].id : repel_kinds[k][0];
+        if ((!polishedActions || pcMenu) && bag_count(&snap, item) > 0)
+          repelKinds[repelKindCount++] = item;
+      }
+      int left = pcMenu ? polished_byte(PD_PC_REPEL_STEPS) : itemsOk ? repel_steps(core, game.cfg) : 0;
+      if (left)
+        snprintf(repelWhy, sizeof repelWhy, "%d steps left", left);
+      const char *why = pcFieldWhy ? pcFieldWhy : left ? repelWhy : repelKindCount ? NULL : "No REPEL in your bag";
+      int icon = polishedActions ? (int)pd_pc_repels[0].id : repel_kinds[0][0];
+      quick[quickN++] = (struct quick_item){QUICK_REPEL, false, false, why, 0,
+          repelKindCount ? repelKinds[repelKindCount - 1] : icon, NULL};
+    }
+    if (bikeOk || polishedActions) {
+      int bike = polishedActions ? (pcMenu && bag_count(&snap, PD_PC_BICYCLE) ? PD_PC_BICYCLE : 0) : bag_bike(&snap);
+      bool riding = pcMenu ? polished_byte(PD_PC_PLAYER_STATE) == 1 :
+          (fieldFlags & PK_FIELD_AVATAR) && (fieldFlags & PK_FIELD_BIKE);
+      quick[quickN++] = (struct quick_item){QUICK_BIKE, false, false,
+          pcFieldWhy ? pcFieldWhy : bike ? NULL : "No bike in your bag", 0,
+          bike ? bike : polishedActions ? PD_PC_BICYCLE : 360, riding ? "GET OFF" : NULL};
+    }
+    if (wildSwitch || gbf || polishedActions)
+      quick[quickN++] = (struct quick_item){QUICK_WILD, settings.wildOff, false,
+          settings.wildOff ? NULL : pcFieldWhy, 0, 0, NULL};
+    if (pdHost) {
+      // The slot's file looked at only while the menu is open (a file check a frame cost frames on SD cards).
+      static bool stateThere;
+      static int stateChecked;
+      if (quickOpen && --stateChecked <= 0) {
+        stateThere = quick_state_exists();
+        stateChecked = 30;
+      } else if (!quickOpen) {
+        stateChecked = 0;
+      }
+      quick[quickN++] = (struct quick_item){QUICK_SAVE_STATE, false, false, NULL, 0, 0, NULL};
+      quick[quickN++] = (struct quick_item){QUICK_LOAD_STATE, false, false, stateThere ? NULL : "No state saved yet", 0, 0, NULL};
+      quick[quickN++] = (struct quick_item){QUICK_FF, false, quickFf, NULL, 0, 0, NULL};
+    }
+    if (host.hasHud && settings.hud)
+      quick[quickN++] = (struct quick_item){QUICK_HUD, false, false, hudShown && hudHits.n ? NULL : "No HUD on screen", 0, 0, NULL};
+    quick[quickN++] = (struct quick_item){QUICK_COMPANION, false, false, NULL, 0, 0, NULL};
+    if (quickSel >= quickN)
+      quickSel = 0;
+    quick_set_grid(settings.quickGrid);
   }
-  if (host.hasHud && settings.hud)
-    quick[quickN++] = (struct quick_item){QUICK_HUD, false, false, hudShown && hudHits.n ? NULL : "No HUD on screen", 0, 0, NULL};
-  quick[quickN++] = (struct quick_item){QUICK_COMPANION, false, false, NULL, 0, 0, NULL};
-  if (quickSel >= quickN)
-    quickSel = 0;
-  quick_set_grid(settings.quickGrid);
   if (quick_key() && !companion && !hudFocus) {
     quickOpen = !quickOpen;
     flyList = repelList = false;
