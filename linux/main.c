@@ -10,6 +10,9 @@
 #include "pd_canvas.h"
 #include "pd_menu.h"
 #include <SDL.h>
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
 #include <dirent.h>
 #if defined(PD_STATIC_CORE)
 /* The core is linked into this executable: no dlopen and no .so beside the binary. */
@@ -39,11 +42,80 @@
 #ifdef __APPLE__
 #include "mac_menu.h"
 #endif
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__SWITCH__)
 #include <glob.h>
 #include <spawn.h>
 #include <sys/wait.h>
 extern char **environ;
+#endif
+
+#ifdef __SWITCH__
+/* ---- CPU boost: clkrst at 1785 MHz, restored on focus loss and exit (the Spike 1 clock path) ---- */
+static bool switchClockReady, switchBoosted;
+static u32 switchCpuBefore = 1020000000;
+static AppletHookCookie switchClockHook;
+
+static u32 switch_cpu_hz(void) {
+  if (!switchClockReady)
+    return 0;
+  ClkrstSession session;
+  u32 hz = 0;
+  if (R_SUCCEEDED(clkrstOpenSession(&session, PcvModuleId_CpuBus, 3))) {
+    clkrstGetClockRate(&session, &hz);
+    clkrstCloseSession(&session);
+  }
+  return hz;
+}
+static bool switch_set_cpu(u32 hz) {
+  if (!switchClockReady)
+    return false;
+  ClkrstSession session;
+  if (R_FAILED(clkrstOpenSession(&session, PcvModuleId_CpuBus, 3)))
+    return false;
+  const Result rc = clkrstSetClockRate(&session, hz);
+  clkrstCloseSession(&session);
+  return R_SUCCEEDED(rc);
+}
+static void switch_clock_hook(AppletHookType hook, void *ud) {
+  (void)ud;
+  if (hook == AppletHookType_OnExitRequest)
+    return;
+  if (appletGetFocusState() == AppletFocusState_InFocus)
+    switch_set_cpu(1785000000u);
+  else
+    switch_set_cpu(switchCpuBefore);
+}
+static void switch_clock_restore(void) {
+  if (switchBoosted) {
+    appletUnhook(&switchClockHook);
+    switch_set_cpu(switchCpuBefore);
+    switchBoosted = false;
+  }
+  if (switchClockReady) {
+    clkrstExit();
+    switchClockReady = false;
+  }
+}
+static void switch_clock_init(void) {
+  if (!hosversionAtLeast(8, 0, 0)) {
+    fprintf(stderr, "[clock] clkrst needs firmware 8.0 or newer; stock clock\n");
+    return;
+  }
+  switchClockReady = R_SUCCEEDED(clkrstInitialize());
+  if (!switchClockReady) {
+    fprintf(stderr, "[clock] clkrstInitialize failed; stock clock\n");
+    return;
+  }
+  switchCpuBefore = switch_cpu_hz();
+  if (!switchCpuBefore)
+    switchCpuBefore = 1020000000u;
+  switchBoosted = switch_set_cpu(1785000000u);
+  if (switchBoosted)
+    appletHook(&switchClockHook, switch_clock_hook, NULL);
+  fprintf(stderr, "[clock] CPU %u MHz -> %u MHz (%s)\n", switchCpuBefore / 1000000u, switch_cpu_hz() / 1000000u,
+          switchBoosted ? "boost" : "FAILED");
+  atexit(switch_clock_restore);
+}
 #endif
 
 /* The cores' file ending: dlopen'd .so objects on Linux, .dll on Windows, .dylib on macOS; none when the core is linked in. */
@@ -406,6 +478,38 @@ static void pointer_at(int x, int y) {
   pointerX = px < -0x7FFF ? -0x7FFF : px > 0x7FFF ? 0x7FFF : px;
   pointerY = py < -0x7FFF ? -0x7FFF : py > 0x7FFF ? 0x7FFF : py;
 }
+#ifdef __SWITCH__
+/* Native touch from libnx HID, mapped from the panel's 1280x720 to the renderer's output. SDL's synthetic
+ * touch-mouse events are turned off before SDL_Init, so a tap is delivered once, from here. */
+static bool switchTouchWasDown;
+static void switch_touch_poll(void) {
+  if (appletGetOperationMode() != AppletOperationMode_Handheld) {
+    switchTouchWasDown = false;
+    pointerHeld = false;
+    return;
+  }
+  HidTouchScreenState state = {0};
+  const s32 count = hidGetTouchScreenStates(&state, 1);
+  if (count > 0 && state.count > 0) {
+    int ow = 1280, oh = 720;
+    if (SDL_GetRendererOutputSize(renderer, &ow, &oh) || ow < 1 || oh < 1)
+      ow = 1280, oh = 720;
+    const int x = (int)((long)state.touches[0].x * ow / 1280);
+    const int y = (int)((long)state.touches[0].y * oh / 720);
+    if (!switchTouchWasDown) {
+      pointerPulse = 1; // a tap the core sees even when press and release fall in one frame
+      libraryClick = true;
+    }
+    switchTouchWasDown = true;
+    pointerHeld = true;
+    mouseWindowX = x, mouseWindowY = y;
+    pointer_at(x, y);
+  } else {
+    switchTouchWasDown = false;
+    pointerHeld = false;
+  }
+}
+#endif
 static bool audioLost, outputChanged;
 static int key_named(const char *s);
 /* POCKET_KEYS="TICK:KEY[:HOLD],...": presses scripted by loop tick (each events() call), held HOLD ticks (2), for
@@ -480,7 +584,7 @@ static bool command(int c) {
     return true;
   }
   if (c == CMD_GAMES_FOLDER || c == CMD_RELEASES) {
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__SWITCH__)
     char dir[PATH_MAX + 8];
     snprintf(dir, sizeof dir, "%s/roms", root);
 #ifdef __APPLE__
@@ -662,6 +766,9 @@ static void events(void) {
     if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
       outputChanged = true;
   }
+#ifdef __SWITCH__
+  switch_touch_poll();
+#endif
   script_mouse();
   script_resize();
   script_keys();
@@ -3145,7 +3252,7 @@ static bool is_dir(const char *p) {
   struct stat st;
   return !stat(p, &st) && S_ISDIR(st.st_mode);
 }
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__SWITCH__)
 static int run_argv(const char *const *argv) {
   pid_t pid;
   if (posix_spawnp(&pid, argv[0], NULL, NULL, (char *const *)argv, environ))
@@ -3171,7 +3278,7 @@ static bool saves_folder_for(int which, char *out, size_t size) {
     snprintf(base, sizeof base, "%s/Library/Mobile Documents/com~apple~CloudDocs", home);
   else if (which == SV_SYNC)
     snprintf(base, sizeof base, "%s/Sync", home);
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__SWITCH__)
   else if (which == SV_GDRIVE) { // Google Drive for desktop: ~/Library/CloudStorage/GoogleDrive-<account>/My Drive
     char pattern[PATH_MAX];
     glob_t g;
@@ -3228,7 +3335,12 @@ static void saves_move(const char *to) {
     library_say("Your saves are already in that folder");
     return;
   }
-#ifndef _WIN32
+#ifdef __SWITCH__
+  // Moving the folder needs a POSIX shell (mkdir/cp), which Horizon doesn't have: the saves stay in the app folder.
+  library_say("Saves stay in the app folder on Switch");
+  return;
+#endif
+#if !defined(_WIN32) && !defined(__SWITCH__)
   const char *mk[] = {"mkdir", "-p", to, NULL};
   char from[PATH_MAX + 4], dest[PATH_MAX + 4];
   snprintf(from, sizeof from, "%s/.", savesDir);
@@ -3284,6 +3396,12 @@ static bool sv_pick(int row) {
   }
   const char *show[] = {"open", savesDir, NULL};
   run_argv(show);
+#elif defined(__SWITCH__)
+  if (row == SV_CHOOSE) {
+    library_say("Saves stay in the app folder on Switch");
+    return false;
+  }
+  library_say("Saves are in the app folder");
 #elif !defined(_WIN32)
   if (row == SV_CHOOSE) {
     library_say("Pick a folder: put its path in host.ini as saves_dir=");
@@ -3371,6 +3489,12 @@ static void library_viewport(int *ow, int *oh, int *scale, int *w, int *h, int *
   int s = width / 560 < height / 400 ? width / 560 : height / 400;
   if (s < 1)
     s = 1;
+#ifdef __SWITCH__
+  // The launcher's pixel font is 16 px tall. On the 1280x720 handheld panel a 1x canvas (1024x720) left it too small;
+  // 2x gives the 640x360 page the Mac has at 1080p, scaled whole to the screen. Dock already picks 2x.
+  if (s < 2)
+    s = 2;
+#endif
   int cw = width / s, ch = height / s;
   cw = cw > OVERLAY_MAX_W ? OVERLAY_MAX_W : cw;
   ch = ch > OVERLAY_MAX_H ? OVERLAY_MAX_H : ch;
@@ -3611,10 +3735,18 @@ int main(int argc, char **argv) {
   // virtual Xbox pad (an iPhone controller app's, for one) but receives none of its input. macOS reads real ones too.
   SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_XBOX, "0");
 #endif
+#ifdef __SWITCH__
+  // Touch comes from libnx HID below; SDL's synthetic touch-mouse events would deliver every tap twice.
+  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#endif
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER)) {
     fprintf(stderr, "SDL: %s\n", SDL_GetError());
     return 1;
   }
+#ifdef __SWITCH__
+  hidInitializeTouchScreen();
+  switch_clock_init();
+#endif
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
   SDL_DisplayMode display = {0};
   // Fullscreen with POCKET_FULLSCREEN, and under gamescope (the Steam Deck's Game Mode): it scales a window to the

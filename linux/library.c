@@ -1687,7 +1687,22 @@ static void play(void) {
  * CHOOSE COVER takes an image file (any kind on a Mac, PNG elsewhere) as the game's box, DATA/covers/<file>.box.png. ---- */
 #define TOOLS 3     // SAVE EDITOR, TRADE SAVES, ADD GAMES
 #define MENU_ROWS 9 // PLAY, FAVORITE, GAME SETTINGS, RESTORE SAVE, FIND COVER ONLINE, CHOOSE COVER, SHOW IN FINDER, HIDE GAME, CANCEL
-#ifndef _WIN32
+#if defined(__SWITCH__) || defined(_WIN32)
+/* Horizon has no posix_spawn/shell: local covers and games still work; the browser/curl actions say they failed.
+ * Windows has no POSIX spawn either; its own host paths handle what it can. */
+static int run_wait(const char *const *argv) {
+  (void)argv;
+  return -1;
+}
+static void show_in_folder(const char *path) { (void)path; }
+static void open_folder(const char *dir) { (void)dir; }
+static void cover_search_online(const struct game *g) { (void)g; }
+static void cover_choose(struct game *g) { (void)g; }
+static bool cover_set_from_file(struct game *g, const char *path) { (void)g; (void)path; return false; }
+static void clip_start(int game) { (void)game; }
+static void clip_stop(void) {}
+static void clip_apply(void) {}
+#else
 static int run_wait(const char *const *argv) {
   pid_t pid;
   if (posix_spawnp(&pid, argv[0], NULL, NULL, (char *const *)argv, environ))
@@ -1920,15 +1935,6 @@ static void cover_choose(struct game *g) {
     say("Cover set");
   }
 }
-#else
-static void cover_search_online(const struct game *g) { (void)g; }
-static void cover_choose(struct game *g) { (void)g; }
-static void show_in_folder(const char *path) { (void)path; }
-static void open_folder(const char *dir) { (void)dir; }
-static bool cover_set_from_file(struct game *g, const char *path) { (void)g; (void)path; return false; }
-static void clip_start(int game) { (void)game; }
-static void clip_stop(void) {}
-static void clip_apply(void) {}
 #endif
 
 static char settingsFor[PATH_MAX]; // GAME SETTINGS / RESTORE SAVE was picked for this game: the host opens its page
