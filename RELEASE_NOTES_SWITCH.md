@@ -39,7 +39,9 @@ Switch it:
 
 - uses `sdmc:/switch/pokedaisy` as its data folder;
 - runs full-screen and scales the core's canvas to the panel;
-- keeps the Switch face-button labels by default (A is A, B is B);
+- keeps the Switch face-button labels by default (A is A, B is B), with
+  `A/B BUTTONS: SWAPPED` because SDL names the pad's buttons by position; the
+  setting can be changed in the in-game menu;
 - skips the terminal signal handlers and the `curl` worker.
 
 ### The SD package
@@ -96,8 +98,8 @@ On first start the app creates `saves/` and `states/`. See the
 
 | Artifact | Size | SHA-256 |
 | :--- | ---: | :--- |
-| `PokeDaisy-NX-v1.6.2.1.zip` | 4,292,366 bytes | `BF31680EC775908E54CA6ACFCC69B80ED89028CB42F62156E3813D4F86295D40` |
-| `pokedaisy.nro` (inside the ZIP) | 12,880,056 bytes | `B38AF40C4E77A54805C3CC1E51A504D3FB71853ADC85250A58FF608E39AA3DB3` |
+| `PokeDaisy-NX-v1.6.2.1.zip` | 4,292,479 bytes | `AA830D378512F0BD5C13B674416B7974DBBE994BC6BD1FA863922673A9A11F32` |
+| `pokedaisy.nro` (inside the ZIP) | 12,880,056 bytes | `BB6609E02FDE05A13CC49D5231CBE663562E6F752193AD3C203AB97A273F18F2` |
 
 ## Verification
 

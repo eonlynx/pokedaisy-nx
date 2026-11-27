@@ -19,7 +19,9 @@ at [eonlynx/pokedaisy](https://github.com/eonlynx/pokedaisy).
 - Switch data root at `sdmc:/switch/pokedaisy`, with `roms/`, `saves/` and
   `states/` created or reused on the SD card.
 - Full-screen presentation and direct `retro_*` calls instead of `dlopen`.
-- Switch face-button labels kept by default (A is A, B is B).
+- Switch face-button labels kept by default (A is A, B is B). The build ships
+  with `A/B BUTTONS: SWAPPED` because SDL names the pad's buttons by position;
+  existing `host.ini` files migrate to it once, and a later choice is kept.
 - SD-root package with `README.txt`, `LICENSE`, `NOTICE`, `LICENSES/`, a
   `SOURCE.txt` and an empty `roms/` placeholder. No ROMs or saves are included.
 - Port notes in [`switch/PORT.md`](switch/PORT.md), release notes in

@@ -642,9 +642,11 @@ static void modifier_takes(int k) {
 static void host_load(void) {
   FILE *f = fopen(hostIni, "r");
   char line[128];
-  int v;
+  int v, version = 0;
   bool modifierSaved = false;
   while (f && fgets(line, sizeof line, f)) {
+    if (sscanf(line, "version=%d", &v) == 1)
+      version = v;
     if (sscanf(line, "ff_speed=%d", &v) == 1)
       hostSet.ffSpeed = v == 0 || (v >= 2 && v <= 8) ? v : 0;
     if (sscanf(line, "rewind=%d", &v) == 1)
@@ -683,6 +685,13 @@ static void host_load(void) {
   }
   if (f)
     fclose(f);
+#ifdef __SWITCH__
+  // SDL names the Switch pad's buttons by position (A is the bottom B, B the right A): SWAPPED keeps the printed
+  // labels. host.ini files from before version 1 were written with NORMAL, so migrate them once; a later choice by
+  // the player is saved with version 1 and is respected.
+  if (version < 1)
+    hostSet.swapAB = true;
+#endif
   if (!modifierSaved && hostSet.dsHotkey[HK_FF] == R3 && hostSet.dsHotkey[HK_REWIND] == L3) {
     hostSet.dsHotkey[HK_FF] = R2;
     hostSet.dsHotkey[HK_REWIND] = L2;
@@ -694,6 +703,7 @@ static void host_save(void) {
   FILE *f = fopen(hostIni, "w");
   if (!f)
     return;
+  fprintf(f, "version=1\n");
   fprintf(f, "ff_speed=%d\nrewind=%d\nlcd=%d\nswap_ab=%d\n", hostSet.ffSpeed, hostSet.rewind, hostSet.lcd, hostSet.swapAB);
   fprintf(f, "fullscreen=%d\npanel=%d\n", hostSet.fullscreen, hostSet.panel);
   fprintf(f, "hk_modifier=%s\n", key_name(hostSet.modifier));
@@ -2575,8 +2585,9 @@ int main(int argc, char **argv) {
   snprintf(hostIni, sizeof hostIni, "%s/host.ini", root);
   host_load();
 #ifdef __SWITCH__
-  // SDL's names on the Switch pad are its printed labels (A right, B bottom): no Xbox-place swap. POCKET_FACE_LABELS=0
-  // still forces the swapped layout.
+  // SDL names the Switch pad's buttons by position (A is the bottom B, B the right A). Keep the identity mapping here;
+  // host_load defaults A/B BUTTONS to SWAPPED, and together they put the printed labels on the game.
+  // POCKET_FACE_LABELS=0 still turns the identity mapping off.
   faceLabels = !(getenv("POCKET_FACE_LABELS") && !strcmp(getenv("POCKET_FACE_LABELS"), "0"));
 #else
   faceLabels = getenv("POCKET_FACE_LABELS") && !strcmp(getenv("POCKET_FACE_LABELS"), "1");

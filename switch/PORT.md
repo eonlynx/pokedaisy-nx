@@ -63,9 +63,11 @@ linker resolves them from the archive.
   returns nothing.
 - Terminal signal handlers are skipped on the console; quitting goes through
   the in-game menu and the library.
-- The Switch pad's SDL face-button names are its printed labels (A right, B
-  bottom), so the default `faceLabels` value is `1` on `__SWITCH__`. Setting
-  `POCKET_FACE_LABELS=0` restores the Xbox-place swap used by other handhelds.
+- SDL names the Switch pad's buttons by position (A is the bottom B, B the right
+  A, X the top, Y the left). `faceLabels` stays on, and the host defaults
+  `A/B BUTTONS` to `SWAPPED` so the printed labels reach the game; `host.ini`
+  files without a `version` key migrate once. Setting `POCKET_FACE_LABELS=0`
+  still restores the Xbox-place mapping used by other handhelds.
 
 `linux/library.c`:
 

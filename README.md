@@ -147,8 +147,10 @@ your progress.
 ## Controls
 
 The Switch pad keeps its printed face-button labels: **A is A**, **B is B**,
-**X is X**, **Y is Y**. The D-pad and the left stick both move. **L/R** are the
-GBA's shoulder buttons; **ZL/ZR** reach the core as L2/R2.
+**X is X**, **Y is Y**. The build ships with **A/B BUTTONS: SWAPPED** because
+SDL names the Switch pad's buttons by position; you can switch it to NORMAL in
+the in-game menu. The D-pad and the left stick both move. **L/R** are the GBA's
+shoulder buttons; **ZL/ZR** reach the core as L2/R2.
 
 | Context | Input | Action |
 | :--- | :--- | :--- |

@@ -39,8 +39,9 @@ What this build does not include
 Controls
 --------
 
-The face buttons keep their printed labels (A is A, B is B). + and - are
-START and SELECT. Press + and - together to open the in-game menu. In the game
+The face buttons keep their printed labels (A is A, B is B); A/B BUTTONS is
+SWAPPED by default and can be changed in the in-game menu. + and - are START
+and SELECT. Press + and - together to open the in-game menu. In the game
 list, A opens a game, B opens its menu and L/R change the view.
 
 Credits and licence
