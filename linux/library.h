@@ -88,4 +88,38 @@ void library_pause(bool paused);
 void library_played(const char *path);
 void library_close(void);
 
+/* ---- read-only presentation for a host-drawn launcher (Switch's native UI) ---- */
+struct library_native_game {
+  const char *path;   // full path (the secondary line)
+  const char *file;   // file name
+  const char *title;  // display name
+  int category;       // 0 GB, 1 GBC, 2 GBA, 3 DS, 4 HACK
+  bool favorite, hasSave;
+  const uint32_t *cover; // COVER x COVER ARGB pixels, NULL while it loads
+  int coverSize;
+  unsigned serial;    // changes when the cover/hasSave state changes
+};
+int library_native_count(void);
+const struct library_native_game *library_native_at(int i);
+int library_native_selected(void);
+void library_native_select(int i);
+void library_native_play(int i);
+int library_native_view(void);
+void library_native_set_view(int v);
+int library_native_view_count(void);
+const char *library_native_view_name(int v);
+int library_native_view_count_for(int v);
+int library_native_grid(void);
+void library_native_toggle_grid(void);
+int library_native_sort(void);
+void library_native_sort_next(void);
+bool library_native_dark(void);
+void library_native_toggle_dark(void);
+void library_native_settings_open(void);
+void library_native_refresh(void);
+void library_native_toggle_favorite(int i);
+void library_native_hide(int i);
+const char *library_native_notice(void);
+unsigned library_native_notice_until(void);
+
 #endif

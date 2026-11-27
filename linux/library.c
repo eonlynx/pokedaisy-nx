@@ -3064,3 +3064,89 @@ void library_pointer(int x, int y, bool click, int wheel) {
     follow[0] = false;
   }
 }
+
+/* ---- read-only presentation for a host-drawn launcher (Switch's native UI) ---- */
+static struct library_native_game nativeGame;
+int library_native_count(void) { return shownCount; }
+const struct library_native_game *library_native_at(int i) {
+  if (i < 0 || i >= shownCount || !games)
+    return NULL;
+  const struct game *g = &games[shown[i]];
+  nativeGame.path = g->path;
+  nativeGame.file = g->file;
+  nativeGame.title = g->title[0] ? g->title : g->file;
+  nativeGame.category = g->hack ? 4 : (int)g->console;
+  nativeGame.favorite = g->fav;
+  nativeGame.hasSave = g->hasSave;
+  nativeGame.cover = g->coverPx;
+  nativeGame.coverSize = g->coverPx ? COVER : 0;
+  nativeGame.serial = g->serial;
+  return &nativeGame;
+}
+int library_native_selected(void) { return selected; }
+void library_native_select(int i) {
+  if (i >= 0 && i < shownCount) {
+    selected = i;
+    follow[0] = true;
+  }
+}
+void library_native_play(int i) {
+  if (i >= 0 && i < shownCount) {
+    selected = i;
+    play();
+  }
+}
+int library_native_view(void) { return view; }
+void library_native_set_view(int v) {
+  if (v >= 0 && v < V_COUNT) {
+    view = v;
+    selected = scroll = 0;
+    relist();
+    state_save();
+  }
+}
+int library_native_view_count(void) { return V_COUNT; }
+const char *library_native_view_name(int v) { return v >= 0 && v < V_COUNT ? VIEW_NAMES[v] : ""; }
+int library_native_view_count_for(int v) { return v >= 0 && v < V_COUNT ? counts[v] : 0; }
+int library_native_grid(void) { return grid; }
+void library_native_toggle_grid(void) {
+  grid = !grid;
+  state_save();
+}
+int library_native_sort(void) { return sortBy; }
+void library_native_sort_next(void) {
+  sortBy = (sortBy + 1) % S_COUNT;
+  relist();
+  state_save();
+}
+bool library_native_dark(void) { return settings.darkMode; }
+void library_native_toggle_dark(void) {
+  settings.darkMode = !settings.darkMode;
+  look_save();
+}
+void library_native_settings_open(void) {
+  page = P_SETTINGS;
+  focus = F_GAMES;
+  settingsCursor = 0;
+  settingsScroll = 0;
+}
+void library_native_refresh(void) { reloadWanted = true; }
+void library_native_toggle_favorite(int i) {
+  if (i < 0 || i >= shownCount)
+    return;
+  struct game *g = &games[shown[i]];
+  g->fav = !g->fav;
+  g->favSet = true;
+  state_save();
+  relist();
+}
+void library_native_hide(int i) {
+  if (i < 0 || i >= shownCount)
+    return;
+  games[shown[i]].hidden = true;
+  state_save();
+  relist();
+}
+const char *library_native_notice(void) { return notice; }
+unsigned library_native_notice_until(void) { return noticeUntil; }
+

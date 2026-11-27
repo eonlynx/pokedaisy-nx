@@ -19,8 +19,10 @@ add_subdirectory(../libretro core)
 # The toolchain already searches the devkitPro portlibs; pkg-config's include path comes back with a Windows drive
 # letter that CMake mishandles here, so ask CMake for the directory and keep pkg-config only for SDL2's link line.
 find_path(SDL2_INCLUDE_DIR SDL.h PATH_SUFFIXES SDL2 REQUIRED)
+find_path(SDL2_TTF_INCLUDE_DIR SDL_ttf.h PATH_SUFFIXES SDL2 REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
+pkg_check_modules(SDL2_TTF REQUIRED SDL2_ttf)
 
 add_library(pd_puff STATIC ../third_party/zlib/contrib/puff/puff.c)
 target_include_directories(pd_puff PUBLIC ../third_party/zlib/contrib/puff)
@@ -31,16 +33,19 @@ add_executable(pokedaisy-switch
   ../linux/main.c
   ../linux/library.c
   ../linux/cover_png.c
-  ../3ds/desktop/pd_png.c)
+  ../3ds/desktop/pd_png.c
+  ui/launcher_ui.c)
 target_include_directories(pokedaisy-switch PRIVATE
   ../linux
   ../3ds/core
   ../3ds/desktop
+  ui
   ../third_party/mgba/src/platform/libretro
   ../third_party/zlib/contrib/puff
-  ${SDL2_INCLUDE_DIR})
-target_compile_options(pokedaisy-switch PRIVATE ${SDL2_CFLAGS_OTHER})
-target_compile_definitions(pokedaisy-switch PRIVATE PD_STATIC_CORE=1 _GNU_SOURCE)
+  ${SDL2_INCLUDE_DIR}
+  ${SDL2_TTF_INCLUDE_DIR})
+target_compile_options(pokedaisy-switch PRIVATE ${SDL2_CFLAGS_OTHER} ${SDL2_TTF_CFLAGS_OTHER})
+target_compile_definitions(pokedaisy-switch PRIVATE PD_STATIC_CORE=1 _GNU_SOURCE POCKET_NATIVE_UI=1)
 # SETTINGS > VERSION: the app's versionName, as on Linux.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
 string(REGEX MATCH "\"([^\"]+)\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
@@ -51,7 +56,7 @@ endif()
 if(POCKET_VERSION)
   target_compile_definitions(pokedaisy-switch PRIVATE POCKET_VERSION="${CMAKE_MATCH_1}")
 endif()
-target_link_libraries(pokedaisy-switch PRIVATE pokedaisy_gbc_libretro pd_puff ${SDL2_LIBRARIES} m)
+target_link_libraries(pokedaisy-switch PRIVATE pokedaisy_gbc_libretro pd_puff ${SDL2_TTF_LIBRARIES} ${SDL2_LIBRARIES} m)
 if(POCKET_LTO)
   set_property(TARGET pokedaisy-switch PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
 endif()
@@ -62,4 +67,5 @@ nx_generate_nacp(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy.nacp
   VERSION "${POCKET_VERSION_NUMBER}")
 nx_create_nro(pokedaisy-switch
   ICON ${CMAKE_CURRENT_SOURCE_DIR}/icon.jpg
-  NACP ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy.nacp)
+  NACP ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy.nacp
+  ROMFS ${CMAKE_CURRENT_SOURCE_DIR}/romfs)
