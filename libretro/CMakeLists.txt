@@ -30,9 +30,10 @@ list(FILTER MGBA_SRC EXCLUDE REGEX "platform/libretro/libretro\\.c$") # pd_libre
 set(APP ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/cpp)
 file(GLOB PD_CORE CONFIGURE_DEPENDS ../3ds/core/*.c)
 # mGBA's CMake adds its POSIX VFS only under UNIX, which a Switch build is not; a static link needs every symbol, so
-# compile the fd and dirent backends here too (Windows uses vfs-w32.c and keeps its own path).
+# compile the fd and dirent backends here too (Windows uses vfs-w32.c and keeps its own path; macOS/Linux already get
+# them from mGBA's own UNIX build).
 set(PD_VFS_SRC)
-if(NOT WIN32)
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
   list(APPEND PD_VFS_SRC
     ../third_party/mgba/src/util/vfs/vfs-fd.c
     ../third_party/mgba/src/util/vfs/vfs-dirent.c)
@@ -65,8 +66,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
   endif()
 endif()
 # Only retro_* leaves the object: a second mGBA is resident beside the stock core (ADR-0006).
-# An ELF version script is Linux's: a Windows .dll exports the retro_* entry points by itself.
-if(NOT WIN32 AND NOT POCKET_STATIC_CORE)
+# An ELF version script is Linux's; macOS (ld64) exports with its own flag; Windows exports by itself; a static
+# Switch archive has no shared-object surface to hide.
+if(APPLE AND NOT POCKET_STATIC_CORE)
+  # macOS (ld64): export only retro_* (the ELF version script's job on Linux).
+  target_link_options(pokedaisy_gbc_libretro PRIVATE "-Wl,-exported_symbol,_retro_*")
+elseif(NOT WIN32 AND NOT POCKET_STATIC_CORE)
   target_link_options(pokedaisy_gbc_libretro PRIVATE -Wl,--exclude-libs,ALL -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/retro.map)
 endif()
 

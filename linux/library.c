@@ -1,5 +1,6 @@
 /* The library (library.h): the app's LibraryActivity drawn with the companion's pieces (3ds/core). */
 #include "library.h"
+#include "pd_zip.h"
 
 // Names and paths are cut to their buffers on purpose.
 #pragma GCC diagnostic ignored "-Wformat-truncation"
@@ -32,6 +33,9 @@
 #include "pd_settings.h"
 #include "pd_sha1.h"
 #include "pd_style.h"
+#ifdef __APPLE__
+#include "mac_menu.h"
+#endif
 
 /* The 3DS library's art (pd_library_draw.c): the rail's icons and the flower at 24 px. */
 extern const struct pd_art LIB_ICON_GAMES, LIB_ICON_EDIT, LIB_ICON_TRADE, LIB_ICON_SETTINGS;
@@ -44,6 +48,7 @@ void lib_draw_logo_24(struct pd_canvas *c, int x, int y);
 #define HEADER_H 30
 #define PILL_H 22
 #define GAP 8
+#define LEGEND_H 28         // the button legend's height: the pages end above it, so it never covers a game or a row
 
 enum console { C_GB, C_GBC, C_GBA, C_DS };
 enum view { V_ALL, V_FAV, V_RECENT, V_GB, V_GBC, V_GBA, V_DS, V_HACKS, V_COUNT };
@@ -67,6 +72,7 @@ struct game {
   unsigned serial;
   char coverFile[PATH_MAX]; // DATA/covers/<file>.png: a fetched cover
   bool coverFit;            // a box (no square icon on SteamGridDB): drawn whole
+  bool hidden;              // HIDE GAME: off the list (SETTINGS > HIDDEN GAMES brings them back)
   char code[5];             // a DS cart's game code
 };
 
@@ -80,8 +86,23 @@ static int page = P_GAMES, focus = F_GAMES, view = V_ALL, sortBy = S_NAME, railC
 static bool grid = true, quit, menuOpen, closeAsk;
 static int faceColors; // BUTTON COLORS: 0 the app's (red A, yellow B, blue X, green Y), 1 green A, red B, blue X, yellow Y
 static int selected, scroll, columns = 4, menuCursor, settingsCursor, settingsScroll, toolCursor;
+/* The two scrolled lists (0 the games, 1 SETTINGS): each keeps its cursor in view (follow) until the wheel or its scroll
+ * bar moves it, and a bar shows where you are. */
+static bool follow[2] = {true, true};
+struct bar {
+  int top, h, view, total, thumbH; // the track, the part shown, the list's height, the thumb's height
+};
+static struct bar bars[2];
+static int barGrab = -1, barWhich = -1; // while a bar is dragged: where on its thumb, and which
+static int zoom;                        // the covers' size: -2 (small) .. 3 (big), Cmd + / Cmd -
+static bool titleCut[1024];             // a game's name didn't fit (by games[] index): the pointer over it shows it whole
+static int hoverGame = -1, hoverX, hoverY, hoverLastX = -1, hoverLastY = -1;
+static char search[40];                 // Cmd+F: only games whose name has this
+static bool searching;                  // the search box takes the keys
+static bool reloadWanted;               // games were added: the host lists them again
+static int *bar_scroll(int which) { return which ? &settingsScroll : &scroll; }
 static const char *picked;
-static char notice[96];
+static char notice[160];
 static unsigned noticeUntil;
 static SDL_Thread *worker;
 static SDL_atomic_t stopWorker, pauseWorker;
@@ -90,12 +111,18 @@ static int contentY, contentH, contentX, contentW;
 
 /* What the last draw laid out under the pointer: the same rectangles it drew, so clicks need no second copy of the layout. */
 enum {
-  LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE,
+  LIB_HIT_SCROLLBAR = 100, LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE,
 };
 struct lib_hit {
   int x, y, w, h, action, arg;
 };
 static struct lib_hit libHits[512];
+// A cover from the clipboard (after FIND COVER ONLINE): start watching, stop, and take one the watcher found.
+static void clip_start(int game);
+static void clip_stop(void);
+static void clip_apply(void);
+static void open_folder(const char *dir);
+static void show_in_folder(const char *path);
 static int libHitCount;
 static void hit_add(int x, int y, int w, int h, int action, int arg) {
   if (w > 0 && h > 0 && libHitCount < (int)(sizeof libHits / sizeof *libHits))
@@ -199,8 +226,10 @@ static void state_save(void) {
   FILE *f = fopen(stateFile, "w");
   if (!f)
     return;
-  fprintf(f, "view=%d\nsort=%d\ngrid=%d\nfaces=%d\n", view, sortBy, grid, faceColors);
+  fprintf(f, "view=%d\nsort=%d\ngrid=%d\nfaces=%d\nzoom=%d\n", view, sortBy, grid, faceColors, zoom);
   for (int i = 0; i < gameCount; i++) {
+    if (games[i].hidden)
+      fprintf(f, "hidden\t%s\n", games[i].file);
     if (games[i].favSet)
       fprintf(f, "fav\t%d\t%s\n", games[i].fav, games[i].file);
     if (games[i].played)
@@ -225,6 +254,10 @@ static void state_load(void) {
       grid = v != 0;
     else if (sscanf(line, "faces=%d", &v) == 1)
       faceColors = v == 1;
+    else if (sscanf(line, "zoom=%d", &v) == 1 && v >= -2 && v <= 3)
+      zoom = v;
+    else if (sscanf(line, "hidden\t%255[^\n]", file) == 1 && by_file(file))
+      by_file(file)->hidden = true;
     else if (sscanf(line, "fav\t%d\t%255[^\n]", &v, file) == 2 && by_file(file)) {
       by_file(file)->fav = v != 0;
       by_file(file)->favSet = true;
@@ -458,6 +491,7 @@ enum net {
 /* curl runs without a shell, the key in a config file only we can read (never on its command line, which `ps` shows);
  * library_close kills a running one, so quitting doesn't wait for a download. */
 static char curlConfig[PATH_MAX];
+static bool curlWithKey; // curl_run hands curl the key's config only while this is set: other hosts never see the key
 static SDL_mutex *curlLock;
 #if !defined(_WIN32) && !defined(__SWITCH__)
 static pid_t curlPid;
@@ -507,8 +541,11 @@ static int curl_run(const char *const *args, char **out) {
   const char *argv[24];
   int n = 0;
   argv[n++] = "curl";
-  argv[n++] = "-K";
-  argv[n++] = curlConfig;
+  argv[n++] = "-q"; // no ~/.curlrc
+  if (curlWithKey && curlConfig[0]) {
+    argv[n++] = "-K";
+    argv[n++] = curlConfig;
+  }
   for (int i = 0; args[i] && n < 23; i++)
     argv[n++] = args[i];
   argv[n] = NULL;
@@ -843,6 +880,325 @@ static enum net sgdb_fetch(struct game *g) {
   return NET_OK;
 }
 
+/* ---- libretro-thumbnails, no key: RetroArch's box art collection (github.com/libretro-thumbnails), named the No-Intro
+ * way. For a retail game SteamGridDB has nothing for, or when there's no key. Each system's Named_Boxarts list comes
+ * from GitHub's API once per pass (two calls); the box goes into DATA/covers/<file>.box.png, drawn whole. ---- */
+#define LR_RAW "https://raw.githubusercontent.com/libretro-thumbnails/"
+#define LR_API "https://api.github.com/repos/libretro-thumbnails/"
+static const char *const LR_REPOS[4] = {"Nintendo_-_Game_Boy", "Nintendo_-_Game_Boy_Color", "Nintendo_-_Game_Boy_Advance",
+                                        "Nintendo_-_Nintendo_DS"};
+static char *lrIndex[4]; // a system's box names ("<name>.png\n" each), NULL until read
+static bool lrTried[4];
+
+/* GET [url] without the key: NET_OK with the body (malloc'd), NET_NONE on a 404, NET_STOP without curl, else NET_FAIL. */
+static enum net lr_get(const char *url, char **body) {
+  *body = NULL;
+  if (!url_safe(url))
+    return NET_NONE;
+  if (stopping())
+    return NET_FAIL;
+  const char *args[] = {"-sS", "--connect-timeout", "8", "--max-time", "30", "-w", "\n%{http_code}", url, NULL};
+  char *out = NULL;
+  int rc = curl_run(args, &out);
+  if (rc < 0)
+    return SDL_AtomicGet(&stopWorker) ? NET_FAIL : NET_STOP;
+  if (rc || !out)
+    return NET_FAIL;
+  char *nl = strrchr(out, '\n');
+  int code = nl ? atoi(nl + 1) : 0;
+  if (nl)
+    *nl = 0;
+  if (code == 200) {
+    *body = out;
+    return NET_OK;
+  }
+  free(out);
+  return code == 404 ? NET_NONE : NET_FAIL; // 403 / 429: GitHub's hourly limit, next start
+}
+
+#ifdef __APPLE__
+#define PD_NO_GAMES "No Pokemon games found. Add some with File > Add Games."
+#else
+#define PD_NO_GAMES "No Pokemon games found. Put them in roms/ beside PokeDaisy."
+#endif
+#ifdef __APPLE__
+/* PokeDaisy for Mac's own releases (RedfernsOutpost/pokedaisy, tags mac-launcher-N): this build is N = PD_MAC_RELEASE.
+ * Looked up once a start, in the background; a newer one is said along the bottom and SETTINGS > VERSION opens it. */
+#define PD_MAC_RELEASE 4
+static const char *lr_json(const char *from, const char *key, char *out, size_t len);
+static int run_wait(const char *const *argv);
+static void say(const char *text);
+static SDL_atomic_t updateFound; // the newer release's N, 0 = none (yet)
+static bool updateSaid;
+#define PD_MAC_RELEASES "https://github.com/RedfernsOutpost/pokedaisy/releases/"
+#define PD_MAC_ZIP "DaisyLauncher-Mac.zip"
+static char updateUrl[512]; // the newer release's zip (set before updateFound)
+static int update_check(void *unused) {
+  (void)unused;
+  char *body = NULL, tag[64], url[512];
+  int n = 0;
+  if (lr_get("https://api.github.com/repos/RedfernsOutpost/pokedaisy/releases/latest", &body) == NET_OK &&
+      lr_json(body, "tag_name", tag, sizeof tag) && sscanf(tag, "mac-launcher-%d", &n) == 1 && n > PD_MAC_RELEASE) {
+    for (const char *at = body; (at = lr_json(at, "browser_download_url", url, sizeof url));)
+      if (!strncmp(url, PD_MAC_RELEASES "download/", strlen(PD_MAC_RELEASES "download/")) &&
+          strlen(url) > strlen("/" PD_MAC_ZIP) && !strcmp(url + strlen(url) - strlen("/" PD_MAC_ZIP), "/" PD_MAC_ZIP)) {
+        snprintf(updateUrl, sizeof updateUrl, "%s", url);
+        break;
+      }
+    SDL_AtomicSet(&updateFound, n);
+  }
+  free(body);
+  return 0;
+}
+
+/* SETTINGS > VERSION with a newer release: download its zip beside the app, keep it only if it's signed by this app's
+ * own Developer ID team and passes Gatekeeper (notarized), then trash this app, put the new one in its place and open
+ * it once this one has quit. Anything it can't do (an ad hoc build, a translocated or read-only app, a failed check)
+ * opens the download page instead. */
+static SDL_atomic_t updateStage; // 0 idle, 1 working, 2 ready to swap, -1 failed
+static char updateDir[PATH_MAX], updateApp[PATH_MAX], updateHere[PATH_MAX];
+static void update_page(void) {
+  const char *argv[] = {"open", PD_MAC_RELEASES "latest", NULL};
+  run_wait(argv);
+}
+static void update_clean(void) {
+  if (updateDir[0] && strstr(updateDir, "/.Daisy Launcher update ")) {
+    const char *argv[] = {"rm", "-rf", updateDir, NULL};
+    run_wait(argv);
+  }
+  updateDir[0] = 0;
+}
+static int update_download(void *unused) {
+  (void)unused;
+  char zip[PATH_MAX];
+  snprintf(zip, sizeof zip, "%s/" PD_MAC_ZIP, updateDir);
+  snprintf(updateApp, sizeof updateApp, "%s/Daisy Launcher.app", updateDir);
+  const char *get[] = {"curl", "-fsSL", "--connect-timeout", "15", "--max-time", "900", "-o", zip, updateUrl, NULL};
+  const char *unzip[] = {"ditto", "-x", "-k", zip, updateDir, NULL};
+  const char *gatekeeper[] = {"spctl", "-a", "-t", "exec", updateApp, NULL};
+  bool ok = run_wait(get) == 0 && run_wait(unzip) == 0 && mac_same_signer(updateApp) && run_wait(gatekeeper) == 0;
+  SDL_AtomicSet(&updateStage, ok ? 2 : -1);
+  return 0;
+}
+static void update_start(void) {
+  if (SDL_AtomicGet(&updateStage))
+    return;
+  char parent[PATH_MAX];
+  bool can = updateUrl[0] && mac_bundle_path(updateHere, sizeof updateHere) && !strstr(updateHere, "/AppTranslocation/") &&
+             mac_same_signer(updateHere);
+  if (can) {
+    snprintf(parent, sizeof parent, "%s", updateHere);
+    char *slash = strrchr(parent, '/');
+    can = slash && slash != parent;
+    if (can) {
+      *slash = 0;
+      can = access(parent, W_OK) == 0;
+    }
+  }
+  if (can) {
+    snprintf(updateDir, sizeof updateDir, "%s/.Daisy Launcher update %d", parent, (int)getpid());
+    can = pd_mkdir(updateDir) == 0;
+  }
+  SDL_Thread *t = can ? SDL_CreateThread(update_download, "update", NULL) : NULL;
+  if (!t) {
+    update_clean();
+    update_page();
+    return;
+  }
+  SDL_DetachThread(t);
+  SDL_AtomicSet(&updateStage, 1);
+  char said[96];
+  snprintf(said, sizeof said, "Downloading Daisy Launcher %d...", SDL_AtomicGet(&updateFound));
+  say(said);
+  noticeUntil = SDL_GetTicks() + 600000; // up until it's done
+}
+/* From library_tick: a finished download swaps the apps and quits; the new one opens after this one has gone.
+ * POCKET_UPDATE_TEST="N:/path/to/DaisyLauncher-Mac.zip" (tests): that zip as release N, installed at once. */
+static void update_follow(void) {
+  static bool tested;
+  const char *env = tested ? NULL : getenv("POCKET_UPDATE_TEST");
+  char test[480] = "";
+  tested = true;
+  if (env) {
+    snprintf(test, sizeof test, "%s", env);
+    unsetenv("POCKET_UPDATE_TEST"); // the reopened app (open passes the environment on) mustn't update again
+  }
+  int testN = 0;
+  char testZip[400];
+  if (test[0] && sscanf(test, "%d:%399[^\n]", &testN, testZip) == 2 && testN > 0) {
+    snprintf(updateUrl, sizeof updateUrl, "file://%s", testZip);
+    SDL_AtomicSet(&updateFound, testN);
+    update_start();
+  }
+  int stage = SDL_AtomicGet(&updateStage);
+  if (stage == 2 && mac_swap_app(updateHere, updateApp)) {
+    char pid[16];
+    snprintf(pid, sizeof pid, "%d", (int)getpid());
+    const char *script = "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$2\"; "
+                         "case \"$3\" in */.Daisy\\ Launcher\\ update\\ *) rm -rf \"$3\";; esac";
+    const char *argv[] = {"/bin/sh", "-c", script, "daisy-update", pid, updateHere, updateDir, NULL};
+    posix_spawnattr_t attr;
+    posix_spawnattr_init(&attr);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);
+    pid_t child;
+    posix_spawn(&child, "/bin/sh", NULL, &attr, (char *const *)argv, environ);
+    posix_spawnattr_destroy(&attr);
+    say("Updated: Daisy Launcher is restarting");
+    quit = true;
+    SDL_AtomicSet(&updateStage, 0);
+  } else if (stage == 2 || stage == -1) {
+    update_clean();
+    say("The update didn't work: opening the download page");
+    update_page();
+    SDL_AtomicSet(&updateStage, 0);
+  }
+}
+#endif
+
+/* GitHub's JSON is spaced ("key": "value"): the next [key]'s string value from [from] into out (\" and \\ unescaped);
+ * returns where that value ends, NULL when there's no more. */
+static const char *lr_json(const char *from, const char *key, char *out, size_t len) {
+  char pat[32];
+  snprintf(pat, sizeof pat, "\"%s\"", key);
+  for (const char *a = strstr(from, pat); a; a = strstr(a + 1, pat)) {
+    const char *v = a + strlen(pat);
+    while (*v == ' ')
+      v++;
+    if (*v++ != ':')
+      continue;
+    while (*v == ' ')
+      v++;
+    if (*v++ != '"')
+      continue;
+    size_t o = 0;
+    for (; *v && *v != '"'; v++) {
+      if (*v == '\\' && v[1])
+        v++;
+      if (o + 1 < len)
+        out[o++] = *v;
+    }
+    out[o] = 0;
+    return v;
+  }
+  return NULL;
+}
+
+static void lr_index(int sys) {
+  if (lrTried[sys])
+    return;
+  lrTried[sys] = true;
+  char url[256], sha[64] = "", *body = NULL;
+  snprintf(url, sizeof url, LR_API "%s/git/trees/master", LR_REPOS[sys]);
+  if (lr_get(url, &body) != NET_OK)
+    return;
+  const char *at = strstr(body, "\"Named_Boxarts\"");
+  if (at)
+    lr_json(at, "sha", sha, sizeof sha);
+  free(body);
+  for (const char *p = sha; *p; p++)
+    if (!isxdigit((unsigned char)*p))
+      sha[0] = 0;
+  if (!sha[0])
+    return;
+  snprintf(url, sizeof url, LR_API "%s/git/trees/%s", LR_REPOS[sys], sha);
+  if (lr_get(url, &body) != NET_OK)
+    return;
+  size_t cap = strlen(body) + 1, len = 0;
+  char *idx = malloc(cap);
+  char name[512];
+  for (at = idx ? lr_json(body, "path", name, sizeof name) : NULL; at; at = lr_json(at, "path", name, sizeof name)) {
+    size_t n = strlen(name);
+    if (n < 5 || strcasecmp(name + n - 4, ".png") || strchr(name, '\n') || len + n + 2 > cap)
+      continue;
+    memcpy(idx + len, name, n);
+    len += n;
+    idx[len++] = '\n';
+  }
+  if (idx)
+    idx[len] = 0;
+  lrIndex[sys] = idx;
+  free(body);
+}
+
+/* The box for [file]: its own name (the libretro way: no extension, &*\/:`<>?\| as _), else the same title in another
+ * region or revision, USA first, then World, then Europe; never a beta, prototype or demo. */
+static bool lr_pick(int sys, const char *file, char *out, size_t len) {
+  char want[300], prefix[300], line[600];
+  const char *dot = strrchr(file, '.');
+  size_t fl = dot ? (size_t)(dot - file) : strlen(file), n = 0;
+  for (size_t i = 0; i < fl && n + 1 < sizeof want; i++)
+    want[n++] = strchr("&*/:`<>?\\|", file[i]) ? '_' : file[i];
+  want[n] = 0;
+  snprintf(prefix, sizeof prefix, "%s", want);
+  char *paren = strstr(prefix, " (");
+  if (paren)
+    *paren = 0;
+  size_t pl = strlen(prefix);
+  int bestScore = 0;
+  for (const char *at = lrIndex[sys]; at && *at;) {
+    const char *end = strchr(at, '\n');
+    size_t ll = end ? (size_t)(end - at) : strlen(at);
+    if (ll < sizeof line && ll > 4) {
+      memcpy(line, at, ll);
+      line[ll - 4] = 0; // without .png
+      int score = 0;
+      if (!strcmp(line, want))
+        score = 100;
+      else if (!strncmp(line, prefix, pl) && !strncmp(line + pl, " (", 2) && !strstr(line, "(Beta") &&
+               !strstr(line, "(Proto") && !strstr(line, "(Demo") && !strstr(line, "(Kiosk") && !strstr(line, "(Sample"))
+        score = strstr(line, "USA") ? 4 : strstr(line, "World") ? 3 : strstr(line, "Europe") ? 2 : 1;
+      if (score > bestScore) {
+        bestScore = score;
+        snprintf(out, len, "%s", line);
+      }
+    }
+    if (!end)
+      break;
+    at = end + 1;
+  }
+  return bestScore > 0;
+}
+
+static enum net lr_fetch(struct game *g) {
+  if (g->hack)
+    return NET_NONE; // a hack isn't its retail game's box
+  int sys = g->console == C_GB ? 0 : g->console == C_GBC ? 1 : g->console == C_GBA ? 2 : 3;
+  lr_index(sys);
+  if (!lrIndex[sys])
+    return NET_FAIL;
+  char name[512];
+  if (!lr_pick(sys, g->file, name, sizeof name)) {
+    fprintf(stderr, "Cover: %s: not in libretro-thumbnails\n", g->file);
+    return NET_NONE;
+  }
+  char url[1800];
+  int u = snprintf(url, sizeof url, LR_RAW "%s/master/Named_Boxarts/", LR_REPOS[sys]);
+  for (const unsigned char *p = (const unsigned char *)name; *p && u + 8 < (int)sizeof url; p++)
+    if (isalnum(*p) || strchr("-._~", *p))
+      url[u++] = (char)*p;
+    else
+      u += snprintf(url + u, sizeof url - (size_t)u, "%%%02X", *p);
+  url[u] = 0;
+  strncat(url, ".png", sizeof url - strlen(url) - 1);
+  char box[PATH_MAX + 8], tmp[PATH_MAX + 16];
+  snprintf(box, sizeof box, "%.*s.box.png", (int)strlen(g->coverFile) - 4, g->coverFile);
+  snprintf(tmp, sizeof tmp, "%s.tmp", box);
+  if (!url_safe(url))
+    return NET_NONE;
+  if (stopping())
+    return NET_FAIL;
+  const char *args[] = {"-fsSL", "--connect-timeout", "8", "--max-time", "30", "-o", tmp, url, NULL};
+  int rc = curl_run(args, NULL);
+  if (rc || rename(tmp, box)) {
+    remove(tmp);
+    return rc < 0 && !SDL_AtomicGet(&stopWorker) ? NET_STOP : NET_FAIL;
+  }
+  snprintf(g->coverFile, sizeof g->coverFile, "%s", box);
+  g->coverFit = true;
+  fprintf(stderr, "Cover: %s: libretro-thumbnails, %s\n", g->file, name);
+  return NET_OK;
+}
+
 /* ---- the worker: covers, then hashes ---- */
 
 static int work(void *unused) {
@@ -882,9 +1238,10 @@ static int work(void *unused) {
     SDL_MemoryBarrierRelease();
     SDL_AtomicSet(&g->hashed, 2);
   }
-  // No art from the firmware: SteamGridDB's, with the player's key. ".none" only once it answered there's nothing.
+  // No art from the firmware: SteamGridDB's with the player's key, else libretro-thumbnails' box (no key).
+  // ".none" only once every source asked answered there's nothing.
   bool config = sgdbKey[0] && curl_config_write();
-  for (int i = 0, failed = 0; config && i < gameCount && !stopping(); i++) {
+  for (int i = 0, failed = 0, lrFailed = 0; i < gameCount && !stopping(); i++) {
     struct game *g = &games[i];
     if (SDL_AtomicGet(&g->coverState) != CS_NONE)
       continue;
@@ -893,17 +1250,34 @@ static int work(void *unused) {
     struct stat st;
     if (!stat(none, &st))
       continue;
-    enum net r = sgdb_fetch(g);
-    if (r == NET_STOP)
-      break;
-    if (r == NET_FAIL) {
-      if (!SDL_AtomicGet(&stopWorker) && ++failed >= 3) {
-        fprintf(stderr, "Cover: SteamGridDB doesn't answer: the rest next start\n");
-        break;
-      }
-      continue;
+    enum net r = NET_NONE;
+    if (config) {
+      curlWithKey = true;
+      r = sgdb_fetch(g);
+      curlWithKey = false;
+      if (r == NET_STOP) { // the key refused (or no curl, which the next source finds too)
+        config = false;
+        r = NET_NONE;
+      } else if (r == NET_FAIL) {
+        if (!SDL_AtomicGet(&stopWorker) && ++failed >= 3) {
+          fprintf(stderr, "Cover: SteamGridDB doesn't answer: the rest next start\n");
+          config = false;
+        }
+        continue;
+      } else
+        failed = 0;
     }
-    failed = 0;
+    if (r == NET_NONE) {
+      r = lr_fetch(g);
+      if (r == NET_STOP)
+        break;
+      if (r == NET_FAIL) {
+        if (!SDL_AtomicGet(&stopWorker) && ++lrFailed >= 3)
+          break;
+        continue;
+      }
+      lrFailed = 0;
+    }
     if (r == NET_NONE) {
       FILE *f = fopen(none, "w");
       if (f)
@@ -918,6 +1292,11 @@ static int work(void *unused) {
     } else
       free(px);
   }
+  for (int sys = 0; sys < 4; sys++) {
+    free(lrIndex[sys]);
+    lrIndex[sys] = NULL;
+    lrTried[sys] = false;
+  }
   if (config)
     remove(curlConfig);
   return 0;
@@ -925,7 +1304,24 @@ static int work(void *unused) {
 
 /* ---- the views and the order ---- */
 
+/* [needle] in [hay], any case (letters and digits; "pokemon" finds Pokémon by its other letters). */
+static bool name_has(const char *hay, const char *needle) {
+  size_t n = strlen(needle);
+  for (const char *h = hay; *h; h++) {
+    size_t i = 0;
+    while (i < n && h[i] && tolower((unsigned char)h[i]) == tolower((unsigned char)needle[i]))
+      i++;
+    if (i == n)
+      return true;
+  }
+  return false;
+}
+
 static bool in_view(const struct game *g, int v) {
+  if (g->hidden)
+    return false;
+  if (search[0] && !name_has(g->title, search) && !name_has(g->file, search))
+    return false;
   switch (v) {
   case V_ALL: return true;
   case V_FAV: return g->fav;
@@ -1001,6 +1397,17 @@ static void check_saves(struct game *g) {
 }
 
 void library_open(char *const *paths, int count, const char *data, const char *saves, const struct lib_host *h) {
+#ifdef __APPLE__
+  static bool updateAsked;
+  if (!updateAsked && !getenv("POCKET_NO_UPDATE_CHECK")) { // once a start
+    updateAsked = true;
+    SDL_Thread *t = SDL_CreateThread(update_check, "update", NULL);
+    if (t)
+      SDL_DetachThread(t);
+  }
+#endif
+  reloadWanted = searching = false;
+  hoverGame = barGrab = -1;
   library_close();
   host = h;
   snprintf(dataDir, sizeof dataDir, "%s", data);
@@ -1025,6 +1432,9 @@ void library_open(char *const *paths, int count, const char *data, const char *s
     snprintf(g->path, sizeof g->path, "%s", paths[i]);
     snprintf(g->file, sizeof g->file, "%s", file);
     const char *ext = strrchr(file, '.');
+    struct pd_zip_entry zipped;
+    if (pd_zip_is_zip(file) && pd_zip_game(g->path, &zipped)) // a zip is the console of the game inside it
+      ext = strrchr(zipped.name, '.');
     g->console = !ext ? C_GBA : !strcasecmp(ext, ".nds") ? C_DS : !strcasecmp(ext, ".gbc") ? C_GBC : !strcasecmp(ext, ".gb") ? C_GB : C_GBA;
     g->size = file_size(g->path, &g->mtime);
     name_game(g);
@@ -1080,6 +1490,7 @@ void library_open(char *const *paths, int count, const char *data, const char *s
 }
 
 void library_close(void) {
+  clip_stop();
   if (worker) {
     SDL_AtomicSet(&stopWorker, 1);
     curl_kill(); // a download in flight ends now, not at its timeout
@@ -1096,6 +1507,17 @@ void library_close(void) {
 void library_pause(bool paused) { SDL_AtomicSet(&pauseWorker, paused); }
 
 void library_tick(void) {
+  clip_apply();
+#ifdef __APPLE__
+  if (SDL_AtomicGet(&updateFound) && !updateSaid) {
+    char said[96];
+    snprintf(said, sizeof said, "Daisy Launcher %d is out: SETTINGS > VERSION to update", SDL_AtomicGet(&updateFound));
+    say(said);
+    noticeUntil = SDL_GetTicks() + 6000;
+    updateSaid = true;
+  }
+  update_follow();
+#endif
   bool renamed = false;
   for (int i = 0; i < gameCount; i++) {
     struct game *g = &games[i];
@@ -1120,6 +1542,10 @@ void library_tick(void) {
 static void say(const char *text) {
   snprintf(notice, sizeof notice, "%s", text);
   noticeUntil = SDL_GetTicks() + 2500;
+}
+void library_say(const char *text) {
+  say(text);
+  noticeUntil = SDL_GetTicks() + 6000; // the host's news (a controller it can't use) stays up longer
 }
 
 static int visible_views(int *out) {
@@ -1147,7 +1573,7 @@ static void step_view(int dir) {
 /* SETTINGS' rows: the library's three, then the host's, BUTTON COLORS (after the host's A/B BUTTONS), then VERSION. */
 enum { SET_DARK, SET_THEME, SET_ASPECT, SET_OWN };
 static int host_rows(void) { return host ? host->settings : 0; }
-static int settings_rows(void) { return SET_OWN + host_rows() + 2; }
+static int settings_rows(void) { return SET_OWN + host_rows() + 3; } // + BUTTON COLORS, HIDDEN GAMES, VERSION
 static const char *setting_group(int row) {
   if (row < SET_OWN)
     return "SCREEN";
@@ -1174,9 +1600,27 @@ static void setting_label(int row, char *label, int llen, char *value, int vlen)
   } else if (row == SET_OWN + host_rows()) {
     snprintf(label, (size_t)llen, "BUTTON COLORS");
     snprintf(value, (size_t)vlen, "%s", faceColors ? "GREEN A" : "RED A");
+  } else if (row == SET_OWN + host_rows() + 1) {
+    int hidden = 0;
+    for (int i = 0; i < gameCount; i++)
+      hidden += games[i].hidden;
+    snprintf(label, (size_t)llen, "HIDDEN GAMES");
+    if (hidden)
+      snprintf(value, (size_t)vlen, "%d: SHOW ALL", hidden);
+    else
+      snprintf(value, (size_t)vlen, "NONE");
   } else {
     snprintf(label, (size_t)llen, "VERSION");
+#ifdef __APPLE__
+    if (SDL_AtomicGet(&updateStage) == 1)
+      snprintf(value, (size_t)vlen, "DOWNLOADING MAC %d...", SDL_AtomicGet(&updateFound));
+    else if (SDL_AtomicGet(&updateFound))
+      snprintf(value, (size_t)vlen, "MAC %d: UPDATE TO MAC %d", PD_MAC_RELEASE, SDL_AtomicGet(&updateFound));
+    else
+      snprintf(value, (size_t)vlen, "%s (MAC %d)", host && host->version ? host->version : "", PD_MAC_RELEASE);
+#else
     snprintf(value, (size_t)vlen, "%s", host && host->version ? host->version : "");
+#endif
   }
 }
 static void setting_step(int row, int dir) {
@@ -1204,15 +1648,295 @@ static void setting_step(int row, int dir) {
   else if (row == SET_OWN + host_rows()) {
     faceColors = !faceColors;
     state_save();
+  } else if (row == SET_OWN + host_rows() + 2) {
+#ifdef __APPLE__
+    if (SDL_AtomicGet(&updateFound)) // download and install it (or the download page)
+      update_start();
+#endif
+  } else if (row == SET_OWN + host_rows() + 1) {
+    int shown = 0;
+    for (int i = 0; i < gameCount; i++)
+      shown += games[i].hidden, games[i].hidden = false;
+    if (shown) {
+      state_save();
+      relist();
+      say("Hidden games are back");
+    }
   }
 }
 
+static void tool_run(int i) {
+  if (i == 2) {
+    char dir[PATH_MAX + 8];
+    snprintf(dir, sizeof dir, "%s/roms", dataDir);
+    mkdir(dir, 0755);
+    open_folder(dir);
+    say("Put games in this folder, or drop them here");
+  } else
+    say("Coming to the desktop version soon");
+}
+
 static void play(void) {
+  clip_stop();
   if (selected >= 0 && selected < shownCount)
     picked = games[shown[selected]].path;
 }
 
 /* The game's B menu (PLAY / FAVORITE / CANCEL): A, or a click on its row. */
+/* ---- a cover of the player's choosing: FIND COVER ONLINE opens an image search for the game in the browser,
+ * CHOOSE COVER takes an image file (any kind on a Mac, PNG elsewhere) as the game's box, DATA/covers/<file>.box.png. ---- */
+#define TOOLS 3     // SAVE EDITOR, TRADE SAVES, ADD GAMES
+#define MENU_ROWS 9 // PLAY, FAVORITE, GAME SETTINGS, RESTORE SAVE, FIND COVER ONLINE, CHOOSE COVER, SHOW IN FINDER, HIDE GAME, CANCEL
+#ifndef _WIN32
+static int run_wait(const char *const *argv) {
+  pid_t pid;
+  if (posix_spawnp(&pid, argv[0], NULL, NULL, (char *const *)argv, environ))
+    return -1;
+  int status = 0;
+  while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+    ;
+  return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+/* The file selected in Finder (its folder in the file manager elsewhere). */
+static void show_in_folder(const char *path) {
+#ifdef __APPLE__
+  const char *argv[] = {"open", "-R", path, NULL};
+  run_wait(argv);
+#else
+  char dir[PATH_MAX];
+  snprintf(dir, sizeof dir, "%s", path);
+  char *slash = strrchr(dir, '/');
+  if (slash)
+    *slash = 0;
+  const char *argv[] = {"xdg-open", dir, NULL};
+  run_wait(argv);
+#endif
+}
+
+static void open_folder(const char *dir) {
+#ifdef __APPLE__
+  const char *argv[] = {"open", dir, NULL};
+#else
+  const char *argv[] = {"xdg-open", dir, NULL};
+#endif
+  run_wait(argv);
+}
+
+static void cover_search_online(const struct game *g) {
+  char q[512], url[1024];
+  snprintf(q, sizeof q, "%s box art", g->title);
+  int u = snprintf(url, sizeof url, "https://www.google.com/search?tbm=isch&q=");
+  for (const unsigned char *p = (const unsigned char *)q; *p && u + 4 < (int)sizeof url; p++)
+    if (*p == ' ')
+      url[u++] = '+';
+    else if (isalnum(*p) || strchr("-._~", *p))
+      url[u++] = (char)*p;
+    else
+      u += snprintf(url + u, sizeof url - (size_t)u, "%%%02X", *p);
+  url[u] = 0;
+#ifdef __APPLE__
+  const char *argv[] = {"open", url, NULL};
+#else
+  const char *argv[] = {"xdg-open", url, NULL};
+#endif
+  if (run_wait(argv))
+    say("No browser to open");
+  else {
+#ifdef __APPLE__
+    clip_start((int)(g - games));
+    say("Right click an image > Copy Image: it's the cover");
+#else
+    say("Save an image, then CHOOSE COVER");
+#endif
+  }
+}
+
+/* [path] (any image macOS reads on a Mac, PNG elsewhere) as [g]'s box, DATA/covers/<file>.box.png, replacing a fetched
+ * cover. Main thread only. */
+static bool cover_set_from_file(struct game *g, const char *path) {
+  char plain[PATH_MAX + 8], box[PATH_MAX + 8], tmp[PATH_MAX + 16], none[PATH_MAX + 8];
+  const char *dot = strrchr(g->file, '.');
+  int stem = dot ? (int)(dot - g->file) : (int)strlen(g->file);
+  snprintf(plain, sizeof plain, "%s/covers/%.*s.png", dataDir, stem, g->file);
+  snprintf(box, sizeof box, "%s/covers/%.*s.box.png", dataDir, stem, g->file);
+  snprintf(none, sizeof none, "%s/covers/%.*s.none", dataDir, stem, g->file);
+  snprintf(tmp, sizeof tmp, "%s.tmp", box);
+#ifdef __APPLE__
+  const char *argv[] = {"sips", "-s", "format", "png", path, "--out", tmp, NULL};
+#else
+  const char *argv[] = {"cp", path, tmp, NULL};
+#endif
+  bool made = run_wait(argv) == 0;
+  uint32_t *px = made ? malloc((size_t)COVER * COVER * 4) : NULL;
+  if (!px || !cover_png_square(tmp, COVER, px, true) || rename(tmp, box)) {
+    free(px);
+    remove(tmp);
+    say("That image can't be a cover");
+    return false;
+  }
+  remove(plain); // a fetched icon would come before the box next start
+  remove(none);
+  uint32_t *old = g->coverPx;
+  snprintf(g->coverFile, sizeof g->coverFile, "%s", box);
+  snprintf(g->coverPath, sizeof g->coverPath, "%s", box);
+  g->coverFit = true;
+  g->coverPx = px;
+  g->serial++;
+  SDL_MemoryBarrierRelease();
+  SDL_AtomicSet(&g->coverState, CS_READY);
+  free(old);
+  return true;
+}
+
+/* ---- a cover straight from the browser: after FIND COVER ONLINE, an image copied in the browser (right click >
+ * Copy Image) becomes that game's cover. A thread asks the clipboard once a second for 3 minutes; the first image
+ * that wasn't there when the search opened wins. An image dropped on the window does the same (library_drop). ---- */
+static SDL_atomic_t clipWatch, clipReady; // watching; an image is waiting in clipFile
+static int clipGame = -1;                 // games[] index the image is for
+static char clipFile[PATH_MAX];
+
+/* The clipboard's image (PNG, else TIFF) into [path]; false when it holds none. */
+static bool clip_dump(const char *path) {
+#ifdef __APPLE__
+  remove(path);
+  const char *argv[] = {"osascript", "-e", "on run argv",
+                        "-e", "try",
+                        "-e", "set d to the clipboard as «class PNGf»",
+                        "-e", "on error",
+                        "-e", "set d to the clipboard as «class TIFF»",
+                        "-e", "end try",
+                        "-e", "set f to open for access (POSIX file (item 1 of argv)) with write permission",
+                        "-e", "set eof f to 0",
+                        "-e", "write d to f",
+                        "-e", "close access f",
+                        "-e", "end run", path, NULL};
+  pid_t pid;
+  posix_spawn_file_actions_t fa;
+  posix_spawn_file_actions_init(&fa);
+  posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
+  posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+  int err = posix_spawnp(&pid, "osascript", &fa, NULL, (char *const *)argv, environ);
+  posix_spawn_file_actions_destroy(&fa);
+  if (err)
+    return false;
+  int status = 0;
+  while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+    ;
+  struct stat st;
+  return WIFEXITED(status) && !WEXITSTATUS(status) && !stat(path, &st) && st.st_size > 0;
+#else
+  (void)path;
+  return false;
+#endif
+}
+
+static uint64_t file_hash(const char *path) {
+  FILE *f = fopen(path, "rb");
+  if (!f)
+    return 0;
+  uint64_t h = 1469598103934665603ull;
+  int ch;
+  while ((ch = getc(f)) != EOF)
+    h = (h ^ (unsigned char)ch) * 1099511628211ull;
+  fclose(f);
+  return h;
+}
+
+static int clip_watch(void *unused) {
+  (void)unused;
+  char base[PATH_MAX], cur[PATH_MAX];
+  snprintf(base, sizeof base, "%s/covers/.clipboard-before", dataDir);
+  snprintf(cur, sizeof cur, "%s/covers/.clipboard", dataDir);
+  uint64_t before = clip_dump(base) ? file_hash(base) : 0;
+  remove(base);
+  for (int t = 0; t < 180 && SDL_AtomicGet(&clipWatch); t++) {
+    SDL_Delay(1000);
+    if (!SDL_AtomicGet(&clipWatch) || SDL_AtomicGet(&pauseWorker))
+      continue;
+    if (clip_dump(cur) && file_hash(cur) != before) {
+      snprintf(clipFile, sizeof clipFile, "%s", cur);
+      SDL_MemoryBarrierRelease();
+      SDL_AtomicSet(&clipReady, 1);
+      break;
+    }
+  }
+  SDL_AtomicSet(&clipWatch, 0);
+  return 0;
+}
+
+static void clip_start(int game) {
+#ifdef __APPLE__
+  clipGame = game;
+  SDL_AtomicSet(&clipReady, 0);
+  if (SDL_AtomicCAS(&clipWatch, 0, 1)) {
+    SDL_Thread *t = SDL_CreateThread(clip_watch, "clipboard", NULL);
+    if (t)
+      SDL_DetachThread(t);
+    else
+      SDL_AtomicSet(&clipWatch, 0);
+  }
+#else
+  (void)game;
+#endif
+}
+
+static void clip_stop(void) {
+  SDL_AtomicSet(&clipWatch, 0);
+  SDL_AtomicSet(&clipReady, 0);
+  clipGame = -1;
+}
+
+/* library_tick: an image the watcher found becomes the game's cover. */
+static void clip_apply(void) {
+  if (!SDL_AtomicGet(&clipReady))
+    return;
+  SDL_MemoryBarrierAcquire();
+  SDL_AtomicSet(&clipReady, 0);
+  if (clipGame >= 0 && clipGame < gameCount && cover_set_from_file(&games[clipGame], clipFile))
+    say("Cover set from the clipboard");
+  remove(clipFile);
+  clipGame = -1;
+}
+
+static void cover_choose(struct game *g) {
+#ifdef __APPLE__
+  FILE *p = popen("osascript -e 'POSIX path of (choose file of type {\"public.image\"} with prompt \"Choose a cover\")' "
+                  "2>/dev/null", "r");
+#else
+  FILE *p = popen("zenity --file-selection --title='Choose a cover (PNG)' --file-filter='PNG | *.png' 2>/dev/null", "r");
+#endif
+  char path[PATH_MAX] = "";
+  if (p) {
+    if (!fgets(path, sizeof path, p))
+      path[0] = 0;
+    pclose(p);
+  }
+  path[strcspn(path, "\r\n")] = 0;
+  if (!path[0])
+    return; // cancelled, or no picker
+  if (cover_set_from_file(g, path)) {
+    clip_stop();
+    say("Cover set");
+  }
+}
+#else
+static void cover_search_online(const struct game *g) { (void)g; }
+static void cover_choose(struct game *g) { (void)g; }
+static void show_in_folder(const char *path) { (void)path; }
+static void open_folder(const char *dir) { (void)dir; }
+static bool cover_set_from_file(struct game *g, const char *path) { (void)g; (void)path; return false; }
+static void clip_start(int game) { (void)game; }
+static void clip_stop(void) {}
+static void clip_apply(void) {}
+#endif
+
+static char settingsFor[PATH_MAX]; // GAME SETTINGS / RESTORE SAVE was picked for this game: the host opens its page
+static int settingsPage;
+const char *library_game_settings(void) { return settingsFor[0] ? settingsFor : NULL; }
+int library_game_page(void) { return settingsPage; }
+void library_game_settings_done(void) { settingsFor[0] = 0; }
+
 static void menu_choose(void) {
   if (selected < 0 || selected >= shownCount) {
     menuOpen = false;
@@ -1226,6 +1950,20 @@ static void menu_choose(void) {
     g->favSet = true;
     state_save();
     relist();
+  } else if (menuCursor == 2 || menuCursor == 3) { // the host opens the game's page
+    snprintf(settingsFor, sizeof settingsFor, "%s", g->path);
+    settingsPage = menuCursor == 2 ? LIB_PAGE_SETTINGS : LIB_PAGE_RESTORE;
+  } else if (menuCursor == 4)
+    cover_search_online(g);
+  else if (menuCursor == 5)
+    cover_choose(g);
+  else if (menuCursor == 6)
+    show_in_folder(g->path);
+  else if (menuCursor == 7) {
+    g->hidden = true;
+    state_save();
+    relist();
+    say("Hidden: SETTINGS > HIDDEN GAMES brings it back");
   }
   menuOpen = false;
 }
@@ -1266,6 +2004,8 @@ static void move_games(unsigned down) {
 void library_keys(unsigned down) {
   if (!down)
     return;
+  follow[0] = follow[1] = true;
+  hoverGame = -1;
   if (closeAsk) {
     if (down & (LIB_LEFT | LIB_RIGHT | LIB_UP | LIB_DOWN))
       menuCursor ^= 1;
@@ -1280,9 +2020,9 @@ void library_keys(unsigned down) {
   }
   if (menuOpen) {
     if (down & LIB_UP)
-      menuCursor = (menuCursor + 2) % 3;
+      menuCursor = (menuCursor + MENU_ROWS - 1) % MENU_ROWS;
     if (down & LIB_DOWN)
-      menuCursor = (menuCursor + 1) % 3;
+      menuCursor = (menuCursor + 1) % MENU_ROWS;
     if (down & LIB_A)
       menu_choose();
     if (down & (LIB_B | LIB_START))
@@ -1323,11 +2063,11 @@ void library_keys(unsigned down) {
   }
   if (page == P_TOOLS) {
     if (down & LIB_UP)
-      toolCursor = 0;
+      toolCursor = toolCursor > 0 ? toolCursor - 1 : 0;
     if (down & LIB_DOWN)
-      toolCursor = 1;
+      toolCursor = toolCursor < TOOLS - 1 ? toolCursor + 1 : TOOLS - 1;
     if (down & LIB_A)
-      say("Coming to the Linux version soon");
+      tool_run(toolCursor);
     if (down & LIB_LEFT)
       focus = F_RAIL, railCursor = P_TOOLS;
     if (down & LIB_B)
@@ -1548,6 +2288,11 @@ static void draw_rail(struct pd_canvas *c) {
 }
 
 static void draw_header(struct pd_canvas *c, int x, int w, const char *title, bool buttons) {
+  char find[64];
+  if (buttons && (searching || search[0])) { // Cmd+F: what's typed, in the title's place
+    snprintf(find, sizeof find, "SEARCH: %s%s", search, searching && (SDL_GetTicks() / 500) % 2 ? "_" : "");
+    title = find;
+  }
   int f = pd_title_box(c, x, M, w, HEADER_H, PD_TITLE_FILL);
   lib_draw_logo_24(c, x + f + 3, M + (HEADER_H - 24) / 2);
   pd_text(c, x + f + 32, pd_text_y(M, HEADER_H), title, PD_TITLE_TEXT, PD_TITLE_SHADOW);
@@ -1686,6 +2431,9 @@ static void cover_well(struct pd_canvas *c, const struct game *g, int x, int y, 
 
 static void title_line(struct pd_canvas *c, const struct game *g, int x, int y, int w) {
   int icons = (g->fav ? 13 : 0) + (g->hasSave ? 13 : 0);
+  int at = (int)(g - games);
+  if (at >= 0 && at < (int)(sizeof titleCut / sizeof *titleCut))
+    titleCut[at] = pd_text_width(g->title) > w - icons;
   pd_text_fit(c, x, y, w - icons, g->title, PD_LABEL, PD_LABEL_SHADOW);
   int ix = x + w - icons;
   if (g->fav) {
@@ -1696,25 +2444,60 @@ static void title_line(struct pd_canvas *c, const struct game *g, int x, int y, 
     mono(c, &SAVE_ICON, ix + 2, y + 4, 1, PD_LABEL);
 }
 
+/* A list's scroll bar on the track at (x, top, h) when [total] is taller than [view]: the thumb shows where it is, a click
+ * on the track takes it there, and the thumb can be dragged (library_hold). */
+static void draw_bar(struct pd_canvas *c, int which, int x, int top, int h, int view, int total) {
+  struct bar *b = &bars[which];
+  b->top = top, b->h = h, b->view = view, b->total = total, b->thumbH = 0;
+  int most = total - view, *sc = bar_scroll(which);
+  if (most <= 0 || h < 16)
+    return;
+  int th = h * view / total;
+  if (th < 12)
+    th = 12;
+  b->thumbH = th;
+  int ty = top + (h - th) * *sc / most;
+  pd_fill(c, x, top, 4, h, PD_DIVIDER);
+  pd_fill(c, x, ty, 4, th, PD_VALUE);
+  hit_add(x - 4, top, 12, h, LIB_HIT_SCROLLBAR, which);
+}
+
+/* Where the thumb's top at [y] puts the list. */
+static void bar_to(int which, int thumbTop) {
+  struct bar *b = &bars[which];
+  int most = b->total - b->view;
+  if (most > 0 && b->h > b->thumbH)
+    *bar_scroll(which) = (thumbTop - b->top) * most / (b->h - b->thumbH);
+  follow[which] = false;
+}
+
 static void draw_games(struct pd_canvas *c) {
   if (!shownCount) {
     int f = pd_list_box(c, contentX, contentY, contentW, 44);
     pd_text_fit(c, contentX + f + 8, contentY + 14, contentW - 2 * f - 16,
-                gameCount ? "No games in this view yet." : "No Pokemon games found. Put them in roms/ beside PokeDaisy.",
+                gameCount ? "No games in this view yet." : PD_NO_GAMES,
                 PD_LABEL, PD_LABEL_SHADOW);
     return;
   }
   pd_clip(c, contentX - 4, contentY, contentW + 8, contentH);
+  int total;
   if (grid) {
-    columns = (contentW + GAP) / (118 + GAP);
-    if (columns < 2)
-      columns = 2;
+    columns = (contentW + GAP) / (118 + zoom * 24 + GAP);
+    if (columns < 1)
+      columns = 1;
     int tw = (contentW - (columns - 1) * GAP) / columns, f = 3, cs = tw - 2 * (f + 3), th = 2 * f + 3 + cs + 3 + 18 + 1;
     int rowH = th + GAP, row = selected / columns;
-    if (row * rowH < scroll)
-      scroll = row * rowH;
-    if (row * rowH + th > scroll + contentH)
-      scroll = row * rowH + th - contentH;
+    total = ((shownCount + columns - 1) / columns) * rowH - GAP;
+    if (follow[0]) {
+      if (row * rowH < scroll)
+        scroll = row * rowH;
+      if (row * rowH + th > scroll + contentH)
+        scroll = row * rowH + th - contentH;
+    }
+    if (scroll > total - contentH)
+      scroll = total - contentH;
+    if (scroll < 0)
+      scroll = 0;
     for (int i = 0; i < shownCount; i++) {
       int x = contentX + (i % columns) * (tw + GAP), y = contentY + (i / columns) * rowH - scroll;
       if (y + th < contentY || y > contentY + contentH)
@@ -1731,10 +2514,17 @@ static void draw_games(struct pd_canvas *c) {
   } else {
     columns = 1;
     int rh = 46, rowH = rh + 6;
-    if (selected * rowH < scroll)
-      scroll = selected * rowH;
-    if (selected * rowH + rh > scroll + contentH)
-      scroll = selected * rowH + rh - contentH;
+    total = shownCount * rowH - 6;
+    if (follow[0]) {
+      if (selected * rowH < scroll)
+        scroll = selected * rowH;
+      if (selected * rowH + rh > scroll + contentH)
+        scroll = selected * rowH + rh - contentH;
+    }
+    if (scroll > total - contentH)
+      scroll = total - contentH;
+    if (scroll < 0)
+      scroll = 0;
     for (int i = 0; i < shownCount; i++) {
       int y = contentY + i * rowH - scroll;
       if (y + rh < contentY || y > contentY + contentH)
@@ -1760,6 +2550,7 @@ static void draw_games(struct pd_canvas *c) {
     }
   }
   pd_unclip(c);
+  draw_bar(c, 0, contentX + contentW + 2, contentY, contentH, contentH, total);
 }
 
 static void draw_settings(struct pd_canvas *c) {
@@ -1775,11 +2566,15 @@ static void draw_settings(struct pd_canvas *c) {
       cursorLine = lines;
     lines++;
   }
-  int viewH = contentH - 2 * f;
-  if (cursorLine * rowH < settingsScroll)
-    settingsScroll = cursorLine * rowH - rowH;
-  if ((cursorLine + 1) * rowH > settingsScroll + viewH)
-    settingsScroll = (cursorLine + 1) * rowH - viewH;
+  int viewH = contentH - 2 * f, total = lines * rowH, most = total > viewH ? total - viewH : 0;
+  if (follow[1]) {
+    if (cursorLine * rowH < settingsScroll)
+      settingsScroll = cursorLine * rowH - rowH;
+    if ((cursorLine + 1) * rowH > settingsScroll + viewH)
+      settingsScroll = (cursorLine + 1) * rowH - viewH;
+  }
+  if (settingsScroll > most)
+    settingsScroll = most;
   if (settingsScroll < 0)
     settingsScroll = 0;
   f = pd_list_box(c, contentX, contentY, contentW, contentH);
@@ -1805,13 +2600,15 @@ static void draw_settings(struct pd_canvas *c) {
     y += rowH;
   }
   pd_unclip(c);
+  draw_bar(c, 1, contentX + contentW - f - 6, contentY + f + 2, contentH - 2 * f - 4, viewH, total);
 }
 
 static void draw_tools(struct pd_canvas *c) {
-  static const char *const NAMES[2] = {"SAVE EDITOR", "TRADE SAVES"};
-  static const char *const BLURBS[2] = {"Your party, PC boxes, money and bag.", "Trade Pokemon between two of your saves."};
-  const struct pd_art *art[2] = {&LIB_ICON_EDIT, &LIB_ICON_TRADE};
-  for (int i = 0; i < 2; i++) {
+  static const char *const NAMES[TOOLS] = {"SAVE EDITOR", "TRADE SAVES", "ADD GAMES"};
+  static const char *const BLURBS[TOOLS] = {"Your party, PC boxes, money and bag.", "Trade Pokemon between two of your saves.",
+                                            "Opens your games folder. Or drop games on this window."};
+  const struct pd_art *art[TOOLS] = {&LIB_ICON_EDIT, &LIB_ICON_TRADE, &LIB_ICON_EDIT};
+  for (int i = 0; i < TOOLS; i++) {
     int y = contentY + i * 64, h = 56;
     bool cur = focus == F_GAMES && toolCursor == i;
     int f = pd_layered_box(c, contentX, y, contentW, h, 3, pd_cur->title, pd_cur->titleCount, cur ? PD_ROW_SELECTED : PD_TITLE_FILL);
@@ -1834,16 +2631,20 @@ void library_draw(struct pd_canvas *c) {
   contentX = x;
   contentW = w;
   if (page == P_GAMES) {
+#ifdef __APPLE__
+    draw_header(c, x, w, "DAISY LAUNCHER", true); // the Mac build's own name (unofficial, based on PokeDaisy)
+#else
     draw_header(c, x, w, "POKéDAISY", true);
+#endif
     int py = M + HEADER_H + GAP;
     draw_pills(c, x, py, w);
     contentY = py + PILL_H + GAP;
-    contentH = c->h - contentY;
+    contentH = c->h - contentY - M - LEGEND_H - GAP / 2;
     draw_games(c);
   } else {
     draw_header(c, x, w, page == P_TOOLS ? "TOOLS" : "SETTINGS", false);
     contentY = M + HEADER_H + GAP;
-    contentH = c->h - contentY - M;
+    contentH = c->h - contentY - M - LEGEND_H - GAP / 2;
     if (page == P_TOOLS)
       draw_tools(c);
     else
@@ -1890,6 +2691,20 @@ bool library_dimmed(void) { return menuOpen || closeAsk; }
 
 void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   pd_fill(c, 0, 0, c->w, c->h, clear);
+  // The pointer over a game whose name was cut short: the whole name beside it.
+  if (!menuOpen && !closeAsk && page == P_GAMES && hoverGame >= 0 && hoverGame < gameCount &&
+      hoverGame < (int)(sizeof titleCut / sizeof *titleCut) && titleCut[hoverGame]) {
+    const char *t = games[hoverGame].title;
+    int w = pd_text_width(t) + 16, h = 24, x = hoverX + 10, y = hoverY + 16;
+    if (x + w > c->w - 2)
+      x = c->w - 2 - w;
+    if (x < 2)
+      x = 2;
+    if (y + h > c->h - 2)
+      y = hoverY - h - 6;
+    int f = pd_title_box(c, x, y, w, h, PD_TITLE_FILL);
+    pd_text(c, x + f + 5, pd_text_y(y, h), t, PD_LABEL, PD_LABEL_SHADOW);
+  }
   // The button legend, floating bottom right (the launcher's ButtonLegend).
   if (!menuOpen && !closeAsk) {
     static const char *const GAMES_LEGEND[][2] = {{"A", "OPEN"}, {"B", "OPTIONS"}, {"Y", "SETTINGS"}};
@@ -1898,7 +2713,7 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
     int n = gamesPage ? 3 : 2, w = 10;
     for (int i = 0; i < n; i++)
       w += 22 + pd_text_width(gamesPage ? GAMES_LEGEND[i][1] : PAGE_LEGEND[i][1]) + 10;
-    int h = 28, x = c->w - M - w, y = c->h - M - h;
+    int h = LEGEND_H, x = c->w - M - w, y = c->h - M - h;
     int f = pd_title_box(c, x, y, w, h, PD_TITLE_FILL);
     int lx = x + f + 5;
     for (int i = 0; i < n; i++) {
@@ -1910,25 +2725,37 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   }
   if (menuOpen && selected < shownCount) {
     const struct game *g = &games[shown[selected]];
-    const char *rows[3] = {"PLAY", g->fav ? "UNFAVORITE" : "FAVORITE", "CANCEL"};
-    int w = 240, h = 2 * 6 + 24 + 3 * 24 + 4;
+#ifdef __APPLE__
+    const char *finder = "SHOW IN FINDER";
+#else
+    const char *finder = "SHOW IN FOLDER";
+#endif
+    const char *rows[MENU_ROWS] = {"PLAY", g->fav ? "UNFAVORITE" : "FAVORITE", "GAME SETTINGS", "RESTORE SAVE",
+                                   "FIND COVER ONLINE", "CHOOSE COVER", finder, "HIDE GAME", "CANCEL"};
+    int w = 240, h = 2 * 6 + 24 + MENU_ROWS * 24 + 4;
     int x = (c->w - w) / 2, y = (c->h - h) / 2;
-    int f = window(c, x, y, w, h, g->title, rows, 3, menuCursor);
-    for (int i = 0; i < 3; i++)
+    int f = window(c, x, y, w, h, g->title, rows, MENU_ROWS, menuCursor);
+    for (int i = 0; i < MENU_ROWS; i++)
       hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_MENU, i);
   }
   if (closeAsk) {
     const char *rows[2] = {"YES", "NO"};
     int w = 240, h = 2 * 6 + 24 + 2 * 24 + 4;
     int x = (c->w - w) / 2, y = (c->h - h) / 2;
+#ifdef __APPLE__
+    int f = window(c, x, y, w, h, "CLOSE DAISY LAUNCHER?", rows, 2, menuCursor);
+#else
     int f = window(c, x, y, w, h, "CLOSE POKéDAISY?", rows, 2, menuCursor);
+#endif
     for (int i = 0; i < 2; i++)
       hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_CLOSE, i);
   }
   if (SDL_GetTicks() < noticeUntil) {
-    int w = pd_text_width(notice) + 24, h = 28, x = (c->w - w) / 2, y = c->h - M - h - 36;
+    int w = pd_text_width(notice) + 24, h = 28;
+    w = w > c->w - 16 ? c->w - 16 : w; // a long one (a controller's whole name) is cut to the window
+    int x = (c->w - w) / 2, y = c->h - M - h - 36;
     int f = pd_title_box(c, x, y, w, h, PD_TITLE_FILL);
-    pd_text(c, x + f + 8, pd_text_y(y, h), notice, PD_LABEL, PD_LABEL_SHADOW);
+    pd_text_fit(c, x + f + 8, pd_text_y(y, h), w - 2 * f - 16, notice, PD_LABEL, PD_LABEL_SHADOW);
   }
 }
 
@@ -1943,24 +2770,161 @@ static int hit_under(int x, int y) {
 }
 
 /* A wheel notch on GAMES: one row in the grid, one game in the list. */
-static void wheel_games(int dir) {
-  if (!shownCount)
-    return;
-  int cols = grid ? columns : 1;
-  if (cols < 1)
-    cols = 1;
-  if (dir < 0) {
-    if (selected >= cols)
-      selected -= cols;
-    else
-      selected = 0;
-  } else {
-    if (selected + cols < shownCount)
-      selected += cols;
-    else
-      selected = shownCount - 1;
-  }
+bool library_searching(void) { return searching; }
+
+void library_search_open(void) {
+  searching = true;
+  page = P_GAMES;
   focus = F_GAMES;
+  menuOpen = false;
+  say("Type to search. Return: done. Esc: clear");
+}
+
+void library_search_key(int ch) {
+  size_t n = strlen(search);
+  if (ch == 27) { // Esc: no search
+    search[0] = 0;
+    searching = false;
+  } else if (ch == '\r')
+    searching = false;
+  else if (ch == '\b') {
+    if (n)
+      search[n - 1] = 0;
+  } else if (ch >= 32 && ch < 127 && n + 1 < sizeof search) {
+    search[n] = (char)ch;
+    search[n + 1] = 0;
+  } else
+    return;
+  selected = 0;
+  scroll = 0;
+  follow[0] = true;
+  relist();
+}
+
+void library_settings_open(void) {
+  page = railCursor = P_SETTINGS;
+  focus = F_GAMES;
+  menuOpen = closeAsk = false;
+}
+
+void library_zoom(int dir) {
+  int z = dir ? zoom + dir : 0;
+  if (z < -2 || z > 3)
+    return;
+  zoom = z;
+  grid = true;
+  follow[0] = true;
+  state_save();
+  say(dir > 0 ? "Bigger covers" : dir < 0 ? "Smaller covers" : "Covers back to their size");
+}
+
+bool library_reload_wanted(void) { return reloadWanted; }
+void library_reload(void) { reloadWanted = true; }
+
+/* A game file dropped on the window: copied into DATA/roms (it's listed after the host lists the games again). */
+static bool add_game(const char *path) {
+  const char *slash = strrchr(path, '/'), *name = slash ? slash + 1 : path, *ext = strrchr(name, '.');
+  struct pd_zip_entry zipped;
+  if (!ext || (strcasecmp(ext, ".gb") && strcasecmp(ext, ".gbc") && strcasecmp(ext, ".gba") && strcasecmp(ext, ".nds") &&
+               !(pd_zip_is_zip(name) && pd_zip_game(path, &zipped))))
+    return false;
+  char dir[PATH_MAX + 8], dest[PATH_MAX * 2];
+  snprintf(dir, sizeof dir, "%s/roms", dataDir);
+  mkdir(dir, 0755);
+  snprintf(dest, sizeof dest, "%s/%s", dir, name);
+  struct stat st;
+  if (!stat(dest, &st)) {
+    say("That game is already here");
+    return true;
+  }
+#ifndef _WIN32
+  const char *argv[] = {"cp", path, dest, NULL};
+  if (run_wait(argv)) {
+    say("That game couldn't be copied");
+    return true;
+  }
+  reloadWanted = true;
+  say("Game added");
+#endif
+  return true;
+}
+
+void library_drop(const char *what) {
+#ifndef _WIN32
+  if (!what || !*what)
+    return;
+  if (what[0] == '/' && add_game(what))
+    return;
+  if (selected < 0 || selected >= shownCount)
+    return;
+  struct game *g = &games[shown[selected]];
+  char path[PATH_MAX];
+  if (!strncmp(what, "file://", 7)) { // a file URL: its path, %XX undone
+    size_t o = 0;
+    for (const char *p = what + 7; *p && o + 1 < sizeof path; p++)
+      if (*p == '%' && isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2])) {
+        char hex[3] = {p[1], p[2], 0};
+        path[o++] = (char)strtol(hex, NULL, 16);
+        p += 2;
+      } else
+        path[o++] = *p;
+    path[o] = 0;
+  } else if (!strncmp(what, "http://", 7) || !strncmp(what, "https://", 8)) { // an image dragged out of the browser
+    snprintf(path, sizeof path, "%s/covers/.dropped", dataDir);
+    const char *argv[] = {"curl", "-q", "-fsSL", "--proto", "=http,https", "--connect-timeout", "8", "--max-time", "20",
+                          "--max-filesize", "20000000", "-o", path, what, NULL};
+    if (run_wait(argv)) {
+      remove(path);
+      say("That image didn't download: try Copy Image");
+      return;
+    }
+  } else if (what[0] == '/')
+    snprintf(path, sizeof path, "%s", what);
+  else {
+    say("Drop an image, or use Copy Image");
+    return;
+  }
+  path[strcspn(path, "\r\n")] = 0;
+  if (add_game(path))
+    return;
+  if (cover_set_from_file(g, path)) {
+    clip_stop();
+    say("Cover set");
+  }
+  if (strstr(path, "/covers/.dropped"))
+    remove(path);
+#else
+  (void)what;
+#endif
+}
+
+void library_hold(int x, int y, bool held) {
+  if (x != hoverLastX || y != hoverLastY) { // the pointer moved: the game under it, for its whole name
+    hoverLastX = x, hoverLastY = y, hoverX = x, hoverY = y;
+    int u = hit_under(x, y);
+    hoverGame = u >= 0 && libHits[u].action == LIB_HIT_GAME && libHits[u].arg < shownCount ? shown[libHits[u].arg] : -1;
+  }
+  if (barGrab < 0)
+    return;
+  if (!held || (barWhich == 1 && page != P_SETTINGS) || (barWhich == 0 && page != P_GAMES)) {
+    barGrab = -1;
+    return;
+  }
+  bar_to(barWhich, y - barGrab); // the drawing keeps it in range
+}
+
+void library_context(int x, int y) {
+  if (closeAsk)
+    return;
+  int under = hit_under(x, y);
+  const struct lib_hit *h = under >= 0 ? &libHits[under] : NULL;
+  if (h && h->action == LIB_HIT_GAME && h->arg >= 0 && h->arg < shownCount && !menuOpen) {
+    selected = h->arg;
+    focus = F_GAMES;
+    menuOpen = true;
+    menuCursor = 0;
+  } else
+    menuOpen = false;
 }
 
 void library_pointer(int x, int y, bool click, int wheel) {
@@ -1985,7 +2949,7 @@ void library_pointer(int x, int y, bool click, int wheel) {
       return;
     }
     if (wheel) {
-      int n = menuOpen ? 3 : 2, dir = wheel > 0 ? -1 : 1;
+      int n = menuOpen ? MENU_ROWS : 2, dir = wheel > 0 ? -1 : 1;
       for (int i = wheel > 0 ? wheel : -wheel; i > 0; i--)
         menuCursor = (menuCursor + dir + n) % n;
     }
@@ -1994,6 +2958,17 @@ void library_pointer(int x, int y, bool click, int wheel) {
   if (click) {
     if (!h)
       return;
+    if (h->action == LIB_HIT_SCROLLBAR) {
+      // A press on the thumb grabs it where it was pressed; on the track, the thumb jumps there (centred) and is held.
+      int w = h->arg, most = bars[w].total - bars[w].view, *sc = bar_scroll(w);
+      int top = most > 0 ? bars[w].top + (bars[w].h - bars[w].thumbH) * *sc / most : bars[w].top;
+      barWhich = w;
+      barGrab = y >= top && y < top + bars[w].thumbH ? y - top : bars[w].thumbH / 2;
+      bar_to(w, y - barGrab);
+      if (w == 1)
+        focus = F_GAMES;
+      return;
+    }
     if (h->action == LIB_HIT_RAIL) {
       page = railCursor = h->arg;
       focus = F_GAMES;
@@ -2017,9 +2992,19 @@ void library_pointer(int x, int y, bool click, int wheel) {
       focus = F_GAMES;
     } else if (h->action == LIB_HIT_GAME) {
       if (h->arg >= 0 && h->arg < shownCount) {
+#ifdef __APPLE__
+        // On a Mac the first click picks the game and a second click on it plays it, as in Finder (one the keys moved
+        // to still takes two). Elsewhere a click or a tap plays it straight away.
+        static int clicked = -1;
+        bool again = h->arg == clicked && h->arg == selected && focus == F_GAMES;
+        clicked = again ? -1 : h->arg;
+#else
+        bool again = true;
+#endif
         selected = h->arg;
         focus = F_GAMES;
-        play();
+        if (again)
+          play();
       }
     } else if (h->action == LIB_HIT_SETTING) {
       settingsCursor = h->arg;
@@ -2028,7 +3013,7 @@ void library_pointer(int x, int y, bool click, int wheel) {
     } else if (h->action == LIB_HIT_TOOL) {
       toolCursor = h->arg;
       focus = F_GAMES;
-      say("Coming to the Linux version soon");
+      tool_run(toolCursor);
     }
     return;
   }
@@ -2046,32 +3031,30 @@ void library_pointer(int x, int y, bool click, int wheel) {
       for (int i = 0; i < steps; i++)
         step_view(dir);
       focus = F_GAMES;
-    } else if (h->action == LIB_HIT_GAME) {
-      for (int i = 0; i < steps; i++)
-        wheel_games(dir);
-    } else if (h->action == LIB_HIT_SETTING) {
-      int n = settings_rows();
-      for (int i = 0; i < steps; i++)
-        settingsCursor = (settingsCursor + dir + n) % n;
+    } else if (h->action == LIB_HIT_GAME || (h->action == LIB_HIT_SCROLLBAR && h->arg == 0)) {
+      scroll += dir * steps * 8; // the list scrolls, a little per notch (a trackpad sends many); no wrapping
+      follow[0] = false;
+    } else if (h->action == LIB_HIT_SETTING || h->action == LIB_HIT_SCROLLBAR) {
+      settingsScroll += dir * steps * 8;
+      follow[1] = false;
       focus = F_GAMES;
     } else if (h->action == LIB_HIT_TOOL) {
       for (int i = 0; i < steps; i++)
-        toolCursor = (toolCursor + dir + 2) % 2;
+        toolCursor = (toolCursor + dir + TOOLS) % TOOLS;
       focus = F_GAMES;
     }
     return;
   }
   if (page == P_SETTINGS) {
-    int n = settings_rows();
-    for (int i = 0; i < steps; i++)
-      settingsCursor = (settingsCursor + dir + n) % n;
+    settingsScroll += dir * steps * 8;
+    follow[1] = false;
     focus = F_GAMES;
   } else if (page == P_TOOLS) {
     for (int i = 0; i < steps; i++)
-      toolCursor = (toolCursor + dir + 2) % 2;
+      toolCursor = (toolCursor + dir + TOOLS) % TOOLS;
     focus = F_GAMES;
   } else {
-    for (int i = 0; i < steps; i++)
-      wheel_games(dir);
+    scroll += dir * steps * 8;
+    follow[0] = false;
   }
 }

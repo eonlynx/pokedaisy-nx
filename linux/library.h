@@ -47,12 +47,37 @@ void library_open(char *const *paths, int count, const char *dataDir, const char
 void library_keys(unsigned down);
 /* A pointer press or wheel notch on the canvas library_draw gets: (x, y) canvas pixels, click = a left press, wheel > 0 = up. */
 void library_pointer(int x, int y, bool click, int wheel);
+/* A right click (or control-click) at (x, y): the game under it is picked and its menu opens; elsewhere a menu closes. */
+void library_context(int x, int y);
+/* Something dropped on the window (a file path or URL, an image's web address): the picked game's cover. */
+void library_drop(const char *what);
+/* Every frame: where the pointer is and whether the left button is down, for a scroll bar being dragged. */
+void library_hold(int x, int y, bool held);
+/* Cmd+F: the search box, and the keys it takes (a character, '\b', '\r' done, 27 clear) while library_searching(). */
+bool library_searching(void);
+void library_search_open(void);
+void library_search_key(int ch);
+/* Cmd+, : SETTINGS. Cmd+ / Cmd- / Cmd+0: bigger, smaller, usual covers. */
+void library_settings_open(void);
+void library_zoom(int dir);
+/* Games were added (dropped on the window): the host lists its folders again (library_close, then library_open). */
+bool library_reload_wanted(void);
+/* A note from the host along the bottom (a controller it can't use), for a few seconds. */
+void library_say(const char *text);
 void library_tick(void);
 void library_draw(struct pd_canvas *c);
 int library_covers(struct lib_cover *out, int max);
 void library_draw_top(struct pd_canvas *c, uint32_t clear);
 /* A menu or a question is up: the host darkens the covers too before library_draw_top. */
 bool library_dimmed(void);
+/* GAME SETTINGS or RESTORE SAVE was picked in a game's menu: that game's path until library_game_settings_done(), else
+ * NULL; library_game_page() says which. */
+enum { LIB_PAGE_SETTINGS = 1, LIB_PAGE_RESTORE };
+const char *library_game_settings(void);
+int library_game_page(void);
+void library_game_settings_done(void);
+/* The host changed where the saves are: the list is made again (as after games were added). */
+void library_reload(void);
 /* A game to play (then cleared), NULL = none. */
 const char *library_picked(void);
 /* The player closed the app. */
