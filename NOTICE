@@ -178,6 +178,28 @@ The app shows every license below in full under Settings > LICENSES.
   trainer card's layout are re-implemented from them in Kotlin (Polished
   Crystal's LZ also in C, for EXPAND).
 
+NINTENDO SWITCH PORT
+
+The Switch build (PokeDaisy NX, switch/) links the project's mGBA-based libretro
+core, SDL2 and libnx into one .nro; the port source and build files remain under
+the GPL-3.0 and the additional term above. The NRO is built with devkitPro,
+devkitA64 and switch-tools, which are build tools and are not redistributed in
+the package.
+
+- SDL2, Copyright (c) 1997-2025 Sam Lantinga and contributors, zlib License -
+  https://github.com/libsdl-org/SDL. The full licence text is in
+  switch/LICENSES/SDL2.txt.
+- libnx, Copyright (c) devkitPro and contributors, zlib License -
+  https://github.com/switchbrew/libnx. The full licence text is in
+  switch/LICENSES/libnx.txt.
+- mGBA is listed above and its licence is in switch/LICENSES/mGBA.txt.
+- devkitPro, devkitA64, switch-tools: https://devkitpro.org.
+
+The Switch port is maintained at https://github.com/eonlynx/pokedaisy, based on
+PokeDaisy by Lidor Itzhari (https://github.com/lidor30/pokedaisy). It adds the
+devkitA64 build, the static link and the console frontend path; it does not
+relicense the original project.
+
 GAMES AND TRADEMARKS
 
 Pokemon and all related names are trademarks of Nintendo, Game Freak,
