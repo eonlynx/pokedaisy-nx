@@ -151,7 +151,7 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] HID touch: rail, header, pills, rows/grid, menu, drag; `Swkbd` search.
 - [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,162,752 bytes,
   `B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2`,
-  0 undefined symbols. Commit recorded below.
+  0 undefined symbols. Commit `82e6adf5`.
 - [ ] Hardware validation is pending.
 - [ ] The Companion still has Switch-authored drawing (`companion_ui`,
   `companion_party`, `companion_settings`, `pause_ui`); it must be replaced by
@@ -194,6 +194,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `82e6adf5` | Launcher: literal C translation of `LibraryFrame`/`LibraryNav`/`OptionTitleWindow`/`OptionListWindow`/`QuickViewPills`/`LibraryRomRow/Tile`/`CategoryArt`/`ButtonLegend`/`DaisyBackdrop`/`GbaTextMetrics` in `linux/library_android.c`. |
 | `78ff9ae6` | Launcher: full-width Android screenshot layout, no Switch rail, SORT/VIEW/ADD/REFRESH/HELP/SETTINGS. |
 | `70857d4c` | Launcher rows: Android path under the title, 54-px list row, 44-px cover. |
 | `6baff8ea` | Launcher correction: reuse `linux/library.c`, remove `launcher_ui.c`, Android header actions, `Swkbd` search, touch drag. |
