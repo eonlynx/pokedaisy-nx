@@ -1551,6 +1551,8 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       return;
     }
   if (toolsOpen) {
+    if (x < content_x || x >= content_x + content_w || y < page_y + 4 * u || y >= page_y + page_h - 4 * u)
+      return;
     for (int i = 0; i < TOOL_DEF_COUNT; i++)
       if (in_rect(x, y, hitTool[i])) {
         toolSel = i;
@@ -1562,6 +1564,8 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     return;
   }
   if (settingsOpen) {
+    if (x < content_x || x >= content_x + content_w || y < page_y + 4 * u || y >= page_y + page_h - 4 * u)
+      return;
     for (int k = 0; k < hitSettingN; k++)
       if (y >= hitSetting[k][1] && y < hitSetting[k][1] + setting_row_h) {
         int row = hitSetting[k][0];
