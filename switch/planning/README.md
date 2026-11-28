@@ -1,8 +1,10 @@
-# PokeDaisy NX — planificación viva
+# PokeDaisy NX - living plan
 
-Este directorio es el punto de entrada para saber **qué está hecho, qué falta y en qué orden**. No sustituye al código ni a los documentos de cada área; los enlaza.
+This directory is the entry point for what is done, what is missing, and in what
+order. It does not replace the code or the area-specific documents; it links
+them.
 
-Documentos revisados para construirlo:
+Documents reviewed to build it:
 
 - PokeDaisy: `switch/PORT.md`, `switch/DAISY_LAUNCHER.md`,
   `switch/ANDROID_LAUNCHER_CHECKLIST.md`, `switch/UPSTREAM_BRANCHES.md`,
@@ -19,68 +21,91 @@ Documentos revisados para construirlo:
 - The-Oracles-Project-NX: `launcher/ui/ui_anim.c`,
   `launcher/pause.c`, `launcher/file_dialog.c`.
 
-## Estado actual
+## Current status
 
-| Dato | Valor |
+| Item | Value |
 |---|---|
-| Rama | `switch/daisy-launcher` |
-| Último commit | `86295199` — *Switch: strict launcher audit, real menu actions and Swkbd* |
-| NRO de referencia | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
-| Tamaño | 15.109.504 bytes |
+| Branch | `switch/daisy-launcher` |
+| Latest commit | `86295199` - *Switch: strict launcher audit, real menu actions and Swkbd* |
+| Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
+| Size | 15,109,504 bytes |
 | SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
-| Símbolos indefinidos | 0 |
-| Hardware | **Prueba final pendiente** |
+| Undefined symbols | 0 |
+| Hardware | **Final test pending** |
 
-El launcher TTF está compilado y auditado, pero **no se ha probado todavía en una Switch física**. El Companion nativo 720p/1080p tampoco ha empezado: lo que existe hoy es el Companion del core a 320x240 escalado.
+The TTF launcher is built and audited, but **it has not been tested on a
+physical Switch yet**. The native 720p/1080p Companion has not started either:
+what exists today is the core's 320x240 Companion scaled by the host.
 
-Esta planificación no ha tocado el NRO: solo añade documentos en `switch/planning/`.
+This plan has not touched the NRO: it only adds documents under
+`switch/planning/`.
 
-## Nomenclatura
+## Naming
 
-- **Fase 4 / Hito B**: Companion flotante nativo y menús de pausa/ajustes.
-- **Fase 3**: melonDS y `.nds`; sigue pendiente y no se adelanta por la Fase 4.
-- **Hito A**: launcher fiable (hardware + nativo + SET COVER) y **Launcher 1B** (paridad visual + página de medios).
-- **Hito C**: herramientas (CHEATS, SAVE EDITOR, TRADE, PAL PARK/POKÉ TRANSFER).
-- **Hito D**: LINK PLAY y melonDS.
-- **Hito E**: extras (PKSM-Core Gen 4/5, ADD TO HOME, RA/cloud/media).
+- **Phase 4 / Milestone B**: native floating Companion and pause/settings menus.
+- **Phase 3**: melonDS and `.nds`; still pending and not moved ahead by Phase 4.
+- **Milestone A**: reliable launcher (hardware + native + SET COVER) and
+  **Launcher 1B** (visual parity + media page).
+- **Milestone C**: tools (CHEATS, SAVE EDITOR, TRADE, PAL PARK/POKÉ TRANSFER).
+- **Milestone D**: LINK PLAY and melonDS.
+- **Milestone E**: extras (PKSM-Core Gen 4/5, ADD TO HOME, RA/cloud/media).
 
-## Qué hay ahora mismo
+## What exists now
 
-- Launcher nativo TTF/Glass a 1280x720 y 1920x1080, **subconjunto funcional del launcher clásico**: cabecera de 5 acciones, pills, lista/grid, temas, búsqueda/rename con `Swkbd`, borrar, backups, ocultar y ajustes.
-- Pendiente de paridad visual: PixelSmall por defecto, sombra de tres copias, marcos pixelados exactos, backdrop animado, badges, ToolsPage completa y **página de medios** (`X`). Ver [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
-- GB/GBC/GBA con mGBA, EXPAND/ZOOM, HUD, Quick Menu, Companion del core, saves, estados, FF y rewind.
-- Base de rendimiento mGBA, `clkrst` a 1785 MHz y touch HID.
+- Native TTF/Glass launcher at 1280x720 and 1920x1080, a **functional subset of
+  the classic launcher**: five-action top bar, pills, list/grid, themes,
+  `Swkbd` search/rename, delete, backups, hide, and settings.
+- Visual parity still missing: PixelSmall as the default, three-copy text
+  shadow, exact pixel frames, animated backdrop, badges, full ToolsPage, and the
+  **media page** (`X`). See [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
+- GB/GBC/GBA with mGBA, EXPAND/ZOOM, HUD, Quick Menu, core Companion, saves,
+  states, fast-forward, and rewind.
+- mGBA performance baseline, `clkrst` at 1785 MHz, and HID touch.
 
-> **El Companion ya existe dentro del core.** `libretro/CMakeLists.txt` compila `3ds/core/*.c`, `hud.c` y `quick_menu.c`; `pd_libretro.c` ya dibuja el Companion, el Quick Menu y el HUD. La Fase 4 no reescribe la lógica: sustituye la capa de presentación 320x240 por una nativa 720p/1080p con TTF y Glass. Lo mismo aplica a CHEATS, saves y demás: el motor suele estar; falta la pantalla de Switch.
+> **The Companion already exists inside the core.** `libretro/CMakeLists.txt`
+> compiles `3ds/core/*.c`, `hud.c`, and `quick_menu.c`; `pd_libretro.c` already
+> draws the Companion, Quick Menu, and HUD. Phase 4 does not rewrite the logic:
+> it replaces the 320x240 presentation with a native 720p/1080p TTF/Glass layer.
+> The same applies to CHEATS, saves, and the rest: the engine is usually there;
+> the Switch screen is missing.
 
-## Ahora: los siguientes pasos
+## Now: next steps
 
-1. **Probar el NRO actual en hardware** y registrar fallos en `HARDWARE_TEST.md`.
-2. **Endurecer lo nativo de Switch**: teclado `Swkbd`, touch en tabletop, ciclo de vida/exit y foco.
-3. **Launcher 1B**: prototipo aislado de la shell nativa con PixelSmall, marcos pixelados, backdrop animado y página de medios. Ver [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
-4. **SET COVER**: función grande pequeña y con loader PNG/JPG ya probado en Fulldex.
-5. **Companion nativo 4A-4C**: kit compartido, puente con el core, ventana + PARTY + SETTINGS.
-6. **CHEATS**: motor ya existente (`pk_cheats.c`) + lista/loader y UI nativa.
+1. **Test the current NRO on hardware** and record failures in
+   `HARDWARE_TEST.md`.
+2. **Harden native Switch**: `Swkbd`, touch in tabletop, lifecycle/exit, focus.
+3. **Launcher 1B**: isolated prototype of the native shell with PixelSmall,
+   exact pixel frames, animated backdrop, and the media page. See
+   [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
+4. **SET COVER**: the smallest large feature, with a PNG/JPG loader already
+   proven in Fulldex.
+5. **Native Companion 4A-4C**: shared kit, core bridge, window + PARTY +
+   SETTINGS.
+6. **CHEATS**: existing engine (`pk_cheats.c`) plus list/loader and native UI.
 
-## Índice
+## Index
 
-| Documento | Qué contiene |
+| Document | Contents |
 |---|---|
-| [`SCHEDULE.md`](SCHEDULE.md) | Orden de trabajo, dependencias y tamaño de cada bloque. |
-| [`DONE.md`](DONE.md) | Lo ya hecho, commits y artefactos. |
-| [`PENDING.md`](PENDING.md) | Todo lo pendiente, con prioridad, tamaño y dependencias. |
-| [`LAUNCHER_UI.md`](LAUNCHER_UI.md) | Qué es el launcher Android (clásico + medios), tipografías reales y plan 1B corregido. |
-| [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md) | Auditoría de llamadas nativas de Switch: `Swkbd`, touch, lifecycle, clocks, salida, ficheros. |
-| [`REUSE.md`](REUSE.md) | Qué piezas de Fulldex, Emerald NX, mkxp-z y Oracles se pueden reutilizar y cuáles no. |
-| [`HARDWARE_TEST.md`](HARDWARE_TEST.md) | Checklist de prueba en consola, NROs y logs. |
+| [`SCHEDULE.md`](SCHEDULE.md) | Work order, dependencies, and size of each block. |
+| [`DONE.md`](DONE.md) | What is done, commits, and artifacts. |
+| [`PENDING.md`](PENDING.md) | Everything pending, with priority, size, and dependencies. |
+| [`LAUNCHER_UI.md`](LAUNCHER_UI.md) | What the Android launcher is (classic + media), real typography, and the corrected 1B plan. |
+| [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md) | Audit of Switch native calls: `Swkbd`, touch, lifecycle, clocks, exit, files. |
+| [`REUSE.md`](REUSE.md) | Which Fulldex, Emerald NX, mkxp-z, and Oracles pieces can be reused, and which cannot. |
+| [`HARDWARE_TEST.md`](HARDWARE_TEST.md) | On-console test checklist, NROs, and logs. |
 
-## Reglas del proyecto
+## Project rules
 
-- `app/src/main/kotlin/` es la especificación visual y de comportamiento.
-- `linux/library.c` es el backend de datos/acciones (`library_native_*`); su dibujo antiguo no es la UI de Switch.
-- La UI de Switch se escribe en `switch/ui/` con el lenguaje de PokeDaisy: TTF, Glass, temas claro/oscuro, barra superior y tabs.
-- No se copia la UI de Fulldex, Emerald NX, mkxp-z ni Oracles. Solo lógica, loaders, estructuras y patrones.
-- Nada de botones muertos ni “Not available on Switch yet”: una acción se muestra solo si tiene backend real.
-- No se incluyen ROMs, saves ni datos con copyright.
-- `M_CORE_GB` y `M_CORE_GBA` no se desactivan.
-- El NRO de `dist/` no se sobrescribe hasta que el cambio esté compilado y verificado.
+- `app/src/main/kotlin/` is the visual and behavioural specification.
+- `linux/library.c` is the data/action backend (`library_native_*`); its old
+  drawing code is not the Switch UI.
+- Switch UI is written under `switch/ui/` using PokeDaisy's language: TTF,
+  Glass, light/dark themes, top bar, and tabs.
+- Do not copy the UI of Fulldex, Emerald NX, mkxp-z, or Oracles. Reuse logic,
+  loaders, structures, and patterns only.
+- No dead buttons and no "Not available on Switch yet": an action is shown only
+  when it has a real backend.
+- No ROMs, saves, or copyrighted data.
+- `M_CORE_GB` and `M_CORE_GBA` stay enabled.
+- The NRO in `dist/` is not overwritten until the change is built and verified.

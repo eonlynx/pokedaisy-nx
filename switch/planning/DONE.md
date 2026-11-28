@@ -1,95 +1,119 @@
-# Hecho
+# Done
 
-Historial de lo que ya está en el árbol y en los NROs. “Hecho” significa compilado y auditado en host; **no** implica probado en hardware.
+History of what is already in the tree and in the NROs. "Done" means built and
+audited on the host; **it does not** mean tested on hardware.
 
-## Base del port
+## Port foundation
 
-- [x] NRO único con el core mGBA libretro enlazado estáticamente (`POCKET_STATIC_CORE=ON`), sin `dlopen` ni `.so` en la SD.
-- [x] `PD_STATIC_CORE` en `linux/main.c` para llamar a `retro_*` directamente.
-- [x] `M_CORE_GB` y `M_CORE_GBA` intactos: `.gb`, `.gbc` y `.gba`.
-- [x] mGBA con `-O3`; LTO opcional (`-DPOCKET_LTO=ON`).
-- [x] Paridad de rendimiento: `idleOptimization=detect`, audio Switch 2048 + cola, pacing a 60 Hz con ratio de audio, renderer override, guardas del quick menu.
-- [x] `clkrst` a 1785 MHz con restauración en pérdida de foco y salida.
-- [x] Touch HID de libnx (`hidInitializeTouchScreen` / `hidGetTouchScreenStates`) mapeado desde 1280x720 al output.
-- [x] SDL sin touch-mouse sintético para que un toque llegue una sola vez.
-- [x] `romfs` con PixelSmall, PixelOperator, Atkinson Hyperlegible y sus licencias.
-- [x] NACP, icono y `nx_create_nro`; `package.py` para el ZIP de SD.
-- [x] `switch/CMakeLists.txt` con toolchain de devkitA64, SDL2/SDL2_ttf, `pd_puff` y `pd_png`.
+- [x] Single NRO with the mGBA libretro core linked statically
+  (`POCKET_STATIC_CORE=ON`), with no `dlopen` and no `.so` on the SD card.
+- [x] `PD_STATIC_CORE` in `linux/main.c` to call `retro_*` directly.
+- [x] `M_CORE_GB` and `M_CORE_GBA` intact: `.gb`, `.gbc`, and `.gba`.
+- [x] mGBA built with `-O3`; optional LTO (`-DPOCKET_LTO=ON`).
+- [x] Performance parity: `idleOptimization=detect`, Switch audio 2048 + queue,
+  60 Hz pacing with audio ratio, renderer override, quick-menu guards.
+- [x] `clkrst` at 1785 MHz, restored on focus loss and exit.
+- [x] libnx HID touch (`hidInitializeTouchScreen` /
+  `hidGetTouchScreenStates`) mapped from 1280x720 to the renderer output.
+- [x] SDL without synthetic touch-mouse events so a tap arrives once.
+- [x] `romfs` with PixelSmall, PixelOperator, Atkinson Hyperlegible, and their
+  licences.
+- [x] NACP, icon, and `nx_create_nro`; `package.py` for the SD ZIP.
+- [x] `switch/CMakeLists.txt` with devkitA64 toolchain, SDL2/SDL2_ttf,
+  `pd_puff`, and `pd_png`.
 
-## Launcher nativo
+## Native launcher
 
-> El launcher actual es un **subconjunto funcional** del launcher clásico de Android. La paridad visual completa (PixelSmall por defecto, sombra de tres copias, marcos pixelados exactos, backdrop animado, badges, ToolsPage y página de medios) es **Launcher 1B** y sigue pendiente. Ver [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
+> The current launcher is a **functional subset** of the classic Android
+> launcher. Full visual parity (PixelSmall as default, three-copy shadow, exact
+> pixel frames, animated backdrop, badges, ToolsPage, and media page) is
+> **Launcher 1B** and remains pending. See [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
 
-- [x] Canvas nativo 1280x720 / 1920x1080; `ui = H/360`.
-- [x] Barra superior completa con flor, `POKéDAISY` y 5 acciones reales: sort, search, lista/grid, refresh, ayuda.
-- [x] Sin rail lateral y sin botón `+`; Ajustes en `Y` (diseño aprobado).
-- [x] Pills ALL / FAVORITES / RECENT / GB / GBC / GBA / DS / HACKS con color, icono y contador del backend.
-- [x] Vista lista: portada, título, ruta, favorito, save, `⋮`, borde/fondo dorado.
-- [x] Vista grid: portada, título, disquete, borde dorado.
-- [x] Temas claro/oscuro, Glass cacheado, fondo con blobs.
-- [x] Leyenda flotante `A OPEN / B OPTIONS / Y SETTINGS`.
-- [x] Sort NAME / LAST PLAYED con selector real (`library_native_set_sort`).
-- [x] Búsqueda con `Swkbd` y filtro real (`library_native_set_search`).
-- [x] Menú de juego con acciones reales: FAVORITE/UNFAVORITE, INFO, RENAME, RESTORE BACKUP, HIDE, DELETE.
-- [x] RENAME con `Swkbd` y rename real del archivo.
-- [x] DELETE con confirmación y borrado real.
-- [x] RESTORE BACKUP con lista real de `saves/pokedaisy-backups` y confirmación de dos pasos.
-- [x] HIDE y HIDDEN GAMES > SHOW ALL.
-- [x] Ajustes del launcher: THEME/DARK MODE y HIDDEN GAMES.
-- [x] Auditoría estricta: eliminados `"Not available on Switch yet"`, `SAVE FOLDER`, `ADD TO HOME`, `LINK PLAY`, `CHEATS`, `REPLACE/SET/RESET COVER`, `LOAD SAVE`, `SAVE EDITOR`, iconos y enums muertos.
+- [x] Native canvas at 1280x720 / 1920x1080; `ui = H/360`.
+- [x] Full top bar with flower, `POKéDAISY`, and five real actions: sort,
+  search, list/grid, refresh, help.
+- [x] No left rail and no `+` button; Settings on `Y` (approved layout).
+- [x] Pills ALL / FAVORITES / RECENT / GB / GBC / GBA / DS / HACKS with colour,
+  icon, and backend count.
+- [x] List view: cover, title, path, favourite, save, `⋮`, gold border/fill.
+- [x] Grid view: cover, title, save disk, gold border.
+- [x] Light/dark themes, cached Glass, blob background.
+- [x] Floating legend `A OPEN / B OPTIONS / Y SETTINGS`.
+- [x] Sort NAME / LAST PLAYED with a real selector
+  (`library_native_set_sort`).
+- [x] Search through `Swkbd` and a real filter (`library_native_set_search`).
+- [x] Game menu with real actions: FAVORITE/UNFAVORITE, INFO, RENAME, RESTORE
+  BACKUP, HIDE, DELETE.
+- [x] RENAME with `Swkbd` and a real file rename.
+- [x] DELETE with confirmation and real file removal.
+- [x] RESTORE BACKUP with the real `saves/pokedaisy-backups` list and a
+  two-step confirmation.
+- [x] HIDE and HIDDEN GAMES > SHOW ALL.
+- [x] Launcher settings: THEME/DARK MODE and HIDDEN GAMES.
+- [x] Strict audit: removed `"Not available on Switch yet"`, `SAVE FOLDER`,
+  `ADD TO HOME`, `LINK PLAY`, `CHEATS`, `REPLACE/SET/RESET COVER`,
+  `LOAD SAVE`, `SAVE EDITOR`, dead icons, and dead enums.
 
-## Core y experiencia in-game
+## Core and in-game experience
 
-- [x] Companion del core (`pd_ui`) con PARTY, BAG, DEX, MAP, GUIDE, SETTINGS y más.
-- [x] Quick Menu del core en anillo/grid (`quick_menu.c`).
-- [x] Field HUD (`hud.c`) con layouts y looks.
-- [x] EXPAND / ZOOM y HUD del host a resolución de ventana.
-- [x] Saves de batería con backups automáticos antes de abrir.
-- [x] Save states y rewind.
-- [x] Fast-forward configurable y FF smart.
-- [x] Filtro LCD y swap A/B.
-- [x] Panel táctil del core para DS cuando esté el core DS.
-- [x] GB/GBC/GBA y hacks mediante `pd_configs_gen.h`.
+- [x] Core Companion (`pd_ui`) with PARTY, BAG, DEX, MAP, GUIDE, SETTINGS, and
+  more.
+- [x] Core Quick Menu in ring/grid (`quick_menu.c`).
+- [x] Field HUD (`hud.c`) with layouts and looks.
+- [x] EXPAND / ZOOM and host HUD at window resolution.
+- [x] Battery saves with automatic backups before opening.
+- [x] Save states and rewind.
+- [x] Configurable fast-forward and smart FF.
+- [x] LCD filter and A/B swap.
+- [x] Core touch panel for DS when the DS core arrives.
+- [x] GB/GBC/GBA and hacks through `pd_configs_gen.h`.
 
-## Documentación
+## Documentation
 
-- [x] `switch/PORT.md`: arquitectura del port, core estático, frontend, datos, build y limitaciones.
-- [x] `switch/DAISY_LAUNCHER.md`: merge de `mac-launcher`, `clkrst`, HID, artefactos y guía de prueba.
-- [x] `switch/UPSTREAM_BRANCHES.md`: auditoría de `macos-support` y `mac-launcher`.
-- [x] `switch/ANDROID_LAUNCHER_CHECKLIST.md`: checklist del launcher Android/Switch.
-- [x] `README.md`: descripción, features, instalación, build y “What is not in this build”.
-- [x] `docs/manual/*`: especificación de Companion, cheats, saves, link play, Pal Park/Poké Transfer.
+- [x] `switch/PORT.md`: port architecture, static core, frontend, data, build,
+  and limitations.
+- [x] `switch/DAISY_LAUNCHER.md`: `mac-launcher` merge, `clkrst`, HID, artifacts,
+  and test guide.
+- [x] `switch/UPSTREAM_BRANCHES.md`: audit of `macos-support` and
+  `mac-launcher`.
+- [x] `switch/ANDROID_LAUNCHER_CHECKLIST.md`: launcher checklist.
+- [x] `README.md`: description, features, install, build, and "What is not in
+  this build".
+- [x] `docs/manual/*`: Companion, cheats, saves, link play, Pal Park/Poké
+  Transfer specs.
 
-## Commits de referencia
+## Reference commits
 
-| Commit | Qué |
+| Commit | Description |
 |---|---|
-| `c0918e11` | mGBA performance parity con FullDex. |
-| `9d38d328` | Spike 1 del UI kit: TTF, touch, clocks, Glass. |
-| `9bba2f04` | Merge de `origin/mac-launcher` en `switch/daisy-launcher`. |
-| `0b0aec2f` | Integración Switch: `clkrst`, HID touch, guardas POSIX, viewport 2x. |
-| `cf4fbd8b` | Launcher nativo Android-style y menú de juego (Fase 1B). |
-| `3d3dac5c` | Menú recortado a acciones reales; `Swkbd` para search/rename. |
-| `86295199` | Auditoría estricta del launcher, acciones reales y `Swkbd`. |
+| `c0918e11` | mGBA performance parity with FullDex. |
+| `9d38d328` | Spike 1 UI kit: TTF, touch, clocks, Glass. |
+| `9bba2f04` | Merge `origin/mac-launcher` into `switch/daisy-launcher`. |
+| `0b0aec2f` | Switch integration: `clkrst`, HID touch, POSIX guards, 2x viewport. |
+| `cf4fbd8b` | Native Android-style launcher and game menu (Phase 1B). |
+| `3d3dac5c` | Menu trimmed to real actions; `Swkbd` for search/rename. |
+| `86295199` | Strict launcher audit, real actions, and `Swkbd`. |
 
-## Artefactos
+## Artifacts
 
-| NRO | Tamaño | SHA-256 | Estado |
+| NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-daisy-launcher-ttf.nro` | 15.109.504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | Referencia actual; hardware pendiente |
-| `PokeDaisy-NX-daisy-launcher.nro` | 13.322.424 | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` | Launcher pixel anterior |
-| `PokeDaisy-NX-mGBA-base.nro` | 13.277.368 | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` | Base mGBA sin launcher/clock |
-| `PokeDaisy-NX-mGBA-lto.nro` | 13.445.304 | `907DF694B1663BA8CBBF0018CE6127059914736161DAF0A404BC293395344865` | mGBA + LTO |
+| `PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | Current reference; hardware pending |
+| `PokeDaisy-NX-daisy-launcher.nro` | 13,322,424 | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` | Previous pixel launcher |
+| `PokeDaisy-NX-mGBA-base.nro` | 13,277,368 | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` | mGBA base without launcher/clock |
+| `PokeDaisy-NX-mGBA-lto.nro` | 13,445,304 | `907DF694B1663BA8CBBF0018CE6127059914736161DAF0A404BC293395344865` | mGBA + LTO |
 
-## Hecho pero sin verificar en hardware
+## Done but not verified on hardware
 
-- Arranque y salida con title takeover.
-- `clkrst` y restauración al perder foco.
-- Touch en handheld; tabletop está pendiente de corregir.
-- `Swkbd`: funciona, pero el prompt no se ve bien y falta el preset.
-- Companion/Quick Menu/HUD del core a 320x240 escalado.
-- Audio, pacing y ausencia de crackle.
-- Save/load states y backups.
-- Covers locales y `gamelist.xml`.
+- Boot and exit through title takeover.
+- `clkrst` and restoration on focus loss.
+- Touch in handheld; tabletop still needs the fix described in
+  `NATIVE_SWITCH.md`.
+- `Swkbd`: works, but the prompt is not clearly visible and the preset is
+  missing.
+- Core Companion/Quick Menu/HUD at scaled 320x240.
+- Audio, pacing, and absence of crackle.
+- Save/load states and backups.
+- Local covers and `gamelist.xml`.
 
-La lista de comprobación está en [`HARDWARE_TEST.md`](HARDWARE_TEST.md).
+The checklist is in [`HARDWARE_TEST.md`](HARDWARE_TEST.md).

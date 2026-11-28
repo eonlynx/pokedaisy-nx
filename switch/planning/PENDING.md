@@ -1,267 +1,327 @@
-# Pendiente
+# Pending
 
-Todo lo que falta, por prioridad. Cada entrada dice qué se reutiliza, de qué depende y dónde vive.
+Everything still missing, by priority. Each entry says what is reused, what it
+depends on, and where it lives.
 
-Prioridades:
+Priorities:
 
-- **P0**: bloquea la prueba o puede romper la experiencia.
-- **P1**: siguiente entrega visible.
-- **P2**: función grande de roadmap.
-- **P3**: extra o deuda técnica.
+- **P0**: blocks testing or can break the experience.
+- **P1**: next visible delivery.
+- **P2**: large roadmap feature.
+- **P3**: extra or technical debt.
 
-Tamaños: **S** / **M** / **L** / **XL**.
-
----
-
-## P0 — Estabilización y nativo de Switch
-
-- [ ] **Probar el NRO actual en hardware** · S · sin dependencias
-  - Seguir [`HARDWARE_TEST.md`](HARDWARE_TEST.md).
-  - Registrar: arranque, salida, `clkrst`, touch, audio, saves, Companion, Quick Menu, HUD.
-  - No cambiar código hasta tener los fallos reales.
-
-- [ ] **Arreglar el prompt de `Swkbd`** · S · detalle en [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md)
-  - `swkbdConfigMakePresetDefault()` después de `swkbdCreate()`.
-  - `swkbdConfigSetGuideText()` para que “SEARCH GAMES” / “RENAME GAME” se vea; `HeaderText` no aparece con `stringLenMax > 32`.
-  - `swkbdConfigSetInitialCursorPos(1)`, `swkbdConfigSetBlurBackground(1)`.
-  - Limpiar `out[0]`, registrar `Result`, tratar cancelación como “no cambiar”.
-  - Para rename: limitar a un nombre de archivo seguro (no 199 bytes).
-  - Referencias: `fulldex/frontend/switch_platform.cpp` (`Keyboard`), `mkxp-zSwitchPort/switch/switch_swkbd.cpp`.
-
-- [ ] **Touch en tabletop** · S
-  - `linux/main.c` desactiva touch con `appletGetOperationMode() != AppletOperationMode_Handheld`.
-  - Debe permitir `Handheld` y `Tabletop`, y desactivar solo `Console` (dock).
-  - Referencia: `emerald-3ds/switch_port/src/switch_input.c`.
-
-- [ ] **Verificar cierre y ciclo de vida** · S
-  - `__nx_applet_exit_mode = 1` no está definido; el port Emerald lo usa para que un NRO en title takeover salga sin el error de Horizon. Verificar y añadir si procede.
-  - Llamada explícita a `appletMainLoop()` en `events()` (aunque SDL ya llame a alguna); si devuelve false, `running = 0`.
-  - Enfoque: `windowAway`/`pauseAway` o un flag de `appletGetFocusState()` para pausar emulación/audio al ir a HOME.
-  - Referencias: `emerald-3ds/switch_port/src/switch_lifecycle.c`, `mkxp-zSwitchPort/docs/SWITCH.md`.
-
-- [ ] **Decidir boost de memoria EMC** · S
-  - Hoy solo CPU 1785 MHz. Fulldex sube EMC a 1600 MHz durante fast-forward; Emerald NX solo CPU.
-  - Medir antes de dejarlo fijo: calor, batería y mejora real en mGBA.
-
-- [ ] **Limpiar checklist y comentarios obsoletos** · S
-  - `switch/ANDROID_LAUNCHER_CHECKLIST.md` tiene entradas duplicadas y texto viejo (“six line-icon buttons” en `launcher_ui.c`).
-  - Dejar una sola lista y enlazar a este directorio.
+Sizes: **S** / **M** / **L** / **XL**.
 
 ---
 
-## P1 — Launcher: funciones que faltan
+## P0 - Stabilization and native Switch
 
-### Launcher 1B — paridad visual + página de medios
+- [ ] **Test the current NRO on hardware** · S · no dependencies
+  - Follow [`HARDWARE_TEST.md`](HARDWARE_TEST.md).
+  - Record: boot, exit, `clkrst`, touch, audio, saves, Companion, Quick Menu,
+    HUD.
+  - Do not change code until the real failures are known.
 
-Detalle completo y referencias: [`LAUNCHER_UI.md`](LAUNCHER_UI.md). El launcher actual es un subconjunto funcional del clásico; no es la paridad final ni tiene la página de medios.
+- [ ] **Fix the `Swkbd` prompt** · S · details in
+  [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md)
+  - `swkbdConfigMakePresetDefault()` after `swkbdCreate()`.
+  - `swkbdConfigSetGuideText()` so "SEARCH GAMES" / "RENAME GAME" is visible;
+    `HeaderText` does not show with `stringLenMax > 32`.
+  - `swkbdConfigSetInitialCursorPos(1)`,
+    `swkbdConfigSetBlurBackground(1)`.
+  - Clear `out[0]`, log `Result`, treat cancellation as "do not change".
+  - For rename: cap to a safe filename length (not 199 bytes).
+  - References: `fulldex/frontend/switch_platform.cpp` (`Keyboard`),
+    `mkxp-zSwitchPort/switch/switch_swkbd.cpp`.
 
-- [ ] `DaisyBackdrop` animado (blobs, puntos, petals/logo) · M
-- [ ] PixelSmall por defecto; PixelOperator opcional; Atkinson solo lectura · S
-- [ ] Sombra de texto de tres copias y métricas 1.25/1.0 · S
-- [ ] Marcos pixelados exactos: `LibraryCard`, `OptionTitleWindow`, `OptionListWindow`, pills · M
-- [ ] Badges NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED · M
-- [ ] ToolsPage con las herramientas que tengan backend Switch · M
-- [ ] Página de medios con `X`: fanart/screenshot, logo, box art, captura/vídeo, ficha, sinopsis con auto-scroll · L
-- [ ] Crossfade, swap lista ↔ medios, carga de medios · M
-- [ ] Medios locales primero; ScreenScraper después, opcional · L
+- [ ] **Touch in tabletop** · S
+  - `linux/main.c` disables touch when
+    `appletGetOperationMode() != AppletOperationMode_Handheld`.
+  - It must allow `Handheld` and `Tabletop`, and disable only `Console` (dock).
+  - Reference: `emerald-3ds/switch_port/src/switch_input.c`.
 
-### SET COVER y resto del launcher
+- [ ] **Verify exit and lifecycle** · S
+  - `__nx_applet_exit_mode = 1` is not defined; the Emerald port uses it so an
+    NRO in title takeover exits without the Horizon error. Verify and add if
+    needed.
+  - Explicit `appletMainLoop()` in `events()` (even if SDL already calls it
+    somewhere); if it returns false, set `running = 0`.
+  - Focus: `windowAway`/`pauseAway` or an `appletGetFocusState()` flag to pause
+    emulation/audio when going to HOME.
+  - References: `emerald-3ds/switch_port/src/switch_lifecycle.c`,
+    `mkxp-zSwitchPort/docs/SWITCH.md`.
 
-- [ ] **SET COVER** · M · depende de P0
-  - Carpeta dedicada: `sdmc:/switch/pokedaisy/covers/`.
-  - Selector visual propio; no hay diálogo de archivos del sistema en Horizon.
-  - Leer PNG y JPG. Hoy `linux/cover_png.c` solo hace PNG; añadir `stb_image` o un decoder JPEG.
-  - Backend nuevo en `linux/library.c/.h`: `library_native_cover_count`, `library_native_cover_name`, `library_native_set_cover`, `library_native_reset_cover`.
-  - Persistir la elección por ROM (archivo de pares, como `fulldex-art.txt`).
-  - Referencia de lógica: `fulldex/frontend/launcher.h` (`LoadArt`, `LoadSquareArt`, `ImportArt`, `ApplyArt`) y `switch_platform.cpp` (lista de `artwork/`).
-  - UI: `switch/ui/` con TTF/Glass; no copiar la UI de Fulldex.
+- [ ] **Decide on the EMC memory boost** · S
+  - Today only CPU 1785 MHz. Fulldex raises EMC to 1600 MHz during
+    fast-forward; Emerald NX only touches CPU.
+  - Measure before leaving it always on: heat, battery, and real mGBA gain.
 
-- [ ] **RESET COVER** · S · depende de SET COVER
-  - Volver a la portada automática o a la tarjeta de categoría.
-  - Confirmación y refresco de la lista.
+- [ ] **Clean up checklist and stale comments** · S
+  - `switch/ANDROID_LAUNCHER_CHECKLIST.md` had duplicate entries and old text
+    ("six line-icon buttons" in `launcher_ui.c`).
+  - Keep one list and link to this directory.
 
-- [ ] **CHEATS en el launcher** · M
-  - El motor ya existe: `app/src/main/cpp/pk_cheats.c`.
-  - Falta cargar el `.cheats` del juego (por CRC), master switch, lista, toggle y persistencia.
-  - Reutilizar de Fulldex: `frontend/cheats.h` (loader, carpetas, búsqueda, `OnFile`) y `frontend/gba_cheats.h` (15 cheats GBA integrados y sus notas).
-  - UI propia en `switch/ui/`; no mostrar CHEATS hasta que el backend esté conectado.
+---
 
-- [ ] **SAVE EDITOR Gen 3 en el launcher** · L
-  - Motor: `3ds/core/pd_save.c` y `pd_save.h`.
-  - Flujo: `3ds/core/pd_library_saves.c` (páginas, pickers, confirmaciones, trade).
-  - UI nativa: POKéMON / BAG / TRAINER, cajas, resumen, stats, moves.
-  - Backend de archivos en `linux/library.c`; backups antes de escribir.
+## P1 - Launcher: missing features
 
-- [ ] **TRADE SAVES Gen 3** · M · depende de SAVE EDITOR
-  - Motor: `pd_trade`, `pd_trade_back`, `pd_trade_blocker`, `pd_trade_evolution`.
-  - Dos saves, reglas del juego, evolución al llegar, backup y rollback.
-  - UI propia; reutilizar mensajes/reglas de `pd_library_saves.c`.
+### Launcher 1B - visual parity + media page
 
-- [ ] **TRADE SAVES Gen 4/5 y Hub** · XL · depende de PKSM-Core
-  - Ver [`REUSE.md`](REUSE.md).
-  - `PokemonHub` + `HubLink` de Fulldex; UI PokeDaisy.
-  - Incluye intercambio entre dos saves, oferta/regalo y Wi-Fi local/relay.
+Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md). The current
+launcher is a functional subset of the classic launcher; it is not final parity
+and has no media page.
 
-- [ ] **PAL PARK / POKÉ TRANSFER** · XL · depende de PKSM-Core
-  - Motor: `PokemonHub::CanMove` / `Move` / `transfer` de Fulldex.
-  - Reglas: solo hacia delante, especie/forma/movimiento/habilidad/objeto/ball válidos, pérdidas (“FORGETS SURF (HM)”).
-  - UI de “mover entre juegos”, no una pantalla separada por generación.
+- [ ] Animated `DaisyBackdrop` (blobs, dots, petals/logo) · M
+- [ ] PixelSmall as default; PixelOperator optional; Atkinson for reading only · S
+- [ ] Three-copy text shadow and 1.25/1.0 metrics · S
+- [ ] Exact pixel frames: `LibraryCard`, `OptionTitleWindow`,
+  `OptionListWindow`, pills · M
+- [ ] NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED badges · M
+- [ ] ToolsPage with the tools that have a Switch backend · M
+- [ ] Media page with `X`: fanart/screenshot, logo, box art, capture/video,
+  facts, story with auto-scroll · L
+- [ ] Crossfade, list ↔ media swap, media loading · M
+- [ ] Local media first; ScreenScraper later, optional · L
 
-- [ ] **LINK PLAY local** · XL
-  - Motor: `app/src/main/cpp/pk_link.c` (mGBA lockstep, 2–4 GBA).
-  - Requiere varios cores, selección de juegos, saves separados y UI de cambio de juego.
-  - Sin Companion/EXPAND/HUD/save states mientras corre, como en Android.
-  - No confundir con `hub_link` de Fulldex: aquello son trades de saves, no link cable.
+### SET COVER and the rest of the launcher
+
+- [ ] **SET COVER** · M · depends on P0
+  - Dedicated folder: `sdmc:/switch/pokedaisy/covers/`.
+  - Custom visual picker; there is no system file dialog on Horizon.
+  - Read PNG and JPG. Today `linux/cover_png.c` only handles PNG; add
+    `stb_image` or a JPEG decoder.
+  - New backend in `linux/library.c/.h`: `library_native_cover_count`,
+    `library_native_cover_name`, `library_native_set_cover`,
+    `library_native_reset_cover`.
+  - Persist the choice per ROM (pair file, like `fulldex-art.txt`).
+  - Logic reference: `fulldex/frontend/launcher.h` (`LoadArt`,
+    `LoadSquareArt`, `ImportArt`, `ApplyArt`) and `switch_platform.cpp`
+    (`artwork/` list).
+  - UI: `switch/ui/` with TTF/Glass; do not copy Fulldex's UI.
+
+- [ ] **RESET COVER** · S · depends on SET COVER
+  - Return to the automatic cover or the category card.
+  - Confirmation and list refresh.
+
+- [ ] **CHEATS in the launcher** · M
+  - Engine already exists: `app/src/main/cpp/pk_cheats.c`.
+  - Missing: load the game's `.cheats` file (by CRC), master switch, list,
+    toggle, persistence.
+  - Reuse from Fulldex: `frontend/cheats.h` (loader, folders, search,
+    `OnFile`) and `frontend/gba_cheats.h` (15 built-in GBA cheats and notes).
+  - PokeDaisy UI; do not show CHEATS until the backend is connected.
+
+- [ ] **Gen 3 SAVE EDITOR in the launcher** · L
+  - Engine: `3ds/core/pd_save.c` and `pd_save.h`.
+  - Flow: `3ds/core/pd_library_saves.c` (pages, pickers, confirmations,
+    trade).
+  - Native UI: POKéMON / BAG / TRAINER, boxes, summary, stats, moves.
+  - File backend in `linux/library.c`; backup before writing.
+
+- [ ] **Gen 3 TRADE SAVES** · M · depends on SAVE EDITOR
+  - Engine: `pd_trade`, `pd_trade_back`, `pd_trade_blocker`,
+    `pd_trade_evolution`.
+  - Two saves, game rules, evolution on arrival, backup and rollback.
+  - PokeDaisy UI; reuse messages/rules from `pd_library_saves.c`.
+
+- [ ] **Gen 4/5 TRADE SAVES and Hub** · XL · depends on PKSM-Core
+  - See [`REUSE.md`](REUSE.md).
+  - Fulldex `PokemonHub` + `HubLink`; PokeDaisy UI.
+  - Includes save-to-save trade, offer/gift, and local Wi-Fi/relay.
+
+- [ ] **PAL PARK / POKÉ TRANSFER** · XL · depends on PKSM-Core
+  - Engine: Fulldex `PokemonHub::CanMove` / `Move` / `transfer`.
+  - Rules: forward only; valid species/form/move/ability/item/ball; losses
+    ("FORGETS SURF (HM)").
+  - A "move between games" UI, not one screen per generation.
+
+- [ ] **Local LINK PLAY** · XL
+  - Engine: `app/src/main/cpp/pk_link.c` (mGBA lockstep, 2–4 GBA games).
+  - Needs several cores, game selection, separate saves, and a game-switch UI.
+  - No Companion/EXPAND/HUD/save states while it runs, as on Android.
+  - Do not confuse it with Fulldex `hub_link`: that is save trading, not a
+    link cable.
 
 - [ ] **LOAD SAVE / SAVE FOLDER** · M
-  - No hay file picker del sistema; usar carpetas dedicadas (`load/`, `saves/`) y selector visual.
-  - Solo mostrar si el selector existe.
+  - No system file picker; use dedicated folders (`load/`, `saves/`) and a
+    custom visual picker.
+  - Only show it when the picker exists.
 
-- [ ] **ADD TO HOME** · L · opcional
-  - En Switch son forwarders NCA, no atajos Android.
-  - Referencia completa: `fulldex/frontend/switch_forwarder.h/.cpp` (`SwitchForwarder::Install`).
-  - Requiere assets `romfs:/forwarder/main` y `.npdm`, iconos 256x256 y sigpatches.
-  - No bloquea nada; dejar para el final.
+- [ ] **ADD TO HOME** · L · optional
+  - On Switch these are NCA forwarders, not Android shortcuts.
+  - Full reference: `fulldex/frontend/switch_forwarder.h/.cpp`
+    (`SwitchForwarder::Install`).
+  - Requires `romfs:/forwarder/main` and `.npdm` assets, 256x256 icons, and
+    sigpatches.
+  - Blocks nothing; leave for the end.
 
-- [ ] **Badges NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED** · M
-  - El backend C aún no expone esos estados; no inventarlos.
+- [ ] **NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED
+  badges** · M
+  - The C backend does not expose those states yet; do not invent them.
 
-- [ ] **Drag scrolling con inercia** · M
-  - Hoy: tap + rueda/botones. Añadir arrastre y momentum en lista/grid y menús.
+- [ ] **Drag scrolling with momentum** · M
+  - Today: tap + wheel/buttons. Add drag and momentum in list/grid and menus.
 
-- [ ] **Fondo animado DaisyBackdrop** · M
-  - Hoy: arte estático cacheado. Añadir pétalos/blobs con `ui_anim` o un tween propio.
+- [ ] **Animated DaisyBackdrop** · M
+  - Today: cached static art. Add petals/blobs with `ui_anim` or a small tween.
 
-- [ ] **Página de medios del launcher** · L · opcional
-  - Fanart/screenshot, logo, caja, captura/vídeo, datos, historia con auto-scroll.
-  - Depende de datos locales; ScreenScraper es opcional y necesita red.
+- [ ] **Launcher media page** · L · optional
+  - Fanart/screenshot, logo, box art, capture/video, facts, story with
+    auto-scroll.
+  - Depends on local data; ScreenScraper is optional and needs network.
 
-- [ ] **Haptics / click sounds** · S · opcional
-- [ ] **Start/Menu para salir y recorrido de foco completo** · S
-- [ ] **Añadir juegos con selector propio** · M
-  - Equivalente al document picker de Android; carpeta `roms/` + selector visual.
-- [ ] **Portadas online / ScreenScraper** · L · opcional
-  - Hoy el build Switch no tiene `curl`/`posix_spawn`; solo portadas locales.
+- [ ] **Haptics / click sounds** · S · optional
+- [ ] **Start/Menu quit and full controller focus traversal** · S
+- [ ] **Add games with a custom picker** · M
+  - Equivalent to Android's document picker; `roms/` folder + visual picker.
+- [ ] **Online covers / ScreenScraper** · L · optional
+  - The Switch build has no `curl`/`posix_spawn` today; local covers only.
 
 ---
 
-## P1 — Companion nativo (Fase 4)
+## P1 - Native Companion (Phase 4)
 
-Objetivo: mantener `pd_ui` como máquina de estados y sustituir solo la presentación 320x240 por TTF/Glass a 1280x720 / 1920x1080.
+Goal: keep `pd_ui` as the state machine and replace only the 320x240
+presentation with TTF/Glass at 1280x720 / 1920x1080.
 
-### 4A — `ui_kit` + puente
+### 4A - `ui_kit` + bridge
 
-- [ ] Extraer de `switch/ui/launcher_ui.c` a `switch/ui/ui_kit.c/.h`:
-  `mix`, `blend`, `round_fill`, `round_stroke`, `glass_panel`, caché TTF, `text_draw/text_fit`, paletas, flor, iconos.
-- [ ] Refactorizar el launcher para usarlo sin cambiar un píxel.
-- [ ] Crear `libretro/pd_core_ui.h`:
-  - `pd_core_ui()`, `pd_core_snapshot()`, `pd_core_game()`, `pd_core_settings()`, `pd_core_host_info()`.
+- [ ] Extract from `switch/ui/launcher_ui.c` into `switch/ui/ui_kit.c/.h`:
+  `mix`, `blend`, `round_fill`, `round_stroke`, `glass_panel`, TTF cache,
+  `text_draw/text_fit`, palettes, flower, icons.
+- [ ] Refactor the launcher to use it without changing a pixel.
+- [ ] Create `libretro/pd_core_ui.h`:
+  - `pd_core_ui()`, `pd_core_snapshot()`, `pd_core_game()`,
+    `pd_core_settings()`, `pd_core_host_info()`.
   - `pd_core_native_overlay(bool)`.
   - `pd_core_quick_items()` / `pd_core_quick_activate()`.
-  - `pd_core_state_save/load/exists`, `pd_core_toggle_ff`, `pd_core_leave_game`, `pd_core_restart_game`.
-- [ ] Añadir en `3ds/core/pd_ui.c/.h`:
-  - `pd_ui_activate(ui, id)` (envuelve `act`).
-  - `pd_ui_set_tab(ui, tab)` (mismo reset que `pd_ui_next_tab`).
+  - `pd_core_state_save/load/exists`, `pd_core_toggle_ff`,
+    `pd_core_leave_game`, `pd_core_restart_game`.
+- [ ] Add in `3ds/core/pd_ui.c/.h`:
+  - `pd_ui_activate(ui, id)` (wraps `act`).
+  - `pd_ui_set_tab(ui, tab)` (same reset as `pd_ui_next_tab`).
   - `pd_ui_settings_changed(ui)`.
-- [ ] En `libretro/pd_libretro.c`:
-  - `nativeOverlay`; `want_canvas()` lo ignora.
-  - No dibujar `pd_ui` si el host tiene el overlay.
-  - Saltar el input del Companion.
-  - Forzar refresco de snapshot.
-  - Extraer `build_quick_items()` y `quick_activate()`.
-- [ ] Criterio: launcher idéntico; 0 símbolos indefinidos; el core se comporta igual.
+- [ ] In `libretro/pd_libretro.c`:
+  - `nativeOverlay`; `want_canvas()` ignores it.
+  - Do not draw `pd_ui` when the host owns the overlay.
+  - Skip Companion input.
+  - Force snapshot refresh.
+  - Extract `build_quick_items()` and `quick_activate()`.
+- [ ] Acceptance: launcher identical; 0 undefined symbols; core behaves the
+  same.
 
-### 4B — Menú de pausa nativo (`L3`)
+### 4B - Native pause menu (`L3`)
 
 - [ ] `switch/ui/pause_ui.c/.h`.
-- [ ] Ventana Glass centrada: 560x480 en 720p; 840x720 en 1080p.
-- [ ] `RESUME`, acciones de `pd_core_quick_items` (PC, HEAL, FLY, TAKE OFF, FLASH, REPEL, BIKE, WILD), `SAVE STATE`, `LOAD STATE`, `FAST-FORWARD`, `COMPANION`, `SETTINGS`, `LEAVE GAME`.
-- [ ] Filas bloqueadas con su `why` y atenuadas.
-- [ ] Confirmaciones nativas para LOAD/LEAVE.
-- [ ] Input del juego a cero; el core sigue corriendo.
-- [ ] Criterio: desaparece el Quick Menu pixelado; mismas acciones; sin filas muertas.
+- [ ] Centered Glass window: 560x480 at 720p; 840x720 at 1080p.
+- [ ] `RESUME`, `pd_core_quick_items` actions (PC, HEAL, FLY, TAKE OFF, FLASH,
+  REPEL, BIKE, WILD), `SAVE STATE`, `LOAD STATE`, `FAST-FORWARD`,
+  `COMPANION`, `SETTINGS`, `LEAVE GAME`.
+- [ ] Blocked rows with their `why`, dimmed.
+- [ ] Native confirmations for LOAD/LEAVE.
+- [ ] Game input zeroed; core keeps running.
+- [ ] Acceptance: no pixel Quick Menu; same actions; no dead rows.
 
-### 4C — Ventana + PARTY + SETTINGS
+### 4C - Window + PARTY + SETTINGS
 
-- [ ] `switch/ui/companion_ui.c/.h`: ventana 879x634 / 1317x950, dim 0x8C, marco, X, tabs (máx. 5 + gear), MORE, L/R, transiciones.
-- [ ] `switch/ui/companion_party.c`: 2x3 slots, icono, mote, nivel, HP, estado, objeto; resumen MOVES/STATS/LEARN, SWITCH/EVOLVE/TAKE.
-- [ ] `switch/ui/companion_settings.c`: grupos/filas de `pd_ui_settings.c`; pick-lists nativas; `pd_settings` + `PD_ACTION_SETTINGS_CHANGED`.
-- [ ] Navegación D-pad/stick + A/B, touch, L/R.
-- [ ] Criterio: PARTY y SETTINGS 100% operativos; ajustes persisten; sin tabs vacíos.
+- [ ] `switch/ui/companion_ui.c/.h`: window 879x634 / 1317x950, 0x8C dim,
+  frame, X, tabs (max 5 + gear), MORE, L/R, transitions.
+- [ ] `switch/ui/companion_party.c`: 2x3 slots, icon, nickname, level, HP,
+  status, item; summary MOVES/STATS/LEARN, SWITCH/EVOLVE/TAKE.
+- [ ] `switch/ui/companion_settings.c`: groups/rows from
+  `pd_ui_settings.c`; native pick-lists; `pd_settings` +
+  `PD_ACTION_SETTINGS_CHANGED`.
+- [ ] D-pad/stick + A/B, touch, L/R.
+- [ ] Acceptance: PARTY and SETTINGS fully usable; settings persist; no empty
+  tabs.
 
-### 4D — BAG, DEX, MAP, GUIDE
+### 4D - BAG, DEX, MAP, GUIDE
 
-- [ ] `companion_bag.c`: pockets, filas, descripción, USE/GIVE; `pd_snapshot` + `field_items.c`.
-- [ ] `companion_dex.c`: filtros, lista, ficha, tipos, evoluciones, zonas, movimientos; `pd_dex.c` / `pd_gb_dex.c`.
-- [ ] `companion_map.c`: mapa, cursor, PLACES, FLY/TAKE OFF; `pd_map.c` / `pd_gb_map.c`, `fly.c`, `flight.c`.
-- [ ] `companion_guide.c`: páginas, filas, texto largo con Atkinson; `pd_guide.c`.
-- [ ] Criterio: cada tab solo si hay datos; paridad con `pd_ui`.
+- [ ] `companion_bag.c`: pockets, rows, description, USE/GIVE;
+  `pd_snapshot` + `field_items.c`.
+- [ ] `companion_dex.c`: filters, list, card, types, evolutions, areas, moves;
+  `pd_dex.c` / `pd_gb_dex.c`.
+- [ ] `companion_map.c`: map, cursor, PLACES, FLY/TAKE OFF; `pd_map.c` /
+  `pd_gb_map.c`, `fly.c`, `flight.c`.
+- [ ] `companion_guide.c`: pages, rows, long text with Atkinson;
+  `pd_guide.c`.
+- [ ] Acceptance: each tab appears only with data; parity with `pd_ui`.
 
-### 4E — BATTLE, STATES, BOXES, CARD, NUZLOCKE
+### 4E - BATTLE, STATES, BOXES, CARD, NUZLOCKE
 
-- [ ] `companion_battle.c`: tarjetas, movimientos, efectividad, INFO/SUGGESTIONS, controles; `pd_ui_battle*` + `pd_binput`.
-- [ ] `companion_states.c`: 10 slots + miniaturas; host states.
-- [ ] `companion_boxes.c`: cajas + party, withdraw/deposit/swap; `pd_boxes.c`.
+- [ ] `companion_battle.c`: cards, moves, effectiveness,
+  INFO/SUGGESTIONS, controls; `pd_ui_battle*` + `pd_binput`.
+- [ ] `companion_states.c`: 10 slots + thumbnails; host states.
+- [ ] `companion_boxes.c`: boxes + party, withdraw/deposit/swap;
+  `pd_boxes.c`.
 - [ ] `companion_card.c`, `companion_nuzlocke.c`.
-- [ ] ACHIEVEMENTS oculto hasta backend rcheevos.
-- [ ] Criterio: solo tabs con backend real.
+- [ ] ACHIEVEMENTS hidden until an rcheevos backend exists.
+- [ ] Acceptance: only tabs with a real backend.
 
-### 4F — HUD nativo y pulido
+### 4F - Native HUD and polish
 
-- [ ] `switch/ui/hud_ui.c`: CORNERS/CORNERS 2/RAILS/DOCK, GLASS/WHITE GLASS/WINDOW, party/minimapa/balls/repel/botones; `hud.c` para datos/hits.
-- [ ] `switch/ui/ui_anim.c`: transiciones, shoulder hints, toasts. Referencia MIT: `The-Oracles-Project-NX/launcher/ui/ui_anim.c`.
-- [ ] `HEAL` en pausa si se valida `PD_FIELD_HEAL`; `ROD` no tiene C portable todavía.
-- [ ] Criterio: no queda UI pixelada in-game.
+- [ ] `switch/ui/hud_ui.c`: CORNERS/CORNERS 2/RAILS/DOCK,
+  GLASS/WHITE GLASS/WINDOW, party/minimap/balls/repel/buttons; `hud.c` for
+  data/hits.
+- [ ] `switch/ui/ui_anim.c`: transitions, shoulder hints, toasts. MIT reference:
+  `The-Oracles-Project-NX/launcher/ui/ui_anim.c`.
+- [ ] `HEAL` in the pause menu if `PD_FIELD_HEAL` is validated; `ROD` has no
+  portable C yet.
+- [ ] Acceptance: no pixel UI left in-game.
 
 ---
 
-## P2 — Motores grandes
+## P2 - Large engines
 
-- [ ] **melonDS para `.nds`** · XL
-  - Core separado, JIT/fastmem, deko3D/GPU, audio, touch DS.
-  - Hoy `switch/PORT.md` dice que DSperate no está enlazado y el README no anuncia DS.
-  - No empezar CHEATS DS hasta que el core DS exista.
+- [ ] **melonDS for `.nds`** · XL
+  - Separate core, JIT/fastmem, deko3D/GPU, audio, DS touch.
+  - Today `switch/PORT.md` says DSperate is not linked and the README does not
+    advertise DS.
+  - Do not start DS CHEATS until the DS core exists.
 
-- [ ] **PKSM-Core en el build Switch** · XL
-  - C++20, GPL-3.0, `std::filesystem`, datos embebidos.
-  - Fulldex lo compila con `SSR_POKEMON_HUB=ON`; usar su CMake como referencia.
-  - Habilita TRADE SAVES, PAL PARK, POKÉ TRANSFER y SAVE EDITOR Gen 4/5.
+- [ ] **PKSM-Core in the Switch build** · XL
+  - C++20, GPL-3.0, `std::filesystem`, embedded data.
+  - Fulldex builds it with `SSR_POKEMON_HUB=ON`; use its CMake as reference.
+  - Enables TRADE SAVES, PAL PARK, POKÉ TRANSFER, and the Gen 4/5 SAVE EDITOR.
 
-- [ ] **CO-OP LINK online** · XL · fuera por ahora
-  - El gameplay C ya existe (`pk_coop*.c`), el transporte Kotlin no.
-  - `hub_link.cpp` sirve de referencia de sockets/relay, pero no es co-op.
+- [ ] **Online CO-OP LINK** · XL · currently out
+  - C gameplay already exists (`pk_coop*.c`); the Kotlin transport does not.
+  - `hub_link.cpp` is a socket/relay reference, not playable co-op.
 
-- [ ] **SAVE EDITOR Gen 4/5** · XL · depende de PKSM-Core
-  - `pksm::Sav` tiene dinero, bolsa, cajas, party, dex, trainer.
-  - UI PokeDaisy; no reutilizar la UI de Fulldex.
+- [ ] **Gen 4/5 SAVE EDITOR** · XL · depends on PKSM-Core
+  - `pksm::Sav` has money, bag, boxes, party, dex, trainer.
+  - PokeDaisy UI; do not reuse Fulldex's UI.
 
-- [ ] **Memory Link / Pokédex combinada** · M/L · opcional
+- [ ] **Memory Link / combined Pokédex** · M/L · optional
   - `fulldex/frontend/memory_link.h`, `dex_page.h`.
-  - Útil si se quiere paridad con Fulldex, no bloquea PokeDaisy.
+  - Useful for Fulldex parity, not blocking PokeDaisy.
 
 ---
 
-## P3 — Deuda técnica y documentación
+## P3 - Technical debt and documentation
 
-- [ ] Unificar `switch/ANDROID_LAUNCHER_CHECKLIST.md` con este directorio (evitar duplicados).
-- [ ] Actualizar `switch/PORT.md` cuando el Companion nativo y SET COVER estén dentro.
-- [ ] Añadir `NOTICE` de Fulldex/PKSM-Core/stb_image/Oracles si se reutiliza código.
-- [ ] Tests de host para el puente `pd_core_ui` y para el selector de portadas.
-- [ ] Capturas de 720p/1080p para la documentación.
-- [ ] Medir tamaño del NRO antes/después de PKSM-Core.
-- [ ] Revisar `switch/package.py` para incluir `covers/` vacío y README de carpetas.
+- [ ] Merge `switch/ANDROID_LAUNCHER_CHECKLIST.md` into this directory (avoid
+  duplicates).
+- [ ] Update `switch/PORT.md` when the native Companion and SET COVER land.
+- [ ] Add Fulldex/PKSM-Core/stb_image/Oracles notices if their code is reused.
+- [ ] Host tests for the `pd_core_ui` bridge and the cover picker.
+- [ ] 720p/1080p screenshots for the docs.
+- [ ] Measure NRO size before/after PKSM-Core.
+- [ ] Review `switch/package.py` to include an empty `covers/` folder and
+  README for the data folders.
 
 ---
 
-## Decisiones pendientes
+## Open decisions
 
-1. **¿Companion antes o SET COVER/CHEATS antes?**
-   - Recomendado: P0 → SET COVER → Companion 4A–4C → CHEATS → resto.
-2. **¿PKSM-Core para Gen 4/5 o portar la lógica Kotlin?**
-   - Recomendado: PKSM-Core; ya compila en Switch en Fulldex y evita duplicar reglas.
-3. **¿ADD TO HOME entra?**
-   - Es posible en Switch, pero requiere forwarders/sigpatches. Dejarlo opcional.
-4. **¿EMC 1600 fijo o solo en FF?**
-   - Medir; Fulldex lo usa solo en fast-forward.
-5. **¿Pantalla completa o ventana flotante para el Companion?**
-   - Aprobado: ventana flotante con la geometría de `SidePanel.kt`.
+1. **Companion first or SET COVER/CHEATS first?**
+   - Recommended: P0 → SET COVER → Companion 4A–4C → CHEATS → the rest.
+2. **PKSM-Core for Gen 4/5 or port the Kotlin logic?**
+   - Recommended: PKSM-Core; it already builds on Switch in Fulldex and avoids
+     duplicating rules.
+3. **Does ADD TO HOME go in?**
+   - It is possible on Switch, but needs forwarders/sigpatches. Keep optional.
+4. **EMC 1600 always on or only during FF?**
+   - Measure; Fulldex uses it only during fast-forward.
+5. **Full screen or floating window for the Companion?**
+   - Approved: floating window using the `SidePanel.kt` geometry.

@@ -1,19 +1,23 @@
-# Auditoría nativa de Switch
+# Native Switch audit
 
-Comparación de las llamadas nativas de PokeDaisy con los ports vecinos que ya las usan:
+Comparison of PokeDaisy's native calls with the neighbouring ports that already
+use them:
 
 - Fulldex: `frontend/switch_platform.cpp`.
-- Emerald NX: `switch_port/src/switch_lifecycle.c`, `switch_input.c`, `switch_main.c`, `switch_clock.c`.
-- mkxp-z Switch: `switch/switch_swkbd.cpp`, `switch/switch_pickerui.cpp`, `docs/SWITCH.md`.
+- Emerald NX: `switch_port/src/switch_lifecycle.c`, `switch_input.c`,
+  `switch_main.c`, `switch_clock.c`.
+- mkxp-z Switch: `switch/switch_swkbd.cpp`, `switch/switch_pickerui.cpp`,
+  `docs/SWITCH.md`.
 - The-Oracles-Project-NX: `launcher/main.c`, `sdl_*`, `ui/ui_anim.c`.
 
-La regla: PokeDaisy conserva su UI; de los vecinos se toman **llamadas, orden de inicialización y manejo de errores**, no su interfaz.
+The rule: PokeDaisy keeps its UI; from the neighbours we take **calls,
+initialization order, and error handling**, not their interface.
 
 ---
 
-## 1. Teclado de Switch (`Swkbd`)
+## 1. Switch keyboard (`Swkbd`)
 
-### Lo que hace PokeDaisy hoy
+### What PokeDaisy does today
 
 `switch/ui/launcher_ui.c`:
 
@@ -31,42 +35,53 @@ static bool keyboard_text(const char *header, const char *initial, char *out, si
 }
 ```
 
-### Qué está bien
+### What is right
 
-- Usa `Swkbd` nativo, no SDL text input (SDL text input puede sacar el teclado del sistema en momentos raros; Fulldex lo evita).
-- `swkbdCreate`/`swkbdClose` emparejados.
-- `swkbdConfigSetInitialText` para search/rename.
-- `swkbdConfigSetStringLenMax` con el tamaño del buffer.
-- `SwkbdType_Normal` es válido para nombres de juego con acentos.
-- La cancelación se trata como `false` (no cambia nada).
+- Uses native `Swkbd`, not SDL text input (SDL text input can bring up the
+  system keyboard at unexpected times; Fulldex avoids it).
+- `swkbdCreate`/`swkbdClose` are paired.
+- `swkbdConfigSetInitialText` for search/rename.
+- `swkbdConfigSetStringLenMax` with the buffer size.
+- `SwkbdType_Normal` is valid for game names with accents.
+- Cancellation is treated as `false` (do not change anything).
 
-### Qué falta o está mal
+### What is missing or wrong
 
-1. **No llama a `swkbdConfigMakePresetDefault`.**
-   - `swkbdCreate` pone todo a cero; funciona, pero se pierden `initialCursorPos=1` (cursor al final), `returnButtonFlag`, `blurBackground` y el tipo QWERTY por defecto.
-   - Referencia Fulldex: `swkbdConfigMakePresetDefault(&kbd)`.
-   - Referencia mkxp: `swkbdConfigMakePresetDefault(&kbd)`.
+1. **No `swkbdConfigMakePresetDefault`.**
+   - `swkbdCreate` zeroes the config; it works, but loses
+     `initialCursorPos=1` (cursor at the end), `returnButtonFlag`,
+     `blurBackground`, and the default QWERTY type.
+   - Fulldex reference: `swkbdConfigMakePresetDefault(&kbd)`.
+   - mkxp reference: `swkbdConfigMakePresetDefault(&kbd)`.
 
-2. **El header probablemente no se ve.**
-   - `SwkbdTextDrawType_Line` solo aplica con `stringLenMax` entre 1 y 32; PokeDaisy usa 63 (search) y 199 (rename). El teclado usa `Box` y el header no aparece.
-   - Solución: `swkbdConfigSetGuideText(&kbd, header)` (siempre visible) además/en lugar de `HeaderText`.
-   - Referencia Fulldex: `swkbdConfigSetGuideText(&kbd, guide)`.
+2. **The header is probably not visible.**
+   - `SwkbdTextDrawType_Line` only applies when `stringLenMax` is 1..32;
+     PokeDaisy uses 63 (search) and 199 (rename). The keyboard uses `Box`, so
+     the header does not show.
+   - Fix: `swkbdConfigSetGuideText(&kbd, header)` (always visible) in addition
+     to/instead of `HeaderText`.
+   - Fulldex reference: `swkbdConfigSetGuideText(&kbd, guide)`.
 
-3. **No registra el `Result`.**
-   - En hardware conviene `fprintf(stderr, "[swkbd] 0x%x\n", rc)` para distinguir cancelación de fallo real.
-   - Referencia Fulldex: lo imprime.
+3. **It does not log the `Result`.**
+   - On hardware, `fprintf(stderr, "[swkbd] 0x%x\n", rc)` distinguishes
+     cancellation from a real failure.
+   - Fulldex reference: it prints the result.
 
-4. **No limpia `out[0]` antes de `swkbdShow`.**
-   - Si el usuario cancela, el caller no debe leer basura. Aunque el caller comprueba el bool, es más seguro.
+4. **It does not clear `out[0]` before `swkbdShow`.**
+   - If the user cancels, the caller must not read garbage. Even though the
+     caller checks the bool, clearing is safer.
 
-5. **Rename puede generar un nombre demasiado largo.**
-   - `out[200]` permite 199 bytes; el nombre final + extensión puede superar el límite de FAT/exFAT. Limitar a un tamaño seguro (por ejemplo 120) o validar `NAME_MAX`.
+5. **Rename can produce an overlong filename.**
+   - `out[200]` allows 199 bytes; the final name plus extension can exceed the
+     FAT/exFAT limit. Cap to a safe length (for example 120) or validate
+     `NAME_MAX`.
 
-6. **Falta un modo numérico para el futuro editor de saves.**
-   - Para nivel, IVs, EVs, dinero: `SwkbdType_NumPad` y `swkbdConfigSetStringLenMax` corto.
-   - Para claves/API: preset password (`swkbdConfigMakePresetPassword`).
+6. **No numeric mode for the future save editor.**
+   - For level, IVs, EVs, money: `SwkbdType_NumPad` with a short
+     `swkbdConfigSetStringLenMax`.
+   - For keys/APIs: password preset (`swkbdConfigMakePresetPassword`).
 
-### Cambio propuesto
+### Proposed change
 
 ```c
 static bool keyboard_text(const char *guide, const char *initial, char *out, size_t outsz) {
@@ -87,13 +102,14 @@ static bool keyboard_text(const char *guide, const char *initial, char *out, siz
 }
 ```
 
-No hay que llamar a `swkbdShow` desde otro hilo: el host lo hace en el hilo principal, correcto.
+`swkbdShow` must not be called from another thread: the host calls it on the
+main thread, which is correct.
 
 ---
 
 ## 2. Touch
 
-### Hoy
+### Today
 
 `linux/main.c`:
 
@@ -105,19 +121,21 @@ if (appletGetOperationMode() != AppletOperationMode_Handheld) {
 }
 ```
 
-- Inicializa `hidInitializeTouchScreen()` después de `SDL_Init`.
-- Lee `hidGetTouchScreenStates(&state, 1)`.
-- Mapea de 1280x720 al output del renderer.
-- Desactiva `SDL_HINT_TOUCH_MOUSE_EVENTS` para no duplicar.
-- Usa `pointerPulse` para que un toque rápido llegue al core.
+- Calls `hidInitializeTouchScreen()` after `SDL_Init`.
+- Reads `hidGetTouchScreenStates(&state, 1)`.
+- Maps 1280x720 to the renderer output.
+- Disables `SDL_HINT_TOUCH_MOUSE_EVENTS` to avoid double input.
+- Uses `pointerPulse` so a fast tap still reaches the core.
 
-### Problema
+### Problem
 
-**Tabletop también tiene pantalla táctil**, pero el código solo la habilita en `Handheld`. En `Tabletop` el usuario no puede tocar la UI.
+**Tabletop also has a touch screen**, but the code enables it only in
+`Handheld`. In `Tabletop` the user cannot touch the UI.
 
-Referencia Emerald NX (`switch_input.c`): desactiva touch solo con `AppletOperationMode_Console` (dock), no con tabletop.
+Emerald NX reference (`switch_input.c`) disables touch only with
+`AppletOperationMode_Console` (dock), not tabletop.
 
-### Cambio propuesto
+### Proposed change
 
 ```c
 if (appletGetOperationMode() == AppletOperationMode_Console) {
@@ -127,34 +145,41 @@ if (appletGetOperationMode() == AppletOperationMode_Console) {
 }
 ```
 
-Mantener el mapeo 1280x720 → output. En dock no hay touch, así que sigue desactivado.
+Keep the 1280x720 -> output mapping. In dock there is no touch, so it stays
+disabled.
 
-### Pendiente adicional
+### Additional pending work
 
-- Drag scrolling con inercia en launcher y Companion.
-- En el Companion nativo, distinguir tap, long-press y arrastre; hoy el launcher usa ~400 ms para long-press.
+- Drag scrolling with momentum in launcher and Companion.
+- In the native Companion, distinguish tap, long-press, and drag; the launcher
+  currently uses ~400 ms for long-press.
 
 ---
 
-## 3. Ciclo de vida, HOME y salida
+## 3. Lifecycle, HOME, and exit
 
-### Hoy
+### Today
 
-- `switch_clock_hook` escucha `AppletHookType_OnExitRequest` y `AppletFocusState`.
-- `windowAway` se pone con eventos SDL `FOCUS_LOST`/`FOCUS_GAINED`.
-- `pauseAway` (host.ini) por defecto está a `false`.
-- No hay `appletMainLoop()` explícito en `events()`; el binario contiene una llamada (probablemente desde SDL), pero el host no la controla.
-- No hay `__nx_applet_exit_mode = 1`.
+- `switch_clock_hook` listens for `AppletHookType_OnExitRequest` and
+  `AppletFocusState`.
+- `windowAway` is set by SDL `FOCUS_LOST`/`FOCUS_GAINED` events.
+- `pauseAway` (host.ini) defaults to `false`.
+- There is no explicit `appletMainLoop()` in `events()`; the binary contains a
+  call (probably from SDL), but the host does not control it.
+- `__nx_applet_exit_mode = 1` is not defined.
 
-### Referencias
+### References
 
-- Emerald NX: `switch_lifecycle.c` usa `appletHook`, `appletMainLoop()` cada frame y `appletGetFocusState()`; `switch_main.c` define `__nx_applet_exit_mode = 1` y sale con `__libnx_exit`.
-- mkxp-z: `appletMainLoop()` cada frame; foco pausa trabajo y resetea clocks al volver.
-- Fulldex: `appletMainLoop()` en sus bucles.
+- Emerald NX: `switch_lifecycle.c` uses `appletHook`, `appletMainLoop()` every
+  frame, and `appletGetFocusState()`; `switch_main.c` defines
+  `__nx_applet_exit_mode = 1` and exits through `__libnx_exit`.
+- mkxp-z: `appletMainLoop()` every frame; focus loss pauses work and resets
+  clocks on return.
+- Fulldex: `appletMainLoop()` in its loops.
 
-### Cambios propuestos
+### Proposed changes
 
-1. En `events()` o en el inicio de cada bucle:
+1. In `events()` or at the top of each loop:
 
 ```c
 #ifdef __SWITCH__
@@ -163,7 +188,7 @@ if (!appletMainLoop())
 #endif
 ```
 
-2. En `linux/main.c`, fuera de `main`:
+2. In `linux/main.c`, outside `main`:
 
 ```c
 #ifdef __SWITCH__
@@ -171,109 +196,130 @@ u32 __nx_applet_exit_mode = 1;
 #endif
 ```
 
-Verificar en hardware que el cierre desde title takeover no muestra “The software was closed because an error occurred”.
+Verify on hardware that exiting from title takeover does not show "The software
+was closed because an error occurred".
 
-3. Foco:
-   - En `AppletHookType_OnFocusState`, poner un flag `switchFocused`.
-   - Si no hay foco, saltar `core.run()` y silenciar audio, o forzar `windowAway = true` en Switch.
-   - Al volver, resetear clocks/audio y no reanudar con teclas held.
+3. Focus:
+   - On `AppletHookType_OnFocusState`, set a `switchFocused` flag.
+   - When unfocused, skip `core.run()` and mute audio, or force
+     `windowAway = true` on Switch.
+   - On return, reset clocks/audio and do not resume with held keys.
 
-4. No llamar a `svcExitProcess` salvo emergencia; dejar que `return` + `__nx_applet_exit_mode` haga el cierre limpio.
+4. Do not call `svcExitProcess` except as an emergency; let `return` +
+   `__nx_applet_exit_mode` exit cleanly.
 
 ---
 
-## 4. CPU / memoria (clocks)
+## 4. CPU / memory clocks
 
-### Hoy
+### Today
 
-- `clkrst` a 1785 MHz con sesión CPU.
-- Restaura el clock anterior en pérdida de foco y salida.
-- No toca EMC.
+- `clkrst` at 1785 MHz with a CPU session.
+- Restores the previous clock on focus loss and exit.
+- Does not touch EMC.
 
-### Referencias
+### References
 
-- Fulldex: CPU 1785 y EMC 1600 durante fast-forward; restaura ambos.
+- Fulldex: CPU 1785 and EMC 1600 during fast-forward; restores both.
 - Emerald NX: CPU 1785; no EMC.
-- mkxp-z: CPU 1785; `noboost.txt` para desactivar.
+- mkxp-z: CPU 1785; `noboost.txt` disables it.
 
-### Decisión
+### Decision
 
-- Mantener CPU 1785 fijo mientras el juego corre.
-- EMC 1600 es opcional; medir en mGBA antes de fijarlo. Si se usa, hacerlo con sesión `PcvModuleId_EMC` y restaurar en foco/salida.
-- No abrir/cerrar sesiones cada frame; solo al cambiar de estado.
-
----
-
-## 5. Sistema de ficheros
-
-- PokeDaisy usa `sdmc:/switch/pokedaisy` y `romfs:/` con newlib.
-- No hay `fsdevMountSdmc()` explícito en `main.c`; el port funciona porque SDL/romfs o libnx ya dejan `sdmc:` disponible. Si aparecen fallos de `fopen` en hardware, añadirlo al inicio y `fsdevUnmountAll()` al salir.
-- Emerald NX lo hace explícito en `switch_main.c`; es la referencia si hay que depurar.
-- `romfsInit` se hace en `launcher_ui_init`; `romfsExit` en shutdown. Correcto para las fuentes.
+- Keep CPU at 1785 MHz while the game runs.
+- EMC 1600 is optional; measure with mGBA before making it permanent. If used,
+  open `PcvModuleId_EMC` and restore it on focus/exit.
+- Do not open/close sessions every frame; only on state changes.
 
 ---
 
-## 6. Diálogos de archivo y selector de portadas
+## 5. Filesystem
 
-- **No hay diálogo nativo de archivos en Horizon.** Lo confirma `The-Oracles-Project-NX/launcher/file_dialog.h` (“the Switch, which has no dialog”) y lo aplica Fulldex con una carpeta dedicada.
-- Para SET COVER:
+- PokeDaisy uses `sdmc:/switch/pokedaisy` and `romfs:/` through newlib.
+- There is no explicit `fsdevMountSdmc()` in `main.c`; the port works because
+  SDL/romfs or libnx already leaves `sdmc:` available. If `fopen` failures
+  appear on hardware, add it at startup and `fsdevUnmountAll()` on exit.
+- Emerald NX does it explicitly in `switch_main.c`; use it as the reference if
+  debugging is needed.
+- `romfsInit` runs in `launcher_ui_init`; `romfsExit` runs on shutdown. That is
+  correct for the fonts.
+
+---
+
+## 6. File dialogs and cover picker
+
+- **Horizon has no native file dialog.** Confirmed by
+  `The-Oracles-Project-NX/launcher/file_dialog.h` ("the Switch, which has no
+  dialog") and applied by Fulldex with a dedicated folder.
+- For SET COVER:
   - `sdmc:/switch/pokedaisy/covers/`
-  - listar PNG/JPG, mostrar miniaturas, elegir con A/touch.
-  - guardar la elección por ROM.
-- Para LOAD SAVE / SAVE FOLDER:
-  - `sdmc:/switch/pokedaisy/load/` y `saves/`, con selector propio.
-- No usar `SDL_ShowOpenFileDialog` en Switch: no existe backend.
+  - list PNG/JPG, show thumbnails, choose with A/touch.
+  - persist the choice per ROM.
+- For LOAD SAVE / SAVE FOLDER:
+  - `sdmc:/switch/pokedaisy/load/` and `saves/`, with a custom picker.
+- Do not use `SDL_ShowOpenFileDialog` on Switch: there is no backend.
 
 ---
 
-## 7. Texto y fuentes
+## 7. Text and fonts
 
-- El launcher usa `SDL_ttf` con `romfs:/PixelSmall.ttf` y `romfs:/PixelOperator.ttf`.
-- `text_width` hace `TTF_SetFontSize` por medición; el tamaño se reutiliza en el dibujo.
-- La caché de texto (`TC_MAX 512`) es suficiente para el launcher; para el Companion nativo conviene una caché por tab o por tamaño.
-- Atkinson solo para textos largos (GUIDE/DEX). No usar Atkinson en toda la UI.
-- El Companion actual del core usa la fuente de píxeles a 320x240; la Fase 4 lo sustituye por TTF.
-
----
-
-## 8. Empaquetado y arranque
-
-- NRO único, core estático, sin `dlopen`.
-- `romfs` con fuentes y licencias.
-- NACP con versión de `app/build.gradle.kts`.
-- Icono 256x256.
-- `nx_create_nro` y `package.py`.
-- Título en el HOME Menu: `PokeDaisy`.
-- Title takeover recomendado para memoria y `clkrst`; album/applet puede rechazar clocks.
-
-Pendiente:
-- Verificar que el NRO sale limpio al cerrar desde title takeover.
-- Verificar que el NRO no deja el clock boost al salir.
-- Verificar que el log de stderr no crece sin límite (hoy va a consola/nxlink; no hay archivo rotado como Emerald NX). Opcional: log a `sdmc:/switch/pokedaisy/pokedaisy.log` con rotación.
+- The launcher uses `SDL_ttf` with `romfs:/PixelSmall.ttf` and
+  `romfs:/PixelOperator.ttf`.
+- `text_width` calls `TTF_SetFontSize` for measurement; the size is reused for
+  drawing.
+- The text cache (`TC_MAX 512`) is enough for the launcher; the native
+  Companion should use a per-tab or per-size cache.
+- Atkinson only for long text (GUIDE/DEX). Do not use Atkinson for all UI.
+- The current core Companion uses the pixel font at 320x240; Phase 4 replaces it
+  with TTF.
 
 ---
 
-## 9. Lo que no hay que copiar
+## 8. Packaging and startup
 
-- **UI de Fulldex**: `launcher.h`, `ui_settings.h`, `glass.h` son su lenguaje visual. Solo se reutilizan loaders/estructuras.
-- **UI de Emerald NX**: es el motor del juego, no el launcher.
-- **UI de mkxp-z**: picker de RPG Maker; solo interesan teclado/touch/lifecycle.
-- **UI de Oracles**: su `ui_draw`/`ui_font` es un renderer CSS-like; se puede tomar `ui_anim.c` (MIT) y patrones de `pause.c`, no la estética.
-- **Código macOS**: `mac_menu.m`, updater, signing, GameController; fuera de Switch.
-- **Código Android**: intents, document picker, `ADD TO HOME` de Android; en Switch son forwarders NRO.
+- Single NRO, static core, no `dlopen`.
+- `romfs` with fonts and licences.
+- NACP version from `app/build.gradle.kts`.
+- 256x256 icon.
+- `nx_create_nro` and `package.py`.
+- HOME Menu title: `PokeDaisy`.
+- Title takeover is recommended for memory and `clkrst`; album/applet mode may
+  refuse clocks.
+
+Pending:
+
+- Verify the NRO exits cleanly when closed from title takeover.
+- Verify it does not leave the clock boost on exit.
+- Verify the stderr log does not grow without limit (today it goes to
+  console/nxlink; there is no rotated file like Emerald NX). Optional: log to
+  `sdmc:/switch/pokedaisy/pokedaisy.log` with rotation.
 
 ---
 
-## 10. Resumen de acciones nativas
+## 9. What not to copy
 
-| Acción | Prioridad | Tamaño | Referencia |
+- **Fulldex UI**: `launcher.h`, `ui_settings.h`, `glass.h` are its visual
+  language. Reuse loaders/structures only.
+- **Emerald NX UI**: it is the game engine, not the launcher.
+- **mkxp-z UI**: RPG Maker picker; only the keyboard/touch/lifecycle matter.
+- **Oracles UI**: its `ui_draw`/`ui_font` is a CSS-like renderer; `ui_anim.c`
+  (MIT) and `pause.c` patterns can be reused, not the style.
+- **macOS code**: `mac_menu.m`, updater, signing, GameController; out of Switch.
+- **Android code**: intents, document picker, Android `ADD TO HOME`; on Switch
+  these are NRO forwarders.
+
+---
+
+## 10. Native action summary
+
+| Action | Priority | Size | Reference |
 |---|---|---|---|
 | `Swkbd` preset + guide + cancel/log | P0 | S | Fulldex `Keyboard`, mkxp `switch_swkbd` |
-| Touch en tabletop | P0 | S | Emerald NX `switch_input.c` |
-| `appletMainLoop` explícito | P0 | S | Emerald NX, mkxp, Fulldex |
-| `__nx_applet_exit_mode = 1` | P0 (verificar) | S | Emerald NX `switch_main.c` |
-| Pausa al perder foco | P1 | S/M | Emerald NX `switch_lifecycle.c` |
-| EMC 1600 opcional | P2 | S | Fulldex `FastClock` |
-| Log rotado | P3 | S | Emerald NX, mkxp |
-| Selector de portadas propio | P1 | M | Fulldex `ImportArt` |
-| Selector de saves propio | P2 | M | Fulldex `artwork/`, `saves_page.h` |
+| Touch in tabletop | P0 | S | Emerald NX `switch_input.c` |
+| Explicit `appletMainLoop` | P0 | S | Emerald NX, mkxp, Fulldex |
+| `__nx_applet_exit_mode = 1` | P0 (verify) | S | Emerald NX `switch_main.c` |
+| Pause on focus loss | P1 | S/M | Emerald NX `switch_lifecycle.c` |
+| Optional EMC 1600 | P2 | S | Fulldex `FastClock` |
+| Rotated log | P3 | S | Emerald NX, mkxp |
+| Custom cover picker | P1 | M | Fulldex `ImportArt` |
+| Custom save picker | P2 | M | Fulldex `artwork/`, `saves_page.h` |

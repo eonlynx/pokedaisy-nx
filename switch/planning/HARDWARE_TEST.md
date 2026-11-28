@@ -1,175 +1,179 @@
-# Prueba en hardware
+# Hardware test
 
-Checklist para la Switch física. El objetivo es convertir “compila” en “funciona” y dejar registro de cada fallo.
+Checklist for the physical Switch. The goal is to turn "it builds" into "it
+works" and to keep a record of every failure.
 
 ## NROs
 
-| NRO | Uso | SHA-256 |
+| NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | Launcher TTF actual + core | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
-| `dist/PokeDaisy-NX-daisy-launcher.nro` | Launcher pixel anterior | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` |
-| `dist/PokeDaisy-NX-mGBA-base.nro` | mGBA base sin launcher/clock | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` |
+| `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | Current TTF launcher + core | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
+| `dist/PokeDaisy-NX-daisy-launcher.nro` | Previous pixel launcher | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` |
+| `dist/PokeDaisy-NX-mGBA-base.nro` | mGBA base without launcher/clock | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` |
 | `dist/PokeDaisy-NX-mGBA-lto.nro` | mGBA + LTO | `907DF694B1663BA8CBBF0018CE6127059914736161DAF0A404BC293395344865` |
 
-Copiar el NRO a probar como:
+Copy the NRO to:
 
 ```text
 sdmc:/switch/pokedaisy/pokedaisy.nro
 ```
 
-## Antes de empezar
+## Before starting
 
-- [ ] Copia de seguridad de `sdmc:/switch/pokedaisy/saves/` y `states/`.
-- [ ] ROMs de prueba: una `.gba`, una `.gb` y una `.gbc`. No commitear.
-- [ ] Covers locales en `sdmc:/switch/pokedaisy/covers/` (cuando exista SET COVER).
-- [ ] Lanzar con **title takeover** (mantener R sobre un juego instalado y elegir el NRO) para memoria y `clkrst`.
-- [ ] Tener `nxlink -s` o acceso a stderr para ver logs.
-- [ ] Anotar modelo de Switch, firmware, modo (handheld/tabletop/dock) y NRO.
+- [ ] Back up `sdmc:/switch/pokedaisy/saves/` and `states/`.
+- [ ] Test ROMs: one `.gba`, one `.gb`, one `.gbc`. Do not commit them.
+- [ ] Local covers in `sdmc:/switch/pokedaisy/covers/` (once SET COVER exists).
+- [ ] Launch with **title takeover** (hold R over an installed game and choose
+  the NRO) for memory and `clkrst`.
+- [ ] Have `nxlink -s` or stderr access for logs.
+- [ ] Note the Switch model, firmware, mode (handheld/tabletop/dock), and NRO.
 
-## 1. Arranque y launcher
+## 1. Boot and launcher
 
-- [ ] Arranca sin pantalla negra.
-- [ ] `[clock] CPU ... -> 1785 MHz (boost)` en stderr.
-- [ ] El launcher detecta la resolución: 1280x720 handheld, 1920x1080 dock.
-- [ ] La barra superior muestra flor, `POKéDAISY` y 5 botones.
-- [ ] Sort, search, lista/grid, refresh y ayuda responden.
-- [ ] Pills ALL/FAV/RECENT/GB/GBC/GBA/DS/HACKS con contadores correctos.
-- [ ] Lista y grid muestran portada/título/ruta/save.
-- [ ] Tema claro/oscuro y HIDDEN GAMES.
-- [ ] `A` abre juego; `B` abre menú; `Y` abre ajustes.
-- [ ] D-pad/stick y touch navegan; no hay doble toque.
-- [ ] Menú de juego: FAVORITE, INFO, RENAME, RESTORE BACKUP, HIDE, DELETE.
-- [ ] DELETE pide confirmación y borra.
-- [ ] RESTORE BACKUP lista backups reales y restaura con confirmación.
-- [ ] HIDE quita el juego; SHOW ALL lo devuelve.
+- [ ] Boots without a black screen.
+- [ ] `[clock] CPU ... -> 1785 MHz (boost)` on stderr.
+- [ ] Launcher detects the resolution: 1280x720 handheld, 1920x1080 dock.
+- [ ] Top bar shows flower, `POKéDAISY`, and five buttons.
+- [ ] Sort, search, list/grid, refresh, and help respond.
+- [ ] Pills ALL/FAV/RECENT/GB/GBC/GBA/DS/HACKS with correct counts.
+- [ ] List and grid show cover/title/path/save.
+- [ ] Light/dark theme and HIDDEN GAMES.
+- [ ] `A` opens a game; `B` opens the menu; `Y` opens settings.
+- [ ] D-pad/stick and touch navigate; no double tap.
+- [ ] Game menu: FAVORITE, INFO, RENAME, RESTORE BACKUP, HIDE, DELETE.
+- [ ] DELETE asks for confirmation and deletes.
+- [ ] RESTORE BACKUP lists real backups and restores with confirmation.
+- [ ] HIDE removes the game; SHOW ALL brings it back.
 
-## 2. Teclado `Swkbd`
+## 2. `Swkbd`
 
-- [ ] Search abre el teclado.
-- [ ] Se ve el texto de ayuda “SEARCH GAMES” (si no, aplicar el cambio de `NATIVE_SWITCH.md`).
-- [ ] Escribir con acentos (`Pokémon`) y confirmar.
-- [ ] Cancelar no cambia la búsqueda.
-- [ ] Enviar vacío limpia el filtro.
-- [ ] Rename abre con el nombre actual y el cursor al final.
-- [ ] Rename con acentos y cancelar.
-- [ ] Rename a un nombre largo no rompe el archivo.
-- [ ] Tras cerrar el teclado, el launcher se redibuja y no queda input atascado.
+- [ ] Search opens the keyboard.
+- [ ] The "SEARCH GAMES" guide text is visible (if not, apply the change in
+  `NATIVE_SWITCH.md`).
+- [ ] Type with accents (`Pokémon`) and confirm.
+- [ ] Cancel does not change the search.
+- [ ] Submitting empty clears the filter.
+- [ ] Rename opens with the current name and the cursor at the end.
+- [ ] Rename with accents and cancel.
+- [ ] Rename to a long name does not break the file.
+- [ ] After closing the keyboard, the launcher redraws and no input is stuck.
 
 ## 3. Touch
 
-- [ ] Handheld: tap selecciona, tap de nuevo abre; long-press abre menú.
-- [ ] Tabletop: **debe** funcionar; si no, aplicar el fix `!= Console`.
-- [ ] Dock: touch desactivado (no hay pantalla táctil).
-- [ ] Drag/scroll si está implementado.
-- [ ] No hay taps fantasma ni doble activación.
+- [ ] Handheld: tap selects, second tap opens; long-press opens the menu.
+- [ ] Tabletop: **must** work; if not, apply the `!= Console` fix.
+- [ ] Dock: touch disabled (no touch screen).
+- [ ] Drag/scroll if implemented.
+- [ ] No ghost taps or double activation.
 
 ## 4. GB / GBC / GBA
 
-Para cada juego:
+For each game:
 
-- [ ] Carga y se ve correctamente.
-- [ ] Audio sin crackle ni pitch raro.
-- [ ] Movimiento a 60 Hz, sin hitch periódico.
-- [ ] `POCKET_PERF=1`: ~60 fps, `late` bajo, audio queue estable.
-- [ ] Companion abre con party/bag/dex/map.
-- [ ] Quick Menu abre y sus acciones funcionan.
-- [ ] HUD se dibuja a la escala correcta.
-- [ ] Guardar partida y reiniciar: el save persiste.
-- [ ] Save state y load state.
-- [ ] Fast-forward y rewind.
-- [ ] Dock/undock en caliente: la imagen se reajusta sin reiniciar.
-- [ ] HOME y volver: no se corrompe el save ni el audio.
+- [ ] Loads and displays correctly.
+- [ ] Audio without crackle or pitch wobble.
+- [ ] 60 Hz movement, no periodic hitch.
+- [ ] `POCKET_PERF=1`: ~60 fps, low `late`, stable audio queue.
+- [ ] Companion opens with party/bag/dex/map.
+- [ ] Quick Menu opens and its actions work.
+- [ ] HUD draws at the correct scale.
+- [ ] Save the game and restart: the save persists.
+- [ ] Save state and load state.
+- [ ] Fast-forward and rewind.
+- [ ] Hot dock/undock: the picture readjusts without a restart.
+- [ ] HOME and return: no save corruption or audio glitch.
 
-## 5. Ciclo de vida
+## 5. Lifecycle
 
-- [ ] HOME pausa o silencia (según `pauseAway`).
-- [ ] Volver de HOME reanuda sin teclas atascadas.
-- [ ] Sleep de la consola y despertar.
-- [ ] Cerrar desde HOME con el juego abierto.
-- [ ] Salir desde el menú del launcher.
-- [ ] **No** aparece “The software was closed because an error occurred”.
-- [ ] El clock vuelve al valor original al salir.
+- [ ] HOME pauses or mutes (depending on `pauseAway`).
+- [ ] Returning from HOME resumes without stuck keys.
+- [ ] Console sleep and wake.
+- [ ] Close from HOME with the game open.
+- [ ] Exit from the launcher menu.
+- [ ] **No** "The software was closed because an error occurred".
+- [ ] The clock returns to its original value on exit.
 
-Si falla el cierre, probar `__nx_applet_exit_mode = 1` y `appletMainLoop` explícito.
+If exit fails, try `__nx_applet_exit_mode = 1` and an explicit
+`appletMainLoop`.
 
-## 6. Companion nativo (cuando exista)
+## 6. Native Companion (once it exists)
 
-- [ ] Ventana 879x634 en handheld y 1317x950 en dock.
-- [ ] Fondo dim 0x8C; el juego sigue visible.
-- [ ] Tabs máx. 5 + gear; MORE; L/R.
-- [ ] X cierra; tocar fuera cierra.
-- [ ] PARTY: slots, resumen, MOVES/STATS/LEARN.
-- [ ] SETTINGS: grupos y filas; cambios persisten.
+- [ ] Window 879x634 handheld and 1317x950 dock.
+- [ ] 0x8C dim; game still visible.
+- [ ] Tabs max 5 + gear; MORE; L/R.
+- [ ] X closes; tapping outside closes.
+- [ ] PARTY: slots, summary, MOVES/STATS/LEARN.
+- [ ] SETTINGS: groups and rows; changes persist.
 - [ ] BAG/DEX/MAP/GUIDE.
 - [ ] BATTLE/STATES/BOXES/CARD/NUZLOCKE.
-- [ ] Touch y mando; sin tabs vacíos.
-- [ ] El juego no recibe input mientras el overlay está abierto.
+- [ ] Touch and controller; no empty tabs.
+- [ ] The game does not receive input while the overlay is open.
 
-## 7. SET COVER (cuando exista)
+## 7. SET COVER (once it exists)
 
-- [ ] `covers/` se crea sola.
-- [ ] Se listan PNG y JPG.
-- [ ] Miniatura y nombre.
-- [ ] Elegir una portada actualiza la lista.
-- [ ] RESET vuelve a la original.
-- [ ] Reiniciar mantiene la elección.
-- [ ] Un archivo corrupto no rompe el launcher.
+- [ ] `covers/` is created automatically.
+- [ ] PNG and JPG are listed.
+- [ ] Thumbnail and name.
+- [ ] Choosing a cover updates the list.
+- [ ] RESET restores the original.
+- [ ] Restart keeps the choice.
+- [ ] A corrupt file does not break the launcher.
 
-## 8. CHEATS (cuando exista)
+## 8. CHEATS (once it exists)
 
-- [ ] Master switch OFF no aplica nada.
-- [ ] Cargar `.cheats` del juego.
-- [ ] Toggle ON/OFF en caliente.
-- [ ] El save se respalda antes.
-- [ ] Los 15 cheats GBA integrados aparecen solo en juegos compatibles.
-- [ ] Un cheat desconocido no rompe el core.
+- [ ] Master switch OFF applies nothing.
+- [ ] Load the game's `.cheats` file.
+- [ ] Toggle ON/OFF live.
+- [ ] The save is backed up first.
+- [ ] The 15 built-in GBA cheats appear only for compatible games.
+- [ ] An unknown cheat does not break the core.
 
-## 9. Save editor / trade / Pal Park / Poké Transfer (cuando exista)
+## 9. Save editor / trade / Pal Park / Poké Transfer (once it exists)
 
-- [ ] Detectar save Gen 3/4/5.
-- [ ] Backup antes de escribir.
-- [ ] Editar y guardar; el juego carga el save.
-- [ ] Trade entre dos saves.
-- [ ] Pal Park GBA → DS.
-- [ ] Poké Transfer DS → DS.
-- [ ] Reglas y mensajes de pérdida.
-- [ ] Rollback si el segundo save falla.
+- [ ] Detect Gen 3/4/5 saves.
+- [ ] Backup before writing.
+- [ ] Edit and save; the game loads the save.
+- [ ] Trade between two saves.
+- [ ] Pal Park GBA -> DS.
+- [ ] Poké Transfer DS -> DS.
+- [ ] Rules and loss messages.
+- [ ] Rollback if the second save fails.
 
-## 10. Link play / melonDS (cuando exista)
+## 10. Link play / melonDS (once it exists)
 
-- [ ] LINK PLAY 2 juegos.
-- [ ] LINK PLAY 4 juegos.
-- [ ] Trade en el Cable Club.
-- [ ] Batalla.
+- [ ] LINK PLAY 2 games.
+- [ ] LINK PLAY 4 games.
+- [ ] Trade in the Cable Club.
+- [ ] Battle.
 - [ ] Record mixing.
-- [ ] melonDS: `.nds` carga, pantalla táctil, audio, save, estados.
+- [ ] melonDS: `.nds` loads, touch screen, audio, save, states.
 
-## 11. Variables y logs
+## 11. Variables and logs
 
-| Variable | Uso |
+| Variable | Use |
 |---|---|
-| `POCKET_PERF=1` | Cada 5 s: frames, core ms, work ms, late, Hz, pacing, audio |
-| `POCKET_AUDIO_SAMPLES=512/1024/2048` | A/B del buffer |
-| `POCKET_PACE_HZ=59.7275/60` | A/B de pacing |
-| `POCKET_RENDERER=software/accelerated` | A/B de renderer |
-| `POCKET_NO_VSYNC=1` | Sin vsync |
-| `POCKET_CORE_LOG=1` | Warnings de mGBA |
+| `POCKET_PERF=1` | Every 5 s: frames, core ms, work ms, late, Hz, pacing, audio |
+| `POCKET_AUDIO_SAMPLES=512/1024/2048` | Buffer A/B |
+| `POCKET_PACE_HZ=59.7275/60` | Pacing A/B |
+| `POCKET_RENDERER=software/accelerated` | Renderer A/B |
+| `POCKET_NO_VSYNC=1` | No vsync |
+| `POCKET_CORE_LOG=1` | mGBA warnings |
 
-En hardware, lanzar con `nxlink -s` para ver stderr.
+On hardware, launch with `nxlink -s` to see stderr.
 
-## 12. Registro de resultados
+## 12. Result record
 
-Plantilla:
+Template:
 
 ```text
-Fecha:
+Date:
 Switch / firmware:
-Modo: handheld / tabletop / dock
+Mode: handheld / tabletop / dock
 NRO / SHA-256:
-Juego:
-Resultado: OK / FALLO
-Qué falló:
+Game:
+Result: OK / FAIL
+What failed:
 Log:
 ```
 
-Guardar los fallos en `switch/planning/PENDING.md` o en un issue, no solo en el chat.
+Record failures in `switch/planning/PENDING.md` or an issue, not only in chat.
