@@ -2616,7 +2616,7 @@ static void draw_games(struct pd_canvas *c) {
     }
   } else {
     columns = 1;
-    int rh = 46, rowH = rh + 6;
+    int rh = 54, rowH = rh + 6;
     total = shownCount * rowH - 6;
     if (follow[0]) {
       if (selected * rowH < scroll)
@@ -2638,15 +2638,8 @@ static void draw_games(struct pd_canvas *c) {
       cover_well(c, g, contentX + 6, y + 5, rh - 10, contentY, contentH);
       int tx = contentX + rh + 4;
       title_line(c, g, tx, y + 5, contentW - rh - 12);
-      int v = g->console == C_GB ? V_GB : g->console == C_GBC ? V_GBC : g->console == C_GBA ? V_GBA : V_DS;
-      const char *tags[2] = {VIEW_NAMES[v], g->hack ? "HACK" : NULL};
-      int lv[2] = {v, V_HACKS};
-      for (int k = 0; k < 2 && tags[k]; k++) {
-        int bw = pd_text_width(tags[k]) + 8;
-        pd_round_rect(c, tx, y + 25, bw, 15, 3, LOOKS[lv[k]].back);
-        pd_text(c, tx + 4, y + 23, tags[k], 0xFFFFFF, LOOKS[lv[k]].shadow);
-        tx += bw + 4;
-      }
+      // Android's LibraryRomRow: the game's path under the title, not a console tag.
+      pd_text_fit(c, tx, y + 26, contentW - rh - 12, g->path, PD_MUTED, PD_MUTED_SHADOW);
       if (cur)
         ring(c, contentX, y, contentW, rh);
       hit_add_clipped(contentX, y, contentW, rh, contentX - 4, contentY, contentW + 8, contentH, LIB_HIT_GAME, i);

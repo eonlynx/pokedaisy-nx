@@ -265,6 +265,11 @@ What changed:
 - SEARCH uses the Switch `Swkbd` (the call that already existed in the native
   menu); touch drag on the list and SETTINGS goes through the shared
   `ui_event` router and `library_drag`.
+- The list row is Android's `LibraryRomRow`: title and path, no console tag;
+  54-px row and 44-px cover on the 640x360 grid.
+- Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,129,984 bytes,
+  `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514`,
+  0 undefined symbols.
 - Remaining audit items: `pause_ui` and the 4C Companion are still
   Switch-authored surfaces. They must be checked against the existing
   `pd_ui`/`GbaPartySlot`/`QuickMenu` assets before 4C.1, and any custom shape

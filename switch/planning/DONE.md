@@ -138,9 +138,12 @@ audited on the host; **it does not** mean tested on hardware.
   `ui_event` router (`library_drag`).
 - [x] The 640x360 design grid is scaled whole (2x at 720p, 3x at 1080p); no
   guessed 1080p layout.
+- [x] List rows match `LibraryRomRow`: the game's path under the title, no
+  console tag; 54-px rows and 44-px covers on the 640x360 grid.
 - [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,129,984 bytes, SHA-256
-  `F9ED8D72ECB36FE14BE3590C9D933CB911360703B7E7C865AFA0AE708169E1F7`,
-  0 undefined symbols; commit `6baff8ea`.
+  `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514`,
+  0 undefined symbols. The earlier `F9ED8D72...` build was superseded by the
+  row correction above.
 - [ ] Hardware validation is pending.
 - [ ] Audit `pause_ui` and the 4C Companion against existing `pd_ui` /
   `GbaPartySlot` / `QuickMenu` assets before 4C.1.
@@ -226,7 +229,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-launcher-classic.nro` | 15,129,984 | `F9ED8D72ECB36FE14BE3590C9D933CB911360703B7E7C865AFA0AE708169E1F7` | Current launcher correction; hardware pending |
+| `PokeDaisy-NX-launcher-classic.nro` | 15,129,984 | `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514` | Current launcher correction; hardware pending |
 | `PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | 5A build; hardware pending |
 | `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Previous 4C build; hardware pending |
 | `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |
