@@ -274,7 +274,7 @@ Translated composables:
 
 Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,162,752 bytes,
 `DDD96EED76A661B6F0A50265161B6313DCCC027E4931E3F86A9E18D2B3C1C417`,
-0 undefined symbols, commit `82e6adf5`.
+0 undefined symbols, commit `54b2b8e8`.
 
 Remaining audit: `companion_ui`/`companion_party`/`companion_settings` and
 `pause_ui` are still Switch-authored. Replace them with the existing
