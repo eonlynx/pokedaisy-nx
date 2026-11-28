@@ -40,7 +40,7 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | 5A standardization and touch pass (commit recorded in [`DONE.md`](DONE.md)) |
+| Latest code | `23263c8d` — Companion 5A: alpha presenter, touch router, safe party swap |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-companion-5a.nro` |

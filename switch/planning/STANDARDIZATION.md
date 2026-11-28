@@ -221,7 +221,7 @@ expanding it, apply this revision:
   single path/save service, single overlay owner, legacy 320x240 host menu.
 - Build: `dist/PokeDaisy-NX-companion-5a.nro`, 15,162,752 bytes,
   `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C`,
-  0 undefined symbols.
+  0 undefined symbols, commit `23263c8d`.
 
 ### Build and validation
 

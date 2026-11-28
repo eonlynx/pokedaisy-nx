@@ -119,7 +119,7 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] Shell keeps PARTY + SETTINGS + gear; no MORE until more native tabs exist.
 - [x] Build: `dist/PokeDaisy-NX-companion-5a.nro`, 15,162,752 bytes, SHA-256
   `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C`,
-  0 undefined symbols.
+  0 undefined symbols; commit `23263c8d`.
 - [ ] Hardware validation of 5A is pending.
 - [ ] 4C.1 Android RING/GRID Quick Menu remains next.
 
@@ -199,6 +199,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `23263c8d` | Companion 5A: alpha presenter, touch router, safe party swap, unified volume/mute, PARTY INFO/EXP/palette. |
 | `6a5e7dc0` | Compatibility, reuse and standardization audit. |
 | `9cfce40f` | Companion 4C lifecycle and party-swap logs. |
 | `943d7989` | Companion 4C: native floating window, PARTY and SETTINGS. |
