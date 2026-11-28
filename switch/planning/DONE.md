@@ -176,6 +176,28 @@ audited on the host; **it does not** mean tested on hardware.
   `companion_party`, `companion_settings`, `pause_ui`); it must be replaced by
   `pd_ui`/`pd_ui_party`/`pd_ui_settings` and `QuickMenu.kt` before 4C.1.
 
+## Launcher views still to port
+
+- **GAMES**: ported (`LibraryFrame`, rail, header, search strip, pills,
+  list/grid, legend, game menu base).
+- **TOOLS**: `ToolsPage` is not ported. Its cards/icons are PATCH A ROM, LINK
+  PLAY, SAVE EDITOR, TRADE SAVES, PAL PARK, POKé TRANSFER, COLLECTION and
+  SPRITE PACK (`ToolIcons`).
+- **SETTINGS**: `SettingsActivity` is not ported. Its pages are HOME, SPEED,
+  DISPLAY, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS,
+  FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, BACKUPS,
+  COVER_ART, SCREENSCRAPER, HIDDEN, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES,
+  HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS and COOP_RELAY.
+- **Game menu**: FAVORITE, INFO, RENAME, HIDE, DELETE and RESTORE BACKUP have a
+  Switch backend; REPLACE/SET/RESET COVER, LINK PLAY, SAVE EDITOR, LOAD SAVE,
+  SAVE FOLDER, CHEATS and ADD TO HOME are still without one.
+- **Dialogs/overlays**: INFO is partial; RENAME uses `Swkbd`; SORT is partial
+  (NAME/LAST PLAYED; DATE ADDED needs backend); DELETE and RESTORE BACKUP are
+  basic; ADD, COVER picker, SETUP, support, What's New and seasonal theme are
+  not ported.
+- **Dual-screen launcher/media**: `LauncherMediaPane` and ScreenScraper are not
+  a Switch target; the console has one screen and no ScreenScraper.
+
 ## Core and in-game experience
 
 - [x] Core Companion (`pd_ui`) with PARTY, BAG, DEX, MAP, GUIDE, SETTINGS, and
@@ -213,6 +235,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `69c8f077` | Launcher: generated ToolIcons + Android focus state on touch/keys. |
 | `f138841f` | Launcher: generated `ToolIcons`, static backdrop, cached icons, no-hand-drawn rule. |
 | `53d36880` | Launcher: `LibraryNav` rail frame/centring fix. |
 | `10244475` | Launcher: `LibrarySearchStrip` translation. |
