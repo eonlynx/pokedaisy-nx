@@ -117,6 +117,7 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
 - [x] Build: `dist/PokeDaisy-NX-android-classic-4.nro`, 15,715,712 bytes,
   SHA-256 `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C`,
   0 undefined symbols. Protected NROs untouched (`classic-3` stays `1FBFA0D1...`).
+- [x] Commit `86963d09`: Phase 5 Companion shell, tabs and settings pages.
 - [ ] Host action bridge for bag USE/GIVE, item toasts/tips/popups, Quick Menu
   RING/GRID, HUD/status bar/touch editor and hardware validation.
 

@@ -80,7 +80,7 @@ the clean blocked/notice state. Recorded in `AUDIT_100.md` §1.
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Last code | Phase 5 Companion build (uncommitted at build time) |
+| Last code | `86963d09` - Phase 5 Companion shell/tabs |
 | Latest test NRO | `dist/PokeDaisy-NX-android-classic-4.nro` |
 | Latest test SHA-256 | `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C` |
 | Previous NROs | `classic-3` `1FBFA0D1...`, `classic-2` `02161206...`, `classic-1` `6156C45A...`, `launcher-classic` `448F65CE...` (protected) |
