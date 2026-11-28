@@ -269,7 +269,7 @@ What changed:
   54-px row and 44-px cover on the 640x360 grid.
 - Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,129,984 bytes,
   `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514`,
-  0 undefined symbols.
+  0 undefined symbols, commit `70857d4c`.
 - Remaining audit items: `pause_ui` and the 4C Companion are still
   Switch-authored surfaces. They must be checked against the existing
   `pd_ui`/`GbaPartySlot`/`QuickMenu` assets before 4C.1, and any custom shape

@@ -40,7 +40,7 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | `6baff8ea` — launcher correction: reuse `linux/library.c`, remove the invented UI |
+| Latest code | `70857d4c` — launcher rows: Android path + 54-px row |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-launcher-classic.nro` |
