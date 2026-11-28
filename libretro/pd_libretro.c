@@ -2851,8 +2851,9 @@ bool pd_core_party_swap(int a, int b) {
     return false;
   }
   snap.valid = false;
+  snapshot();
   fprintf(stderr, "[party] swapped %d <-> %d\n", a, b);
   return true;
 }
 
-void pd_core_refresh_snapshot(void) { snap.valid = false; }
+void pd_core_refresh_snapshot(void) { snapshot(); }

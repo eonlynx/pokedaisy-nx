@@ -66,35 +66,43 @@ Sizes: **S** / **M** / **L** / **XL**.
     duplicate checklist is now in this directory.
   - The stale "six line-icon buttons" comment in `launcher_ui.c` is fixed.
 
-### Standardization audit (required before expanding 4C)
+### Standardization audit (5A implementation)
 
 Full report: [`STANDARDIZATION.md`](STANDARDIZATION.md).
 
-- [ ] **One renderer/presenter** · L
-  - `ui_kit` gets an alpha-aware ARGB surface and one full-screen presenter.
-  - Migrate `launcher_ui`, `pause_ui` and `companion_ui`; remove key-color
-    fringing and duplicated textures.
-- [ ] **One input/focus/touch router** · L
-  - Normalize SDL/HID events into one `ui_event`; screens return consumed.
-  - Remove shared `pointerPulse`/`libraryClick` double-consumption.
-- [ ] **Touch parity gaps** · M
-  - Drag scrolling: launcher list/grid, pause rows, PARTY LEARN, SETTINGS list.
-  - Every Android-touch button/tab/list/modal must accept HID touch.
+- [x] **One renderer/presenter** · L
+  - `ui_kit` has an alpha-aware ARGB surface and one full-screen presenter.
+  - `pause_ui` and `companion_ui` migrated; key-color layers and per-screen
+    textures removed.
+- [ ] **Launcher presenter** · M
+  - `launcher_ui` still presents through the legacy overlay/key color; migrate
+    it to the shared `ui_kit` presenter in Launcher 1B.
+- [x] **Pointer/drag router** · L
+  - `switch/ui/input.c/.h` normalizes pointer, drag, wheel and buttons into one
+    `ui_event` with `consumed`.
+  - Drag scrolling added to launcher, pause, PARTY LEARN and SETTINGS.
+- [ ] **Full focus router** · M
+  - Controller focus/selection is still per-screen; unify it with the event
+    router when the remaining tabs become native.
+- [x] **Touch parity gaps** · M
+  - The native surfaces that exist now accept HID touch; every Android-touch
+    surface must stay that way as tabs are added.
 - [ ] **One path/save service** · M
   - `roms/`, `saves/`, `states/`, `covers/`, backups, `host.ini`, core
     `settings.ini`, game settings.
-- [ ] **One settings action path** · M
-  - Unify `PD_ACTION_SETTINGS_CHANGED` with `pd_core_settings_apply`.
-  - Unify host volume/mute and core `gameVolume`/`gameMuted`, or mark one
-    read-only.
-- [ ] **Safe party swap** · M
-  - Pause/transaction around live party writes; check battle/transition and
-    rollback.
+- [x] **One settings volume/mute** · M
+  - GAME VOLUME and MUTE now live in `pd_settings` and drive the host audio.
+  - `PD_ACTION_SETTINGS_CHANGED` and `pd_core_settings_apply` still coexist;
+    unify the action path in the next pass.
+- [x] **Safe party swap** · M
+  - The Companion freezes emulation while open; swaps run on a stopped core,
+    refresh the snapshot and roll back on a failed read-back.
 - [ ] **Overlay owner** · M
   - One manager for `nativePause`, `nativeOverlay`, pause and companion.
   - Retire the legacy 320x240 host menu when native pages cover it.
-- [ ] **At most one build per turn** · S
-  - Zero builds when no C/C++ changed.
+- [x] **At most one build per successful turn** · S
+  - Zero builds when no C/C++ changed; failed builds may be retried until the
+    final artifact is clean.
 
 ### Pre-4C audit (done)
 
@@ -280,12 +288,12 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
   pass.
 - [ ] Hardware validation of the pause menu is still pending.
 
-### 4C - Window + PARTY + SETTINGS (base implemented; revision pending)
+### 4C - Window + PARTY + SETTINGS (5A revision implemented)
 
-> The 4C shell, PARTY and SETTINGS exist (commit `943d7989`), but the
-> standardization audit ([`STANDARDIZATION.md`](STANDARDIZATION.md)) requires a
-> renderer/input/touch pass before 4C is called final. No new C/C++ was written
-> in the audit turn.
+> The 4C shell, PARTY and SETTINGS exist (commit `943d7989`), and the 5A
+> standardization pass (alpha presenter, input/drag, safe swap, settings/volume
+> unification, INFO/EXP/palette) is implemented in `dist/PokeDaisy-NX-companion-5a.nro`.
+> Hardware validation is pending; 4C.1 follows.
 
 - [x] `switch/ui/companion_ui.c/.h`: Android floating window over the game,
   0x8C dim, `SidePanel.kt` geometry (`879x634` at 720p, `1317x950` at

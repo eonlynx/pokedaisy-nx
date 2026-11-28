@@ -207,9 +207,29 @@ expanding it, apply this revision:
 
 ## 8. Audit result for this turn
 
-- No C/C++ files changed.
-- **Zero builds**, as required.
-- Docs updated: this page, `REUSE.md`, `ANDROID_PARITY.md`, `PENDING.md`,
-  `SCHEDULE.md`.
-- Protected NROs untouched.
-- The 4C base is treated as a draft pending the standardization above.
+### 5A implementation status
+
+- `ui_kit` alpha surface + presenter: **done**; `pause_ui` and `companion_ui`
+  migrated, no key-color layers.
+- `input.c` pointer/drag router: **done**; drag added to launcher, pause,
+  PARTY LEARN and SETTINGS.
+- Safe party swap: **done** by freezing emulation while the Companion is open.
+- Volume/mute: **unified** in `pd_settings`; host bridge keeps only FF SPEED,
+  REWIND and LCD.
+- PARTY: INFO page, EXP bar, types/gender and `pd_party_source` hook.
+- Still open: launcher presenter migration, full controller focus router,
+  single path/save service, single overlay owner, legacy 320x240 host menu.
+- Build: `dist/PokeDaisy-NX-companion-5a.nro`, 15,162,752 bytes,
+  `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C`,
+  0 undefined symbols.
+
+### Build and validation
+
+- **One successful artifact** for 5A; failed compiles were retried until clean.
+- 0 undefined symbols and 0 warnings; `_GBCore`/`GBContext` and
+  `_GBACore`/`GBAContext` symbols present, so GB/GBC/GBA support is intact.
+- Docs updated: this page, `README.md`, `DONE.md`, `PENDING.md`, `SCHEDULE.md`,
+  `HARDWARE_TEST.md`, `ANDROID_PARITY.md`, `DAISY_LAUNCHER.md`, `PORT.md`.
+- Protected NROs verified unchanged.
+- 4C is now the validated-by-build 5A implementation; hardware validation and
+  4C.1 remain.

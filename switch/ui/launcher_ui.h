@@ -16,6 +16,8 @@ void launcher_ui_resize(int width, int height);
 void launcher_ui_draw(struct pd_canvas *c);
 void launcher_ui_keys(unsigned down);
 void launcher_ui_pointer(int x, int y, bool click, int wheel);
+/* Touch drag in output pixels: scrolls the list/grid. */
+void launcher_ui_drag(int dx, int dy);
 /* Called every frame while a finger/mouse is down, for the ~400 ms long-press that opens a game's options. */
 void launcher_ui_hold(int x, int y, bool held);
 /* Data changed under it (a cover landed, a game was added): redraw next time. */

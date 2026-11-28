@@ -1,6 +1,5 @@
 #include "companion_settings.h"
 
-#include "pd_canvas.h"
 #include "pd_core_ui.h"
 #include "pd_game.h"
 #include "pd_snapshot.h"
@@ -31,6 +30,7 @@ enum sid {
 struct row { int id; const char *group; const char *label; };
 static struct row rows[64];
 static int rowCount, selected, scroll;
+static bool userScrolled;
 static int cx, cy, cw, ch;
 static int rowHit[64][4];
 static int tabHit[8][4], tabCount;
@@ -186,8 +186,8 @@ static void value_of(int id, char *out, size_t n) {
     snprintf(out, n, "%s", PD_SCENE_SPEEDS[s->sceneSpeed[id - S_SCENE0]]);
     break;
   case S_REWIND: snprintf(out, n, "%s", switch_host_rewind() ? "ON" : "OFF"); break;
-  case S_VOLUME: snprintf(out, n, "%d%%", switch_host_volume()); break;
-  case S_MUTE: snprintf(out, n, "%s", switch_host_muted() ? "ON" : "OFF"); break;
+  case S_VOLUME: snprintf(out, n, "%d%%", s->gameVolume); break;
+  case S_MUTE: snprintf(out, n, "%s", s->gameMuted ? "ON" : "OFF"); break;
   case S_WILD: snprintf(out, n, "%s", s->wildOff ? "OFF" : "ON"); break;
   case S_AUTORUN: snprintf(out, n, "%s", s->autoRun ? "ON" : "OFF"); break;
   case S_RUNINDOORS: snprintf(out, n, "%s", s->runIndoors ? "ON" : "OFF"); break;
@@ -286,7 +286,7 @@ static void open_pick(int id) {
       pickText[i] = pickBuf[i];
     }
     pickCount = 5;
-    modalSel = switch_host_volume() / 20 - 1;
+    modalSel = s->gameVolume / 20 - 1;
     if (modalSel < 0) modalSel = 0;
     if (modalSel > 4) modalSel = 4;
     snprintf(modalTitle, sizeof modalTitle, "GAME VOLUME");
@@ -360,7 +360,7 @@ static void apply_pick(void) {
   case S_FF_SPEED: switch_host_set_ff_speed(pickValue[modalSel]); break;
   case S_GAME_SPEED: s->gameSpeed = modalSel; break;
   case S_SCENE0: case S_SCENE1: case S_SCENE2: case S_SCENE3: case S_SCENE4: s->sceneSpeed[modalId - S_SCENE0] = modalSel; break;
-  case S_VOLUME: switch_host_set_volume((modalSel + 1) * 20); break;
+  case S_VOLUME: s->gameVolume = (modalSel + 1) * 20; break;
   case S_VIEW: pd_view_set(s, modalSel, pd_core_host_info() && pd_core_host_info()->expandGame); break;
   case S_HUD_LAYOUT: s->hudLayout = modalSel; break;
   case S_HUD_LOOK: s->hudLook = modalSel; break;
@@ -384,10 +384,6 @@ static void activate(int id) {
   }
   if (id == S_REWIND) {
     switch_host_set_rewind(!switch_host_rewind());
-    return;
-  }
-  if (id == S_MUTE) {
-    switch_host_set_muted(!switch_host_muted());
     return;
   }
   if (id == S_FILTER) {
@@ -433,29 +429,30 @@ void companion_settings_open(void) {
   build_rows();
   selected = 0;
   scroll = 0;
+  userScrolled = false;
   modal = MODAL_NONE;
   modalSel = 0;
 }
 
 void companion_settings_close(void) { modal = MODAL_NONE; }
 
-static void draw_modal(struct pd_canvas *c) {
+static void draw_modal(struct ui_surface *c) {
   const int u = ui_kit_scale();
   if (modal == MODAL_NONE)
     return;
   const int mw = cw * 3 / 4, mh = ch * 3 / 4;
   const int mx = cx + (cw - mw) / 2, my = cy + (ch - mh) / 2;
-  ui_kit_round_fill(c, mx + 3 * u, my + 4 * u, mw, mh, 6 * u, 0x000000, 255);
-  ui_kit_round_fill(c, mx, my, mw, mh, 6 * u, col_panel(), 255);
-  ui_kit_round_stroke(c, mx, my, mw, mh, 6 * u, 2 * u, col_line(), 255);
-  ui_kit_text_draw(c, mx + 12 * u, my + 8 * u, modalTitle, 1, 12 * u, col_text(), col_shadow(), 0);
+  ui_surface_round_fill(c, mx + 3 * u, my + 4 * u, mw, mh, 6 * u, 0x000000, 255);
+  ui_surface_round_fill(c, mx, my, mw, mh, 6 * u, col_panel(), 255);
+  ui_surface_round_stroke(c, mx, my, mw, mh, 6 * u, 2 * u, col_line(), 255);
+  ui_surface_text(c, mx + 12 * u, my + 8 * u, modalTitle, 1, 12 * u, col_text(), col_shadow(), 0);
   if (modal == MODAL_PICK) {
     const int rowH = 16 * u;
     for (int i = 0; i < pickCount && i < 12; i++) {
       const int y = my + 32 * u + i * rowH;
       if (i == modalSel)
-        ui_kit_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
-      ui_kit_text_fit(c, mx + 16 * u, y, mw - 32 * u, pickText[i], 0, 9 * u,
+        ui_surface_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
+      ui_surface_text_fit(c, mx + 16 * u, y, mw - 32 * u, pickText[i], 0, 9 * u,
                       i == modalSel ? col_accent() : col_text(), col_shadow());
     }
   } else if (modal == MODAL_TABS) {
@@ -465,9 +462,9 @@ static void draw_modal(struct pd_canvas *c) {
       const bool on = (pd_core_settings()->tabBar >> t) & 1;
       const int y = my + 32 * u + i * rowH;
       if (i == modalSel)
-        ui_kit_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
-      ui_kit_text_draw(c, mx + 16 * u, y, ui_tab_label(t), 0, 9 * u, col_text(), col_shadow(), 0);
-      ui_kit_text_draw(c, mx + mw - 16 * u - 18 * u, y, on ? "ON" : "OFF", 0, 8 * u,
+        ui_surface_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
+      ui_surface_text(c, mx + 16 * u, y, ui_tab_label(t), 0, 9 * u, col_text(), col_shadow(), 0);
+      ui_surface_text(c, mx + mw - 16 * u - 18 * u, y, on ? "ON" : "OFF", 0, 8 * u,
                        on ? col_accent() : col_muted(), col_shadow(), 0);
     }
   } else if (modal == MODAL_HUD) {
@@ -477,56 +474,62 @@ static void draw_modal(struct pd_canvas *c) {
       const bool on = !(pd_core_settings()->hudHidden & (1 << i));
       const int y = my + 32 * u + i * rowH;
       if (i == modalSel)
-        ui_kit_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
-      ui_kit_text_draw(c, mx + 16 * u, y, labels[i], 0, 9 * u, col_text(), col_shadow(), 0);
-      ui_kit_text_draw(c, mx + mw - 16 * u - 18 * u, y, on ? "ON" : "OFF", 0, 8 * u,
+        ui_surface_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
+      ui_surface_text(c, mx + 16 * u, y, labels[i], 0, 9 * u, col_text(), col_shadow(), 0);
+      ui_surface_text(c, mx + mw - 16 * u - 18 * u, y, on ? "ON" : "OFF", 0, 8 * u,
                        on ? col_accent() : col_muted(), col_shadow(), 0);
     }
   } else if (modal == MODAL_CONFIRM) {
-    ui_kit_text_draw(c, mx + 16 * u, my + 40 * u, "Every setting goes back to its default.", 0, 9 * u,
+    ui_surface_text(c, mx + 16 * u, my + 40 * u, "Every setting goes back to its default.", 0, 9 * u,
                      col_muted(), col_shadow(), 0);
     const char *opts[2] = {"YES", "CANCEL"};
     for (int i = 0; i < 2; i++) {
       const int y = my + 64 * u + i * 18 * u;
       if (i == modalSel)
-        ui_kit_round_fill(c, mx + 12 * u, y - 2 * u, mw - 24 * u, 15 * u, 3 * u, col_selected(), 255);
-      ui_kit_text_draw(c, mx + 22 * u, y, opts[i], 0, 9 * u, col_text(), col_shadow(), 0);
+        ui_surface_round_fill(c, mx + 12 * u, y - 2 * u, mw - 24 * u, 15 * u, 3 * u, col_selected(), 255);
+      ui_surface_text(c, mx + 22 * u, y, opts[i], 0, 9 * u, col_text(), col_shadow(), 0);
     }
   }
-  ui_kit_text_draw(c, mx + 12 * u, my + mh - 16 * u, "A SELECT   B BACK", 0, 7 * u, col_muted(), col_shadow(), 0);
+  ui_surface_text(c, mx + 12 * u, my + mh - 16 * u, "A SELECT   B BACK", 0, 7 * u, col_muted(), col_shadow(), 0);
 }
 
-void companion_settings_draw(struct pd_canvas *c, int x, int y, int w, int h) {
+void companion_settings_draw(struct ui_surface *c, int x, int y, int w, int h) {
   cx = x; cy = y; cw = w; ch = h;
   memset(rowHit, 0, sizeof rowHit);
   build_rows();
   const int u = ui_kit_scale();
   const int rowH = 18 * u, headH = 16 * u;
   const int visible = ch / rowH;
-  if (selected < scroll)
-    scroll = selected;
-  if (selected >= scroll + visible)
-    scroll = selected - visible + 1;
+  if (!userScrolled) {
+    if (selected < scroll)
+      scroll = selected;
+    if (selected >= scroll + visible)
+      scroll = selected - visible + 1;
+  }
+  if (scroll < 0)
+    scroll = 0;
+  if (scroll >= rowCount && rowCount > 0)
+    scroll = rowCount - 1;
   int yy = cy;
   int drawn = 0;
   for (int i = scroll; i < rowCount; i++) {
     if (first_of_group(i)) {
       if (yy + headH + rowH > cy + ch)
         break;
-      ui_kit_text_draw(c, cx + 4 * u, yy + 3 * u, rows[i].group, 0, 8 * u, col_accent(), col_shadow(), 0);
+      ui_surface_text(c, cx + 4 * u, yy + 3 * u, rows[i].group, 0, 8 * u, col_accent(), col_shadow(), 0);
       yy += headH;
     }
     if (yy + rowH > cy + ch)
       break;
     const bool on = i == selected;
     if (on)
-      ui_kit_round_fill(c, cx, yy, cw, rowH - 2 * u, 3 * u, col_selected(), 255);
-    ui_kit_text_fit(c, cx + 10 * u, yy + 3 * u, cw * 55 / 100, rows[i].label, 0, 9 * u,
+      ui_surface_round_fill(c, cx, yy, cw, rowH - 2 * u, 3 * u, col_selected(), 255);
+    ui_surface_text_fit(c, cx + 10 * u, yy + 3 * u, cw * 55 / 100, rows[i].label, 0, 9 * u,
                     on ? col_accent() : col_text(), col_shadow());
     char value[64];
     value_of(rows[i].id, value, sizeof value);
     if (value[0])
-      ui_kit_text_draw(c, cx + cw - 10 * u - ui_kit_text_width(value, 0, 8 * u), yy + 3 * u, value, 0, 8 * u,
+      ui_surface_text(c, cx + cw - 10 * u - ui_surface_text_width(value, 0, 8 * u), yy + 3 * u, value, 0, 8 * u,
                        on ? col_accent() : col_muted(), col_shadow(), 0);
     rowHit[i][0] = cx; rowHit[i][1] = yy; rowHit[i][2] = cw; rowHit[i][3] = rowH - 2 * u;
     yy += rowH;
@@ -535,7 +538,7 @@ void companion_settings_draw(struct pd_canvas *c, int x, int y, int w, int h) {
       break;
   }
   if (rowCount == 0)
-    ui_kit_text_draw(c, cx + 8 * u, cy + 8 * u, "No settings available", 0, 10 * u, col_muted(), col_shadow(), 0);
+    ui_surface_text(c, cx + 8 * u, cy + 8 * u, "No settings available", 0, 10 * u, col_muted(), col_shadow(), 0);
   draw_modal(c);
 }
 
@@ -547,6 +550,7 @@ bool companion_settings_keys(int dx, int dy, bool accept, bool back) {
       selected += dy;
       if (selected < 0) selected = 0;
       if (selected >= rowCount) selected = rowCount > 0 ? rowCount - 1 : 0;
+      userScrolled = false;
     }
     if (accept && rowCount > 0)
       activate(rows[selected].id);
@@ -657,8 +661,24 @@ bool companion_settings_pointer(int x, int y, bool click) {
   for (int i = 0; i < rowCount; i++)
     if (x >= rowHit[i][0] && x < rowHit[i][0] + rowHit[i][2] && y >= rowHit[i][1] && y < rowHit[i][1] + rowHit[i][3]) {
       selected = i;
+      userScrolled = false;
       activate(rows[i].id);
       return true;
     }
   return false;
+}
+
+void companion_settings_drag(int dx, int dy) {
+  (void)dx;
+  if (modal != MODAL_NONE || !dy)
+    return;
+  const int rowH = 18 * ui_kit_scale();
+  if (rowH <= 0)
+    return;
+  scroll -= dy / rowH;
+  if (scroll < 0)
+    scroll = 0;
+  if (scroll >= rowCount)
+    scroll = rowCount > 0 ? rowCount - 1 : 0;
+  userScrolled = true;
 }

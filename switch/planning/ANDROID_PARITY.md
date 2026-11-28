@@ -365,8 +365,8 @@ user-visible function until its replacement lands.
 | `linux/main.c` in-game host menu (320x240 `pd_menu`), opened with `MENU` / START+SELECT | It is not Android's UI; it duplicates the native pause | Keep until native SETTINGS/STATES/HOTKEYS cover every row, then remove on Switch (`POCKET_NATIVE_UI`) |
 | Core `pd_ui` 320x240 Companion on Switch | It is the interim bridge used by 4B COMPANION/SETTINGS | Replace tab by tab in 4C-4E; remove the bridge when the last tab is native |
 | Core inline Quick Menu builder and `pd_core_quick_items` | Two implementations of the same list | Extract one shared builder during 4C.1, or keep core-only for other frontends and document the split |
-| `ui_kit` 24-bit canvas + `pause_ui`/`companion_ui` key-color layers | Three color/alpha conventions; magenta fringes | Standardize on one alpha-aware `ui_kit` surface/presenter |
-| `pointerPulse` / `libraryClick` / screen-local focus globals | The same tap can be consumed by different screens | One `ui_event` router with a consumed flag |
+| `ui_kit` 24-bit canvas + `pause_ui`/`companion_ui` key-color layers | Three color/alpha conventions; magenta fringes | **5A:** one alpha-aware `ui_kit` surface/presenter for pause and Companion; the launcher keeps the legacy overlay until Launcher 1B |
+| `pointerPulse` / `libraryClick` / screen-local focus globals | The same tap can be consumed by different screens | **5A:** one `ui_event` router in `switch/ui/input.c` with a consumed flag; controller focus is still per-screen |
 | `host.ini` + core `settings.ini` + `library.txt` + ad-hoc paths | Two settings/path models | One path service and one settings owner per kind |
 | `PD_ACTION_SETTINGS_CHANGED` and `pd_core_settings_apply` | Two apply paths | One mutate/persist/apply path |
 | `nativePause` / `nativeOverlay` / pause/companion flags | Overlay ownership split across modules | One overlay manager |
@@ -395,14 +395,15 @@ user-visible function until its replacement lands.
 | English `switch/` docs | `ANDROID_LAUNCHER_CHECKLIST.md` Spanish heading removed |
 | Android MAKEOVER and game options | Inventoried: PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, RIDE ON, DAY AND NIGHT, HM FREE, EXP SHARE, LEVEL CAP, SHINY ODDS; engines missing |
 
-## 9. Audit result
+## 9. Implementation result
 
-- **4C base exists** (commit `943d7989`), but the standardization audit in
-  [`STANDARDIZATION.md`](STANDARDIZATION.md) requires a renderer/input/touch
-  revision before it is final. No C/C++ changed and no build ran in that audit
-  turn.
-- **4C implemented:** native floating Companion (879x634 / 1317x950), PARTY
-  with 2x3 slots and MOVES/STATS/LEARN summary, SWITCH, native SETTINGS with
+- **5A implemented** (`dist/PokeDaisy-NX-companion-5a.nro`): one alpha-aware
+  `ui_kit` surface/presenter, `ui_event` pointer/drag router, safe party swap
+  with frozen emulation, unified GAME VOLUME/MUTE in `pd_settings`, PARTY
+  INFO/EXP/types/gender plus the `pd_party_source` palette hook. Hardware
+  validation is pending; 4C.1 is next.
+- **4C base:** native floating Companion (879x634 / 1317x950), PARTY with 2x3
+  slots and MOVES/STATS/LEARN/INFO summary, SWITCH, native SETTINGS with
   pick-lists, and `L3` integration. EVOLVE/TAKE and rows without a libretro
   backend stay hidden.
 - **Code removed:** `switch/spikes/ui_kit` (10 tracked files, obsolete
@@ -412,9 +413,7 @@ user-visible function until its replacement lands.
   header has six. `headerSel` records the verified Android order and why
   Settings is not a header button (it is the rail section and Android's `Y`
   shortcut).
-- **No C/C++ behavior change** in this cleanup; the NRO is rebuilt only to prove
-  the tree still links with 0 undefined symbols.
 - **Docs reconciled:** no-rail approval revoked; Android rail required;
   Android-only features inventoried; all planning docs point here.
-- **Next code block remains 4C**, but 4C must follow this ledger: native
-  Companion window + PARTY + SETTINGS, Android structure, no invented rows.
+- **Next code block is 4C.1:** replace the native pause list with Android's
+  RING/GRID Quick Menu, reusing `linux/quick_menu.c` geometry and actions.

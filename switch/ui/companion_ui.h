@@ -18,6 +18,8 @@ void companion_ui_resize(int width, int height);
 
 /* dx/dy: D-pad or stick step (-1/0/+1). prev/next: L/R. */
 void companion_ui_keys(int dx, int dy, bool accept, bool back, bool prev, bool next);
+/* Touch drag in output pixels: scrolls the active tab's list. */
+void companion_ui_drag(int dx, int dy);
 /* Pointer in output pixels; click is a press this frame. */
 void companion_ui_pointer(int x, int y, bool click);
 

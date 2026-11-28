@@ -1,7 +1,6 @@
 #include "pause_ui.h"
 
 #include "companion_ui.h"
-#include "pd_canvas.h"
 #include "pd_core_ui.h"
 #include "quick_menu.h"
 #include "ui_kit.h"
@@ -11,8 +10,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define PAUSE_KEY 0x00FF00FFu
 
 enum pause_kind {
   PK_QUICK,
@@ -41,13 +38,10 @@ static struct pause_row rows[24];
 static int rowCount, quickCount;
 static char message[96];
 static Uint32 messageUntil;
+static int scrollPx;
 
 static int panelX, panelY, panelW, panelH;
-static int rowH, topY, quickTop, gameTop;
-static uint32_t *pixels;
-static int pixelsW, pixelsH;
-static SDL_Texture *texture;
-static int texW, texH;
+static int rowH, topY, quickTop, gameTop, contentTop, contentBottom;
 
 static bool dark(void) {
   const struct pd_settings *s = pd_core_settings();
@@ -116,13 +110,45 @@ static void layout(void) {
   panelY = (ui_kit_height() - panelH) / 2;
   quickTop = panelY + topY;
   gameTop = quickTop + quickCount * rowH + gameLabel;
+  contentTop = panelY + topY;
+  contentBottom = panelY + panelH - footer;
+}
+
+static int row_base_y(int i) {
+  return i < quickCount ? quickTop + i * rowH : gameTop + (i - quickCount) * rowH;
+}
+
+static int total_height(void) {
+  return (rowCount ? row_base_y(rowCount - 1) + rowH : 0) - contentTop;
+}
+
+static void clamp_scroll(void) {
+  const int max = total_height() - (contentBottom - contentTop);
+  if (max <= 0)
+    scrollPx = 0;
+  else if (scrollPx < 0)
+    scrollPx = 0;
+  else if (scrollPx > max)
+    scrollPx = max;
+}
+
+static void ensure_selected(void) {
+  if (selected < 0 || selected >= rowCount)
+    return;
+  const int y = row_base_y(selected) - scrollPx;
+  if (y < contentTop)
+    scrollPx -= contentTop - y;
+  else if (y + rowH > contentBottom)
+    scrollPx += y + rowH - contentBottom;
+  clamp_scroll();
 }
 
 static void row_rect(int i, int *x, int *y, int *w, int *h) {
-  *x = panelX + 12 * ui_kit_scale();
-  *w = panelW - 24 * ui_kit_scale();
-  *h = rowH - 2 * ui_kit_scale();
-  *y = (i < quickCount ? quickTop + i * rowH : gameTop + (i - quickCount) * rowH) - ui_kit_scale();
+  const int u = ui_kit_scale();
+  *x = panelX + 12 * u;
+  *w = panelW - 24 * u;
+  *h = rowH - 2 * u;
+  *y = row_base_y(i) - scrollPx - u;
 }
 
 static void say(const char *text) {
@@ -179,70 +205,76 @@ static void activate(int i) {
   }
 }
 
-static void draw_rows(struct pd_canvas *c) {
+static void draw_rows(struct ui_surface *s) {
   const int u = ui_kit_scale();
   const uint32_t text = text_color(), muted = muted_color(), shadow = dark() ? 0x0B0D11 : 0xD6D6CE;
   const struct pd_game *g = pd_core_game();
   if (g && g->title)
-    ui_kit_text_fit(c, panelX + 18 * u, panelY + 31 * u, panelW - 36 * u, g->title, 0, 8 * u, muted, shadow);
-  if (quickCount) {
-    ui_kit_text_draw(c, panelX + 18 * u, panelY + 44 * u, "QUICK ACTIONS", 0, 7 * u, accent_color(), shadow, 0);
-    ui_kit_text_draw(c, panelX + 18 * u, gameTop - 15 * u, "GAME", 0, 7 * u, accent_color(), shadow, 0);
-  }
+    ui_surface_text_fit(s, panelX + 18 * u, panelY + 31 * u, panelW - 36 * u, g->title, 0, 8 * u, muted, shadow);
+  const int quickLabelY = quickTop - 15 * u - scrollPx;
+  const int gameLabelY = gameTop - 15 * u - scrollPx;
+  if (quickLabelY >= contentTop - 2 * u && quickLabelY < contentBottom)
+    ui_surface_text(s, panelX + 18 * u, quickLabelY, "QUICK ACTIONS", 0, 7 * u, accent_color(), shadow, 0);
+  if (gameLabelY >= contentTop - 2 * u && gameLabelY < contentBottom)
+    ui_surface_text(s, panelX + 18 * u, gameLabelY, "GAME", 0, 7 * u, accent_color(), shadow, 0);
+
   for (int i = 0; i < rowCount; i++) {
     int x, y, w, h;
     row_rect(i, &x, &y, &w, &h);
+    if (y + h < contentTop || y > contentBottom)
+      continue;
     const struct pause_row *r = &rows[i];
     const bool on = i == selected;
     const bool enabled = enabled_of(r);
-    if (on)
-      ui_kit_round_fill(c, x, y, w, h, 6 * u, selected_fill(), 255);
-    if (on)
-      ui_kit_round_fill(c, x + 3 * u, y + 3 * u, 3 * u, h - 6 * u, 2 * u, accent_color(), 255);
-    ui_kit_text_fit(c, x + 12 * u, y + 3 * u, w - 110 * u, r->label, 0, 9 * u,
-                    enabled ? text : muted, shadow);
+    if (on) {
+      ui_surface_round_fill(s, x, y, w, h, 6 * u, selected_fill(), 255);
+      ui_surface_round_fill(s, x + 3 * u, y + 3 * u, 3 * u, h - 6 * u, 2 * u, accent_color(), 255);
+    }
+    ui_surface_text_fit(s, x + 12 * u, y + 3 * u, w - 110 * u, r->label, 0, 9 * u,
+                        enabled ? text : muted, shadow);
     const char *v = value_of(r);
     if (v && *v) {
-      const int vw = ui_kit_text_width(v, 0, 8 * u);
-      ui_kit_text_draw(c, x + w - 10 * u - vw, y + 3 * u, v, 0, 8 * u,
-                       enabled ? (r->kind == PK_FF ? accent_color() : muted) : muted, shadow, 0);
+      const int vw = ui_surface_text_width(v, 0, 8 * u);
+      ui_surface_text(s, x + w - 10 * u - vw, y + 3 * u, v, 0, 8 * u,
+                      enabled ? (r->kind == PK_FF ? accent_color() : muted) : muted, shadow, 0);
     }
   }
   const char *foot = message[0] && SDL_GetTicks() < messageUntil ? message : NULL;
   if (!foot && selected >= 0 && selected < rowCount && rows[selected].why)
     foot = rows[selected].why;
-  ui_kit_text_fit(c, panelX + 18 * u, panelY + panelH - 19 * u, panelW - 36 * u,
-                  foot ? foot : "A SELECT   B CLOSE", 0, 7 * u, foot ? muted : accent_color(), shadow);
+  ui_surface_text_fit(s, panelX + 18 * u, panelY + panelH - 19 * u, panelW - 36 * u,
+                      foot ? foot : "A SELECT   B CLOSE", 0, 7 * u, foot ? muted : accent_color(), shadow);
 }
 
-static void draw_confirm(struct pd_canvas *c) {
+static void draw_confirm(struct ui_surface *s) {
   const int u = ui_kit_scale();
   const int w = 190 * u, h = 84 * u;
   const int x = (ui_kit_width() - w) / 2, y = (ui_kit_height() - h) / 2;
   const uint32_t text = text_color(), shadow = dark() ? 0x0B0D11 : 0xD6D6CE;
-  ui_kit_round_fill(c, x, y, w, h, 10 * u, panel_fill(), 255);
-  ui_kit_round_stroke(c, x, y, w, h, 10 * u, 2 * u, panel_border(), 255);
-  ui_kit_text_draw(c, x + 16 * u, y + 12 * u, confirm == 1 ? "LOAD STATE?" : "LEAVE GAME?", 0, 10 * u,
-                   text, shadow, 0);
+  ui_surface_round_fill(s, x, y, w, h, 10 * u, panel_fill(), 255);
+  ui_surface_round_stroke(s, x, y, w, h, 10 * u, 2 * u, panel_border(), 255);
+  ui_surface_text(s, x + 16 * u, y + 12 * u, confirm == 1 ? "LOAD STATE?" : "LEAVE GAME?", 0, 10 * u,
+                  text, shadow, 0);
   const char *opts[2] = {"YES", "CANCEL"};
   for (int i = 0; i < 2; i++) {
     const int ry = y + 42 * u + i * 16 * u;
     if (i == confirmSel)
-      ui_kit_round_fill(c, x + 12 * u, ry - 2 * u, w - 24 * u, 14 * u, 4 * u, selected_fill(), 255);
-    ui_kit_text_draw(c, x + 22 * u, ry, opts[i], 0, 8 * u, text, shadow, 0);
+      ui_surface_round_fill(s, x + 12 * u, ry - 2 * u, w - 24 * u, 14 * u, 4 * u, selected_fill(), 255);
+    ui_surface_text(s, x + 22 * u, ry, opts[i], 0, 8 * u, text, shadow, 0);
   }
 }
 
-static void draw(struct pd_canvas *c) {
+static void draw(struct ui_surface *s) {
   const int u = ui_kit_scale();
   layout();
-  ui_kit_round_fill(c, panelX, panelY, panelW, panelH, 12 * u, panel_fill(), 255);
-  ui_kit_round_stroke(c, panelX, panelY, panelW, panelH, 12 * u, 2 * u, panel_border(), 255);
-  ui_kit_text_draw(c, panelX + panelW / 2, panelY + 12 * u, "PAUSED", 1, 15 * u, text_color(),
-                   dark() ? 0x0B0D11 : 0xD6D6CE, 1);
-  draw_rows(c);
+  clamp_scroll();
+  ui_surface_round_fill(s, panelX, panelY, panelW, panelH, 12 * u, panel_fill(), 255);
+  ui_surface_round_stroke(s, panelX, panelY, panelW, panelH, 12 * u, 2 * u, panel_border(), 255);
+  ui_surface_text(s, panelX + panelW / 2, panelY + 12 * u, "PAUSED", 1, 15 * u, text_color(),
+                  dark() ? 0x0B0D11 : 0xD6D6CE, 1);
+  draw_rows(s);
   if (confirm)
-    draw_confirm(c);
+    draw_confirm(s);
 }
 
 bool pause_ui_init(void) {
@@ -256,15 +288,7 @@ bool pause_ui_init(void) {
   return true;
 }
 
-void pause_ui_shutdown(void) {
-  free(pixels);
-  pixels = NULL;
-  if (texture)
-    SDL_DestroyTexture(texture);
-  texture = NULL;
-  texW = texH = 0;
-  pixelsW = pixelsH = 0;
-}
+void pause_ui_shutdown(void) {}
 
 bool pause_ui_active(void) { return open; }
 
@@ -274,6 +298,7 @@ void pause_ui_open(void) {
   selected = 0;
   confirm = 0;
   confirmSel = 1;
+  scrollPx = 0;
   message[0] = 0;
   messageUntil = 0;
 }
@@ -281,9 +306,8 @@ void pause_ui_open(void) {
 void pause_ui_close(void) { close_pause(); }
 
 void pause_ui_resize(int width, int height) {
-  if (width <= 0 || height <= 0)
-    return;
-  ui_kit_resize(width, height);
+  if (width > 0 && height > 0)
+    ui_kit_resize(width, height);
 }
 
 void pause_ui_keys(int dir, bool accept, bool back) {
@@ -317,6 +341,7 @@ void pause_ui_keys(int dir, bool accept, bool back) {
       selected = rowCount - 1;
     if (selected >= rowCount)
       selected = 0;
+    ensure_selected();
   }
   if (back) {
     close_pause();
@@ -324,6 +349,14 @@ void pause_ui_keys(int dir, bool accept, bool back) {
   }
   if (accept)
     activate(selected);
+}
+
+void pause_ui_drag(int dx, int dy) {
+  (void)dx;
+  if (!open || confirm || !dy)
+    return;
+  scrollPx -= dy;
+  clamp_scroll();
 }
 
 void pause_ui_pointer(int x, int y, bool click) {
@@ -347,6 +380,8 @@ void pause_ui_pointer(int x, int y, bool click) {
   for (int i = 0; i < rowCount; i++) {
     int rx, ry, rw, rh;
     row_rect(i, &rx, &ry, &rw, &rh);
+    if (ry + rh < contentTop || ry > contentBottom)
+      continue;
     if (x >= rx && x < rx + rw && y >= ry && y < ry + rh) {
       selected = i;
       activate(i);
@@ -356,50 +391,14 @@ void pause_ui_pointer(int x, int y, bool click) {
   close_pause();
 }
 
-static bool ensure_texture(SDL_Renderer *renderer, int w, int h) {
-  if (w <= 0 || h <= 0 || w > 1920 || h > 1080)
-    return false;
-  if (!pixels || pixelsW != w || pixelsH != h) {
-    free(pixels);
-    pixels = malloc((size_t)w * h * 4);
-    if (!pixels)
-      return false;
-    pixelsW = w;
-    pixelsH = h;
-  }
-  if (!texture || texW != w || texH != h) {
-    if (texture)
-      SDL_DestroyTexture(texture);
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
-    if (!texture)
-      return false;
-    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-    texW = w;
-    texH = h;
-  }
-  return true;
-}
-
 void pause_ui_present(SDL_Renderer *renderer, int width, int height) {
   if (!open || !renderer)
     return;
   pause_ui_resize(width, height);
-  if (!ensure_texture(renderer, width, height))
+  struct ui_surface *s = ui_kit_frame(width, height);
+  if (!s)
     return;
-  for (int i = 0; i < width * height; i++)
-    pixels[i] = PAUSE_KEY & 0xFFFFFF;
-  struct pd_canvas c;
-  pd_canvas_init(&c, width, height, pixels);
-  draw(&c);
-  for (int i = 0; i < width * height; i++) {
-    const uint32_t p = pixels[i] & 0xFFFFFF;
-    pixels[i] = p == (PAUSE_KEY & 0xFFFFFF) ? 0 : 0xFF000000u | p;
-  }
-  SDL_UpdateTexture(texture, NULL, pixels, width * 4);
-  SDL_RenderSetClipRect(renderer, NULL);
-  SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-  SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
-  SDL_RenderFillRect(renderer, NULL);
-  SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-  SDL_RenderCopy(renderer, texture, NULL, NULL);
+  ui_surface_fill_rect(s, 0, 0, width, height, 0x000000, 150);
+  draw(s);
+  ui_kit_frame_present(renderer);
 }

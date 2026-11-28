@@ -7,6 +7,7 @@ works" and to keep a record of every failure.
 
 | NRO | Use | SHA-256 |
 |---|---|---|
+| `dist/PokeDaisy-NX-companion-5a.nro` | Companion 5A: alpha presenter, touch drag, safe swap, PARTY polish | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` |
 | `dist/PokeDaisy-NX-companion-4c.nro` | Companion 4C: native floating window, PARTY, SETTINGS | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | Pre-4C cleanup build (same behavior, dead code removed) | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | `dist/PokeDaisy-NX-companion-4b.nro` | Companion 4B: native pause menu + hardening (protected) | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
@@ -130,6 +131,19 @@ If exit fails, try `__nx_applet_exit_mode = 1` and an explicit
 - [ ] DARK MODE redraws the native window; VIEW/HUD/FLY settings apply.
 - [ ] Pick-lists, HUD SHOW and TAB BAR modals work with D-pad, A/B and touch.
 - [ ] Game input stays masked while the window is open.
+
+## 5d. Companion 5A: alpha, touch drag and safety
+
+- [ ] Window and pause panel have no magenta fringes on corners, text shadows or rounded edges.
+- [ ] PARTY: drag the LEARN list with a finger; it scrolls.
+- [ ] SETTINGS: drag the long list with a finger; it scrolls and rows remain selectable.
+- [ ] Launcher: drag the list/grid with a finger; it scrolls.
+- [ ] `L3` pause: drag the row list; all rows reachable.
+- [ ] Open the Companion and confirm the game is frozen behind it; close and confirm it resumes.
+- [ ] PARTY SWITCH: swap two Pokémon, close, save in-game, reopen; the order persists.
+- [ ] PARTY INFO: species, nature, held item, friendship, experience, status.
+- [ ] GAME VOLUME/MUTE in SETTINGS change the audio immediately and survive a restart.
+- [ ] `[companion] open`, `[party] swapped` and `[companion] closed` appear on stderr.
 
 ## 6. Native Companion (once it exists)
 

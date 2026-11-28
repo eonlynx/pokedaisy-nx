@@ -2,7 +2,6 @@
 
 #include "companion_party.h"
 #include "companion_settings.h"
-#include "pd_canvas.h"
 #include "pd_core_ui.h"
 #include "pd_ui.h"
 #include "ui_kit.h"
@@ -14,8 +13,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define COMPANION_KEY 0x00FF00FFu
-
 enum { TAB_PARTY, TAB_SETTINGS, TAB_COUNT };
 
 static bool open;
@@ -26,11 +23,6 @@ static int contentX, contentY, contentW, contentH;
 static int tabX[TAB_COUNT], tabY, tabW[TAB_COUNT], tabH;
 static int closeX, closeY, closeS;
 static int lhX, lhY, lhW, rhX, rhY, rhW;
-
-static uint32_t *pixels, *layer;
-static int pixelsW, pixelsH;
-static SDL_Texture *texture;
-static int texW, texH;
 
 static bool dark(void) {
   const struct pd_settings *s = pd_core_settings();
@@ -91,54 +83,54 @@ static void window_geometry(void) {
   }
 }
 
-static void gear(struct pd_canvas *c, int cx, int cy, int r, uint32_t col) {
+static void gear(struct ui_surface *c, int cx, int cy, int r, uint32_t col) {
   const int u = ui_kit_scale();
-  ui_kit_stroke_circle(c, cx, cy, r, 2 * u, col, 255);
-  ui_kit_fill_circle(c, cx, cy, r / 3, col, 255);
+  ui_surface_stroke_circle(c, cx, cy, r, 2 * u, col, 255);
+  ui_surface_fill_circle(c, cx, cy, r / 3, col, 255);
   for (int i = 0; i < 8; i++) {
     const float a = (float)i * 3.14159265f / 4.0f;
-    ui_kit_line(c, cx + (int)(cosf(a) * (r - u)), cy + (int)(sinf(a) * (r - u)),
+    ui_surface_line(c, cx + (int)(cosf(a) * (r - u)), cy + (int)(sinf(a) * (r - u)),
                 cx + (int)(cosf(a) * (r + 2 * u)), cy + (int)(sinf(a) * (r + 2 * u)), 2 * u, col, 255);
   }
 }
 
-static void tab_chip(struct pd_canvas *c, int i) {
+static void tab_chip(struct ui_surface *c, int i) {
   const int u = ui_kit_scale();
   const bool on = i == tab;
   const int x = tabX[i], y = tabY, w = tabW[i], h = tabH;
-  ui_kit_round_fill(c, x, y, w, h, 4 * u, on ? c_panel() : c_panel_alt(), 255);
-  ui_kit_round_stroke(c, x, y, w, h, 4 * u, 2 * u, on ? c_accent() : c_frame(), 255);
+  ui_surface_round_fill(c, x, y, w, h, 4 * u, on ? c_panel() : c_panel_alt(), 255);
+  ui_surface_round_stroke(c, x, y, w, h, 4 * u, 2 * u, on ? c_accent() : c_frame(), 255);
   if (i == TAB_SETTINGS) {
     gear(c, x + w / 2, y + h / 2, 7 * u, on ? c_accent() : c_text());
   } else {
-    ui_kit_text_draw(c, x + w / 2, y + (h - 10 * u) / 2, "PARTY", 0, 10 * u,
+    ui_surface_text(c, x + w / 2, y + (h - 10 * u) / 2, "PARTY", 0, 10 * u,
                      on ? c_accent() : c_text(), c_shadow(), 1);
   }
 }
 
-static void hint_chip(struct pd_canvas *c, int x, int y, int w, const char *label) {
+static void hint_chip(struct ui_surface *c, int x, int y, int w, const char *label) {
   const int u = ui_kit_scale();
-  ui_kit_round_fill(c, x, y, w, w, w / 2, c_panel_alt(), 255);
-  ui_kit_round_stroke(c, x, y, w, w, w / 2, 1 * u, c_frame(), 255);
-  ui_kit_text_draw(c, x + w / 2, y + (w - 9 * u) / 2, label, 0, 9 * u, c_text(), c_shadow(), 1);
+  ui_surface_round_fill(c, x, y, w, w, w / 2, c_panel_alt(), 255);
+  ui_surface_round_stroke(c, x, y, w, w, w / 2, 1 * u, c_frame(), 255);
+  ui_surface_text(c, x + w / 2, y + (w - 9 * u) / 2, label, 0, 9 * u, c_text(), c_shadow(), 1);
 }
 
-static void close_button(struct pd_canvas *c) {
+static void close_button(struct ui_surface *c) {
   const int u = ui_kit_scale();
-  ui_kit_round_fill(c, closeX, closeY, closeS, closeS, 4 * u, c_panel(), 255);
-  ui_kit_round_stroke(c, closeX, closeY, closeS, closeS, 4 * u, 2 * u, c_frame(), 255);
+  ui_surface_round_fill(c, closeX, closeY, closeS, closeS, 4 * u, c_panel(), 255);
+  ui_surface_round_stroke(c, closeX, closeY, closeS, closeS, 4 * u, 2 * u, c_frame(), 255);
   const int in = 7 * u;
-  ui_kit_line(c, closeX + in, closeY + in, closeX + closeS - in, closeY + closeS - in, 2 * u, c_text(), 255);
-  ui_kit_line(c, closeX + closeS - in, closeY + in, closeX + in, closeY + closeS - in, 2 * u, c_text(), 255);
+  ui_surface_line(c, closeX + in, closeY + in, closeX + closeS - in, closeY + closeS - in, 2 * u, c_text(), 255);
+  ui_surface_line(c, closeX + closeS - in, closeY + in, closeX + in, closeY + closeS - in, 2 * u, c_text(), 255);
 }
 
-static void draw_shell(struct pd_canvas *c) {
+static void draw_shell(struct ui_surface *c) {
   const int u = ui_kit_scale();
   window_geometry();
-  ui_kit_round_fill(c, wx + 3 * u, wy + 4 * u, ww, wh, 5 * u, dark() ? 0x050608 : 0x30343C, 255);
-  ui_kit_round_fill(c, wx, wy, ww, wh, 5 * u, c_fill(), 255);
-  ui_kit_round_stroke(c, wx, wy, ww, wh, 5 * u, 3 * u, c_frame(), 255);
-  ui_kit_round_stroke(c, wx + 3 * u, wy + 3 * u, ww - 6 * u, wh - 6 * u, 4 * u, 1 * u, c_gold(), 255);
+  ui_surface_round_fill(c, wx + 3 * u, wy + 4 * u, ww, wh, 5 * u, dark() ? 0x050608 : 0x30343C, 255);
+  ui_surface_round_fill(c, wx, wy, ww, wh, 5 * u, c_fill(), 255);
+  ui_surface_round_stroke(c, wx, wy, ww, wh, 5 * u, 3 * u, c_frame(), 255);
+  ui_surface_round_stroke(c, wx + 3 * u, wy + 3 * u, ww - 6 * u, wh - 6 * u, 4 * u, 1 * u, c_gold(), 255);
   hint_chip(c, lhX, lhY, lhW, "L");
   hint_chip(c, rhX, rhY, rhW, "R");
   for (int i = 0; i < TAB_COUNT; i++)
@@ -180,14 +172,6 @@ bool companion_ui_init(void) {
 }
 
 void companion_ui_shutdown(void) {
-  free(pixels);
-  free(layer);
-  pixels = layer = NULL;
-  pixelsW = pixelsH = 0;
-  if (texture)
-    SDL_DestroyTexture(texture);
-  texture = NULL;
-  texW = texH = 0;
   open = false;
 }
 
@@ -238,6 +222,15 @@ void companion_ui_keys(int dx, int dy, bool accept, bool back, bool prev, bool n
     companion_ui_close();
 }
 
+void companion_ui_drag(int dx, int dy) {
+  if (!open)
+    return;
+  if (tab == TAB_PARTY)
+    companion_party_drag(dx, dy);
+  else
+    companion_settings_drag(dx, dy);
+}
+
 void companion_ui_pointer(int x, int y, bool click) {
   if (!open || !click)
     return;
@@ -261,57 +254,14 @@ void companion_ui_pointer(int x, int y, bool click) {
     companion_settings_pointer(x, y, true);
 }
 
-static bool ensure_texture(SDL_Renderer *renderer, int w, int h) {
-  if (w <= 0 || h <= 0 || w > 1920 || h > 1080)
-    return false;
-  if (!pixels || pixelsW != w || pixelsH != h) {
-    free(pixels);
-    free(layer);
-    pixels = malloc((size_t)w * h * 4);
-    layer = malloc((size_t)w * h * 4);
-    if (!pixels || !layer) {
-      free(pixels);
-      free(layer);
-      pixels = layer = NULL;
-      pixelsW = pixelsH = 0;
-      return false;
-    }
-    pixelsW = w;
-    pixelsH = h;
-  }
-  if (!texture || texW != w || texH != h) {
-    if (texture)
-      SDL_DestroyTexture(texture);
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
-    if (!texture)
-      return false;
-    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-    texW = w;
-    texH = h;
-  }
-  return true;
-}
-
 void companion_ui_present(SDL_Renderer *renderer, int width, int height) {
   if (!open || !renderer)
     return;
   companion_ui_resize(width, height);
-  if (!ensure_texture(renderer, width, height))
+  struct ui_surface *s = ui_kit_frame(width, height);
+  if (!s)
     return;
-  for (int i = 0; i < width * height; i++) {
-    pixels[i] = 0x8C000000u; // SidePanel.kt's WINDOW_SCRIM
-    layer[i] = COMPANION_KEY;
-  }
-  struct pd_canvas c;
-  pd_canvas_init(&c, width, height, layer);
-  draw_shell(&c);
-  for (int i = 0; i < width * height; i++) {
-    const uint32_t p = layer[i] & 0xFFFFFFu;
-    if (p != (COMPANION_KEY & 0xFFFFFFu))
-      pixels[i] = 0xFF000000u | p;
-  }
-  SDL_UpdateTexture(texture, NULL, pixels, width * 4);
-  SDL_RenderSetClipRect(renderer, NULL);
-  SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-  SDL_RenderCopy(renderer, texture, NULL, NULL);
+  ui_surface_fill_rect(s, 0, 0, width, height, 0x000000, 0x8C); // SidePanel.kt's WINDOW_SCRIM
+  draw_shell(s);
+  ui_kit_frame_present(renderer);
 }

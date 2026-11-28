@@ -39,7 +39,8 @@ add_executable(pokedaisy-switch
   ui/pause_ui.c
   ui/companion_ui.c
   ui/companion_party.c
-  ui/companion_settings.c)
+  ui/companion_settings.c
+  ui/input.c)
 target_include_directories(pokedaisy-switch PRIVATE
   ../linux
   ../3ds/core

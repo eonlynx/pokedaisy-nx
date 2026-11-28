@@ -103,6 +103,26 @@ audited on the host; **it does not** mean tested on hardware.
 - [ ] Hardware validation of 4C is pending.
 - [ ] 4C.1 Android RING/GRID Quick Menu remains next.
 
+## Companion 5A - standardization and touch parity
+
+- [x] `ui_kit`: one alpha-aware ARGB8888 `ui_surface` and one full-screen
+  presenter. `pause_ui` and `companion_ui` migrated; key-color layers and
+  per-screen textures removed (no magenta fringes).
+- [x] `switch/ui/input.c/.h`: normalized `ui_event` (pointer, drag, wheel,
+  buttons, consumed) fed by SDL/HID once per frame.
+- [x] Touch drag: launcher list/grid, pause rows, PARTY LEARN, SETTINGS list.
+- [x] Companion opens freeze emulation; party swap runs on a stopped emulator,
+  refreshes the snapshot and keeps the rollback check.
+- [x] Volume/mute unified in `pd_settings` (`gameVolume`/`gameMuted`); the host
+  bridge keeps only FF SPEED, REWIND and LCD.
+- [x] PARTY: INFO page, EXP bar, types/gender and `pd_party_source` palette hook.
+- [x] Shell keeps PARTY + SETTINGS + gear; no MORE until more native tabs exist.
+- [x] Build: `dist/PokeDaisy-NX-companion-5a.nro`, 15,162,752 bytes, SHA-256
+  `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C`,
+  0 undefined symbols.
+- [ ] Hardware validation of 5A is pending.
+- [ ] 4C.1 Android RING/GRID Quick Menu remains next.
+
 ## Native launcher
 
 > The current launcher is a **functional subset** of the classic Android
@@ -198,7 +218,8 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Current 4C build; hardware pending |
+| `PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | Current 5A build; hardware pending |
+| `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Previous 4C build; hardware pending |
 | `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |
 | `PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | Protected 4B build; hardware pending |
 | `PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | Reference launcher; hardware pending |

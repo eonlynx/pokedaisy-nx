@@ -1290,6 +1290,29 @@ void launcher_ui_pointer(int x, int y, bool click, int wheel) {
     }
   }
 }
+void launcher_ui_drag(int dx, int dy) {
+  (void)dx;
+  if (!active || !dy)
+    return;
+  layout();
+  const int step = library_native_grid() ? L.grid_h + L.grid_gap : L.list_h + L.list_gap;
+  if (step <= 0)
+    return;
+  const int rows = -dy / step;
+  if (!rows)
+    return;
+  scroll += rows;
+  const int per = library_native_grid() ? L.cols : 1;
+  const int n = library_native_count();
+  const int totalRows = (n + per - 1) / per;
+  const int visible = L.content_h / step;
+  const int max = totalRows > visible ? totalRows - visible : 0;
+  if (scroll < 0)
+    scroll = 0;
+  if (scroll > max)
+    scroll = max;
+  dirty = true;
+}
 void launcher_ui_hold(int x, int y, bool held) {
   if (!active)
     return;

@@ -6,8 +6,10 @@ validation pending.** The launcher from `origin/mac-launcher` is merged into
 HID touch integrated. Native hardening is in: `Swkbd` preset/guide/clean
 cancel, tabletop touch, explicit `appletMainLoop`, exit mode, and focus pause.
 Companion 4A (shared `ui_kit` + `pd_core_ui`) and 4B (native `L3` pause menu)
-are implemented, and 4C (native floating window, PARTY, SETTINGS) is built as
-`dist/PokeDaisy-NX-companion-4c.nro`; 4C.1 (Android Quick Menu) is next. The
+are implemented, 4C (native floating window, PARTY, SETTINGS) is built, and the
+5A pass adds the alpha presenter, touch drag router, safe party swap and unified
+volume/mute. The current test artifact is
+`dist/PokeDaisy-NX-companion-5a.nro`; 4C.1 (Android Quick Menu) is next. The
 pre-4C audit added the governing Android-horizontal rule in
 [`planning/ANDROID_PARITY.md`](planning/ANDROID_PARITY.md), removed dead
 prototype code, and corrected the launcher plan: Android's landscape
@@ -82,6 +84,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | yes (`clkrst` + HID, native pause) |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | yes (`clkrst` + HID, cleanup build) |
 | `dist/PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | yes (`clkrst` + HID, native Companion 4C) |
+| `dist/PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | yes (`clkrst` + HID, 5A alpha/touch/safety pass) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 
@@ -102,7 +105,10 @@ The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
      also navigates;
    - SETTINGS opens, scrolls, and a game's menu opens with B/right click;
    - `[clock] CPU 1020 MHz -> 1785 MHz (boost)` on stderr (see logs below);
-   - the in-game Companion still opens and its touch controls work.
+   - the in-game Companion still opens and its touch controls work;
+   - on 5A, drag the launcher list/grid and the pause/Companion lists with a
+     finger; they scroll, and rounded corners/text shadows have no magenta
+     fringes.
 5. GBA and GB/GBC, for each NRO:
    - game loads, picture and sound are correct;
    - scrolling/movement is smooth (60 Hz pacing; no periodic hitch);
@@ -141,8 +147,9 @@ Expected signs:
 - The launcher is TTF/Glass at native 720p/1080p, but it does not yet reproduce
   Android's landscape `GAMES / TOOLS / SETTINGS` rail; Settings is on `Y` as an
   interim. Launcher 1B corrects this.
-- The in-game Companion has a native floating PARTY/SETTINGS window in 4C;
-  the remaining tabs are still the core's 320x240 UI until 4D-4E.
+- The in-game Companion has a native floating PARTY/SETTINGS window with the
+  5A alpha presenter and touch drag; the remaining tabs are still the core's
+  320x240 UI until 4D-4E.
 - Android's ADD button is not present: Switch games are copied into
   `sdmc:/switch/pokedaisy/roms/`.
 - Online cover download, browser opening, Finder/Explorer reveal and moving

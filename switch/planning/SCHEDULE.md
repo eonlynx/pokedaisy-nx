@@ -13,11 +13,9 @@ renderer/input/path/data architecture**, and **at most one build per turn**
 [`STANDARDIZATION.md`](STANDARDIZATION.md).
 
 Current position: **1 (native hardening)**, **3 (Companion 4A)**,
-**4 (Companion 4B)**, **5 (Companion 4C base)** and the **standardization
-audit** are complete. 4C needs the renderer/input/touch revision before it is
-final. Hardware test of 0/1/2b/3/4/5 is pending.
-Next code block: **5a (4C revision: standardization + touch parity)**, then
-**5b (4C.1 Android Quick Menu)**.
+**4 (Companion 4B)**, **5 (Companion 4C base)** and **5a (standardization +
+touch)** are implemented. Hardware test of 0/1/2b/3/4/5/5a is pending.
+Next code block: **5b (4C.1 Android Quick Menu)**.
 
 ## Recommended order
 
@@ -32,7 +30,7 @@ Next code block: **5a (4C revision: standardization + touch parity)**, then
 | 3 | Companion 4A: `ui_kit` + `pd_core_ui` bridge | M | 0 | Shared base, no visual change |
 | 4 | Companion 4B: native pause menu | M | 3 | `L3` opens a real TTF/Glass menu (interim; Android Quick Menu in 4C.1) |
 | 5 | Companion 4C: shell + PARTY + SETTINGS | L | 4 | Floating window operational (base; revision pending) |
-| 5a | 4C revision: renderer/input/touch standardization | M | 5, 0c | One presenter and event router; full touch parity; safe party swap |
+| 5a | 4C revision: renderer/input/touch standardization | M | 5, 0c | Alpha presenter, pointer/drag router, safe swap, unified volume/mute, PARTY INFO/EXP |
 | 5b | Companion 4C.1: Android Quick Menu RING/GRID | M | 5a | `L3` becomes Android's Quick Menu |
 | 6 | Companion 4D: BAG, DEX, MAP, GUIDE | L | 5 | Main tabs complete |
 | 7 | Companion 4E: BATTLE, STATES, BOXES, CARD, NUZLOCKE | L | 6 | Parity with `pd_ui` |

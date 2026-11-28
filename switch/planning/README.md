@@ -40,11 +40,11 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | `9cfce40f` — Companion 4C: native floating window, PARTY, SETTINGS and logs |
+| Latest code | 5A standardization and touch pass (commit recorded in [`DONE.md`](DONE.md)) |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
-| Latest test NRO | `dist/PokeDaisy-NX-companion-4c.nro` |
-| Latest test SHA-256 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` |
+| Latest test NRO | `dist/PokeDaisy-NX-companion-5a.nro` |
+| Latest test SHA-256 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` |
 | Audit NRO | `dist/PokeDaisy-NX-pre4c-audit.nro` |
 | Audit SHA-256 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | Undefined symbols | 0 |
@@ -52,13 +52,13 @@ Documents reviewed to build it:
 
 The TTF launcher is built and audited, but **it has not been tested on a
 physical Switch yet**. The native Companion now has 4A (shared kit/bridge),
-4B (native `L3` pause) and the 4C base (floating window, PARTY, SETTINGS). The
-standardization audit in [`STANDARDIZATION.md`](STANDARDIZATION.md) requires a
-renderer/input/touch revision before 4C is final; 4C.1 (Android RING/GRID Quick
-Menu) follows. The pre-4C audit reconciled the Android parity rule: the
-launcher must adopt Android's landscape `GAMES / TOOLS / SETTINGS` rail, and
-the remaining Android-only features are inventoried in
-[`ANDROID_PARITY.md`](ANDROID_PARITY.md).
+4B (native `L3` pause), the 4C base (floating window, PARTY, SETTINGS) and the
+5A standardization/touch pass (alpha presenter, `ui_event` drag router, safe
+party swap, unified volume/mute, PARTY INFO/EXP/palette). The pre-4C audit
+reconciled the Android parity rule: the launcher must adopt Android's landscape
+`GAMES / TOOLS / SETTINGS` rail, and the remaining Android-only features are
+inventoried in [`ANDROID_PARITY.md`](ANDROID_PARITY.md). 4C.1 (Android RING/GRID
+Quick Menu) is next.
 
 ## Naming
 
@@ -88,6 +88,10 @@ the remaining Android-only features are inventoried in
 - Companion 4C: native Android-style floating window (879x634 / 1317x950),
   PARTY with slots and MOVES/STATS/LEARN summary, SETTINGS with native pick-lists,
   and `L3` opening it instead of the 320x240 core Companion.
+- Companion 5A: one alpha `ui_kit` surface/presenter (no key-color fringes),
+  `ui_event` pointer/drag router with touch drag in launcher/pause/PARTY LEARN/
+  SETTINGS, emulation frozen during party swaps, GAME VOLUME/MUTE unified in
+  `pd_settings`, and PARTY INFO/EXP/types/gender plus `pd_party_source` palette.
 - mGBA performance baseline, `clkrst` at 1785 MHz, and HID touch.
 
 > **The Companion already exists inside the core.** `libretro/CMakeLists.txt`
@@ -99,19 +103,18 @@ the remaining Android-only features are inventoried in
 
 ## Now: next steps
 
-1. **4C revision**: one `ui_kit` presenter, one input/touch router, drag
-   scrolling and safe party swap; see [`STANDARDIZATION.md`](STANDARDIZATION.md).
-2. **Test the resulting NRO on hardware** and record failures in
+1. **Test `PokeDaisy-NX-companion-5a.nro` on hardware** and record failures in
    `HARDWARE_TEST.md`: window geometry, PARTY, summary, SWITCH, SETTINGS,
-   pick-lists, L3, touch, input masking, tabletop, Swkbd, exit.
-3. **Companion 4C.1**: Android RING/GRID Quick Menu on `L3`.
-4. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
+   pick-lists, L3, touch drag, input masking, tabletop, Swkbd, exit.
+2. **Companion 4C.1**: Android RING/GRID Quick Menu on `L3`, reusing
+   `linux/quick_menu.c` geometry/actions with native TTF and HID touch.
+3. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
    NUZLOCKE, native HUD (including the missing GAME look and MOVE ADVICE part).
-5. **Launcher 1B**: Android landscape rail (`GAMES / TOOLS / SETTINGS`),
+4. **Launcher 1B**: Android landscape rail (`GAMES / TOOLS / SETTINGS`),
    PixelSmall parity, exact frames, animated backdrop, badges, ToolsPage, media
    page. The previous no-rail decision is revoked. See
    [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
-6. **SET COVER** and **CHEATS**.
+5. **SET COVER** and **CHEATS**.
 
 ## Index
 
