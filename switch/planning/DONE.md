@@ -92,6 +92,8 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
 - [x] Build: `dist/PokeDaisy-NX-android-classic-3.nro`, 15,707,520 bytes,
   SHA-256 `1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C`,
   0 undefined symbols. Protected NROs untouched (`classic-2` stays `02161206...`).
+- [x] Commit `dea9c1fe`: Phase 4 settings screens, game subdialogs and UTF-8
+  planning docs.
 - [ ] Backends for SPEED/DISPLAY/HOTKEYS/CONTROLS/SHADERS/HUD/QUICK_MENU/TOUCH/
   OVERLAYS/ScreenScraper/RA/CHEATS/CO-OP and hardware validation.
 
