@@ -1,9 +1,10 @@
 # Daisy Launcher on Switch
 
-Status: **Phase 2/3 applied**. The launcher from `origin/mac-launcher` is
-merged into `switch/daisy-launcher`, builds as an NRO, and has the Switch
-clock boost and HID touch integrated. TTF/Glass reskin and melonDS are still
-pending.
+Status: **launcher TTF/Glass implemented and audited on host; hardware
+validation pending.** The launcher from `origin/mac-launcher` is merged into
+`switch/daisy-launcher`, builds as an NRO, and has the Switch clock boost and
+HID touch integrated. The native Companion 720p/1080p and melonDS are still
+pending. Live plan: [`planning/README.md`](planning/README.md).
 
 ## Commits
 
@@ -67,6 +68,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-mGBA-base.nro` | 13,277,368 | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` | no (mGBA build only) |
 | `dist/PokeDaisy-NX-mGBA-lto.nro` | 13,445,304 | `907DF694B1663BA8CBBF0018CE6127059914736161DAF0A404BC293395344865` | no (mGBA + LTO) |
 | `dist/PokeDaisy-NX-daisy-launcher.nro` | 13,322,424 | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` | yes (`clkrst` + HID) |
+| `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | yes (`clkrst` + HID) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 
@@ -123,8 +125,9 @@ Expected signs:
 
 ## Known limitations
 
-- The launcher is still drawn with the project's pixel font at 2x. The TTF +
-  Glass native-resolution pass from Spike 1 is the next UI step.
+- The launcher is TTF/Glass at native 720p/1080p, but the in-game Companion
+  is still the core's 320x240 UI scaled by the host. Fase 4 (native Companion
+  at 720p/1080p) is pending.
 - Online cover download, browser opening, Finder/Explorer reveal and moving
   the saves folder use POSIX tools that Horizon does not have; they are stubbed.
 - The macOS menu bar, updater, signing/notarizing and DSperate `MAP_JIT` patch

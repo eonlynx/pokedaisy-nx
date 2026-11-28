@@ -5,6 +5,8 @@ install it and how to play, see the [project README](../README.md). This note
 covers how the port is put together, which upstream pieces it reuses and what
 is still missing.
 
+> Estado vivo, pendientes y schedule: [`planning/README.md`](planning/README.md).
+
 ## What the port reuses
 
 The Switch build is the existing **SDL2 frontend** from `linux/` in front of the

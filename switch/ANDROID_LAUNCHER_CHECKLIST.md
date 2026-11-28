@@ -5,6 +5,10 @@ Reference: `app/src/main/kotlin/com/pokedaisy/app/` (`LibraryActivity.kt`,
 `LibraryTools.kt`, `GbaMenu.kt`, `DaisyBackdrop.kt`, `theme/`) and the two
 reference screenshots.
 
+> This file is the launcher-specific subset. The live status, priorities and
+> schedule are in [`planning/README.md`](planning/README.md) and
+> [`planning/PENDING.md`](planning/PENDING.md).
+
 ## Hito 1 (current native launcher)
 
 - [x] Full-width rounded top bar with flower, `POKéDAISY`, five line-icon buttons
@@ -37,8 +41,9 @@ reference screenshots.
       is Android-only or not implemented on Switch: REPLACE/SET/RESET COVER,
       LINK PLAY, LOAD SAVE, SAVE EDITOR, SAVE FOLDER, CHEATS, ADD TO HOME.
 - [ ] TOOLS (PATCH A ROM, LINK PLAY, SAVE EDITOR, TRADE SAVES, PAL PARK,
-      POKÉ TRANSFER, COLLECTION, SPRITE PACK) is not shown: none has a Switch
-      backend yet.
+      POKÉ TRANSFER, COLLECTION, SPRITE PACK) is not shown: none is wired in
+      Switch yet. Fulldex has reusable engines for CHEATS, SET COVER, TRADE
+      SAVES and PAL PARK/POKÉ TRANSFER; see `planning/REUSE.md`.
 - [ ] The full Android Settings pages (emulator/Companion, shaders, HUD, touch,
       controls, achievements, coop) belong to the in-game Companion on Switch;
       they are not duplicated in the launcher.
@@ -49,16 +54,12 @@ reference screenshots.
       background, logo, box art, screenshot/video, facts, story auto-scroll.
 - [ ] ScreenScraper media/sign-in (optional on Switch; local covers first).
 - [ ] Haptics/click sounds.
-- [ ] NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED badges.
 - [ ] Add games / file picker on Switch (the Android document picker has no
       direct Horizon equivalent).
-- [ ] Touch drag scrolling and momentum; current: tap + wheel/buttons.
-- [ ] Animated DaisyBackdrop petals/blobs; current: cached static art.
-- [ ] Launcher media page from the dual-screen launcher: fanart/screenshot
-      background, logo, box art, screenshot/video, facts, story auto-scroll.
-- [ ] ScreenScraper media/sign-in (optional on Switch; local covers first).
-- [ ] Haptics/click sounds.
 - [ ] Start/Menu quit and full controller focus traversal.
+- [ ] SET COVER / RESET COVER: next launcher feature. It uses a dedicated
+      `covers/` folder and a visual picker; the backend is not connected yet.
+      Fulldex has a reusable PNG/JPG loader (`ImportArt`, `stb_image`).
 
 ## Rules
 
