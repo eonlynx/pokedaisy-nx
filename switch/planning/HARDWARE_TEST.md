@@ -7,7 +7,7 @@ works" and to keep a record of every failure.
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-companion-4c.nro` | Companion 4C: native floating window, PARTY, SETTINGS | `4A8DF6378031619B6DD951A1B91F31985EDDCF1B9A29C7F634A4374684EDB93B` |
+| `dist/PokeDaisy-NX-companion-4c.nro` | Companion 4C: native floating window, PARTY, SETTINGS | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | Pre-4C cleanup build (same behavior, dead code removed) | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | `dist/PokeDaisy-NX-companion-4b.nro` | Companion 4B: native pause menu + hardening (protected) | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
 | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | Previous TTF launcher + core | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |

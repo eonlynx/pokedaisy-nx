@@ -81,7 +81,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | yes (`clkrst` + HID) |
 | `dist/PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | yes (`clkrst` + HID, native pause) |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | yes (`clkrst` + HID, cleanup build) |
-| `dist/PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `4A8DF6378031619B6DD951A1B91F31985EDDCF1B9A29C7F634A4374684EDB93B` | yes (`clkrst` + HID, native Companion 4C) |
+| `dist/PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | yes (`clkrst` + HID, native Companion 4C) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 

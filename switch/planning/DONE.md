@@ -98,7 +98,7 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] `L3` pause's COMPANION/SETTINGS open the native window; the core
   320x240 Companion is no longer the 4B bridge for these two rows.
 - [x] Build: `dist/PokeDaisy-NX-companion-4c.nro`, 15,158,656 bytes, SHA-256
-  `4A8DF6378031619B6DD951A1B91F31985EDDCF1B9A29C7F634A4374684EDB93B`,
+  `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058`,
   0 undefined symbols.
 - [ ] Hardware validation of 4C is pending.
 - [ ] 4C.1 Android RING/GRID Quick Menu remains next.
@@ -194,7 +194,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `4A8DF6378031619B6DD951A1B91F31985EDDCF1B9A29C7F634A4374684EDB93B` | Current 4C build; hardware pending |
+| `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Current 4C build; hardware pending |
 | `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |
 | `PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | Protected 4B build; hardware pending |
 | `PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | Reference launcher; hardware pending |

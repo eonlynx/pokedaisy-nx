@@ -2851,6 +2851,7 @@ bool pd_core_party_swap(int a, int b) {
     return false;
   }
   snap.valid = false;
+  fprintf(stderr, "[party] swapped %d <-> %d\n", a, b);
   return true;
 }
 

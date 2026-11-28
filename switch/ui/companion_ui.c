@@ -175,6 +175,7 @@ bool companion_ui_init(void) {
     atexit(companion_ui_shutdown);
     registered = true;
   }
+  fprintf(stderr, "[companion] native UI ready\n");
   return true;
 }
 
@@ -206,6 +207,7 @@ void companion_ui_open(int t) {
     companion_party_open();
   } else
     companion_settings_open();
+  fprintf(stderr, "[companion] open %s\n", tab == TAB_PARTY ? "PARTY" : "SETTINGS");
 }
 
 void companion_ui_close(void) {
@@ -215,6 +217,7 @@ void companion_ui_close(void) {
   companion_party_close();
   companion_settings_close();
   pd_core_native_overlay(false);
+  fprintf(stderr, "[companion] closed\n");
 }
 
 void companion_ui_resize(int width, int height) {
