@@ -294,8 +294,11 @@ int ui_kit_text_width(const char *text, int font, int px) {
 
 void ui_kit_text_draw(struct pd_canvas *c, int x, int y, const char *text, int font, int px, uint32_t color,
                       uint32_t shadow, int align) {
-  int w = ui_kit_text_width(text, font, px);
-  int dx = align == 1 ? x - w / 2 : align == 2 ? x - w : x;
+  int dx = x;
+  if (align) {
+    int w = ui_kit_text_width(text, font, px);
+    dx = align == 1 ? x - w / 2 : align == 2 ? x - w : x;
+  }
   if (shadow != 0xFFFFFFFFu) {
     SDL_Surface *s = text_surface(text, font, px, shadow);
     text_blit(c, s, dx + kitScale, y + kitScale);

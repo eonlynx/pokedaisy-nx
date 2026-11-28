@@ -72,6 +72,7 @@ static int W, H, u, main_px, small_px, main_sh, small_sh;
 static float dp;
 static int railW;
 static uint32_t *bg;
+static uint32_t *frame; // the last clean launcher frame, for the host pages drawn over it
 static Uint32 bgTick;
 static int bgLook = -1;
 static bool active, dirty;
@@ -79,6 +80,8 @@ static int sel, scroll, focus, headerSel, railSel;
 static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen;
 static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel;
 static int settingsScroll, toolsScroll;
+static int pendingGame = -1, pendingMove; // a card pressed: its action waits for release, so a drag is not a tap
+static bool pendingMenu;
 static char notice[160];
 static Uint32 noticeUntil;
 static int hitHeader[5][4], hitPill[8][4], hitCard[1024][2], hitMenu[1024][2], hitRail[3][4], hitLegend[3][4];
@@ -108,7 +111,9 @@ static void gba_text_w(struct pd_canvas *c, int x, int y, const char *text, int 
     return;
   char buf[256];
   snprintf(buf, sizeof buf, "%s", text);
-  int tw = ui_kit_text_width(buf, 1, px);
+  int tw = 0;
+  if (maxw > 0 || align)
+    tw = ui_kit_text_width(buf, 1, px);
   if (maxw > 0 && tw > maxw) {
     size_t n = strlen(buf);
     while (n > 3 && ui_kit_text_width(buf, 1, px) > maxw - ui_kit_text_width("...", 1, px)) {
@@ -493,7 +498,7 @@ static void logo_rotated(struct pd_canvas *c, int cx, int cy, int side, float an
       if (ix < 0 || iy < 0 || ix >= 32 || iy >= 32)
         continue;
       uint32_t p = src[iy * 32 + ix];
-      if (p & 0xFF000000u)
+      if (p)
         ui_kit_blend(c, cx + x, cy + y, p & 0xFFFFFFu, alpha);
     }
 }
@@ -552,8 +557,8 @@ static void build_background(void) {
     int side = cell * 32;
     struct pd_canvas tmp;
     pd_canvas_init(&tmp, W, H, bg);
-    logo_rotated(&tmp, (int)(PETALS[i].x / 100 * W), (int)(PETALS[i].y / 100 * H + lift), side, phase * 360,
-                 dark ? 28 : 41);
+    logo_rotated(&tmp, (int)(PETALS[i].x / 100 * W) + side / 2, (int)(PETALS[i].y / 100 * H + lift) + side / 2,
+                 side, phase * 360, dark ? 28 : 41);
   }
   bgTick = SDL_GetTicks();
 }
@@ -592,21 +597,47 @@ static void layout(void) {
   list_gap = 4 * u;
 }
 
+static int game_cols(void) {
+  return library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1;
+}
+static int game_item_h(void) {
+  int gap = list_gap;
+  if (library_native_grid()) {
+    int cols = game_cols();
+    int tw = (content_w - (cols - 1) * gap) / cols;
+    return tw + 3 * u + small_px + 18 * u + gap;
+  }
+  return row_h + gap;
+}
+static int game_total_h(int count) {
+  int item = game_item_h();
+  if (library_native_grid()) {
+    int cols = game_cols();
+    int rows = (count + cols - 1) / cols;
+    return rows ? rows * item - list_gap : 0;
+  }
+  return count ? count * item - list_gap : 0;
+}
+static void game_scroll_clamp(int count) {
+  int maxScroll = maxi(0, game_total_h(count) - content_h);
+  if (scroll < 0)
+    scroll = 0;
+  if (scroll > maxScroll)
+    scroll = maxScroll;
+}
 static void card_rect(int i, int *x, int *y, int *w, int *h) {
   int gap = list_gap;
   if (library_native_grid()) {
-    int cols = maxi(1, (content_w + gap) / (dpix(150) + gap));
+    int cols = game_cols();
     int tw = (content_w - (cols - 1) * gap) / cols;
     int th = tw + 3 * u + small_px + 18 * u;
-    int first = scroll * cols;
-    int rel = i - first;
-    *x = content_x + (rel % cols) * (tw + gap);
-    *y = content_y + (rel / cols) * (th + gap);
+    *x = content_x + (i % cols) * (tw + gap);
+    *y = content_y + (i / cols) * (th + gap) - scroll;
     *w = tw;
     *h = th;
   } else {
     *x = content_x;
-    *y = content_y + (i - scroll) * (row_h + gap);
+    *y = content_y + i * (row_h + gap) - scroll;
     *w = content_w;
     *h = row_h;
   }
@@ -1083,7 +1114,7 @@ static void draw_tools(struct pd_canvas *c) {
   if (toolsScroll < 0)
     toolsScroll = 0;
 
-  pd_clip(c, content_x, page_y + 4 * u, content_w, page_h - 8 * u);
+  pd_clip(c, content_x, page_y, content_w, page_h);
   for (int i = 0; i < cards; i++) {
     int x, y, w, h;
     tools_card_rect(i, cols, &x, &y, &w, &h);
@@ -1232,18 +1263,22 @@ static void draw_frame(struct pd_canvas *c) {
     sel = library_native_selected();
     if (sel >= n) sel = n ? n - 1 : 0;
     if (sel < 0) sel = 0;
-    int cols = library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1;
-    int rowpix = library_native_grid() ? (content_w / cols) + 3 * u + small_px + 18 * u + list_gap : row_h + list_gap;
-    int visible = content_h / (rowpix ? rowpix : 1);
-    if (visible < 1) visible = 1;
-    if (n) {
-      int row = sel / cols;
-      if (row < scroll) scroll = row;
-      if (row >= scroll + visible) scroll = row - visible + 1;
+    int item_h = game_item_h();
+    if (n && item_h > 0) {
+      int row = library_native_grid() ? sel / game_cols() : sel;
+      int top = row * item_h;
+      int bottom = top + item_h - list_gap;
+      if (top < scroll)
+        scroll = top;
+      if (bottom > scroll + content_h)
+        scroll = bottom - content_h;
     }
-    if (scroll < 0) scroll = 0;
+    game_scroll_clamp(n);
     hitCardN = 0;
-    for (int i = scroll * cols; i < n; i++) {
+    int first = item_h > 0 ? scroll / item_h : 0;
+    if (library_native_grid())
+      first *= game_cols();
+    for (int i = first; i < n; i++) {
       int x, y, w, h;
       card_rect(i, &x, &y, &w, &h);
       if (y >= content_y + content_h)
@@ -1489,8 +1524,8 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       toolsScroll -= wheel * (tools_card_h() + 8 * u);
       if (toolsScroll < 0) toolsScroll = 0;
     } else {
-      scroll -= wheel;
-      if (scroll < 0) scroll = 0;
+      scroll -= wheel * game_item_h();
+      game_scroll_clamp(library_native_count());
     }
     dirty = true;
     return;
@@ -1551,7 +1586,7 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       return;
     }
   if (toolsOpen) {
-    if (x < content_x || x >= content_x + content_w || y < page_y + 4 * u || y >= page_y + page_h - 4 * u)
+    if (x < content_x || x >= content_x + content_w || y < page_y || y >= page_y + page_h)
       return;
     for (int i = 0; i < TOOL_DEF_COUNT; i++)
       if (in_rect(x, y, hitTool[i])) {
@@ -1625,7 +1660,11 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       }
     }
   int count = library_native_count();
-  for (int i = scroll * (library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1); i < count; i++) {
+  int item_h = game_item_h();
+  int first = item_h > 0 ? scroll / item_h : 0;
+  if (library_native_grid())
+    first *= game_cols();
+  for (int i = first; i < count; i++) {
     int cx, cy, cw, ch;
     card_rect(i, &cx, &cy, &cw, &ch);
     if (y < content_y || y >= content_y + content_h) break;
@@ -1633,40 +1672,66 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       library_native_select(i);
       sel = i;
       focus = 0;
-      if (x >= hitMenu[i][0] && y >= hitMenu[i][1] - main_px / 2) {
-        menuOpen = true; menuSel = 0;
-      } else {
-        library_native_play(i);
-      }
+      // Android's LazyGrid consumes a drag as a scroll: play / menu only if the finger stayed put.
+      pendingGame = i;
+      pendingMenu = x >= hitMenu[i][0] && y >= hitMenu[i][1] - main_px / 2;
+      pendingMove = 0;
       dirty = true;
       return;
     }
   }
 }
-void library_android_drag(int dx, int dy) {
+void library_android_drag(int x, int y, int dx, int dy) {
   (void)dx;
   if (!active || !dy)
     return;
   layout();
   if (settingsOpen) {
+    if (x < content_x || x >= content_x + content_w || y < page_y || y >= page_y + page_h)
+      return;
     settingsScroll -= dy;
     if (settingsScroll < 0) settingsScroll = 0;
     dirty = true;
     return;
   }
   if (toolsOpen) {
+    if (x < content_x || x >= content_x + content_w || y < page_y || y >= page_y + page_h)
+      return;
     toolsScroll -= dy;
     if (toolsScroll < 0) toolsScroll = 0;
     dirty = true;
     return;
   }
-  int step = library_native_grid() ? (content_w / maxi(1, (content_w + list_gap) / (dpix(150) + list_gap))) + 3 * u + small_px + 18 * u + list_gap : row_h + list_gap;
-  if (step <= 0) return;
-  scroll -= dy / step;
-  if (scroll < 0) scroll = 0;
+  if (x < content_x || x >= content_x + content_w || y < content_y || y >= content_y + content_h)
+    return;
+  // Android's LazyGrid/Column follows the finger: one pixel of drag is one pixel of list.
+  if (pendingGame >= 0) {
+    pendingMove += abs(dx) + abs(dy);
+    if (pendingMove > dpix(8))
+      pendingGame = -1;
+  }
+  scroll -= dy;
+  game_scroll_clamp(library_native_count());
+  if (focus == 2 || focus == 3 || focus == 1)
+    focus = 0;
   dirty = true;
 }
-void library_android_hold(int x, int y, bool held) { (void)x; (void)y; (void)held; }
+void library_android_hold(int x, int y, bool held) {
+  (void)x;
+  (void)y;
+  if (pendingGame >= 0 && !held) {
+    int game = pendingGame;
+    bool menu = pendingMenu;
+    pendingGame = -1;
+    if (menu) {
+      menuOpen = true;
+      menuSel = 0;
+    } else {
+      library_native_play(game);
+    }
+    dirty = true;
+  }
+}
 void library_android_invalidate(void) { dirty = true; }
 bool library_android_active(void) { return active; }
 void library_android_resize(int width, int height) {
@@ -1675,6 +1740,8 @@ void library_android_resize(int width, int height) {
   ui_kit_resize(W, H);
   icon_cache_free();
   free(bg); bg = NULL;
+  free(frame);
+  frame = malloc((size_t)W * H * 4);
   dirty = true;
 }
 bool library_android_init(int width, int height) {
@@ -1688,10 +1755,19 @@ void library_android_shutdown(void) {
   active = false;
   icon_cache_free();
   free(bg); bg = NULL;
+  free(frame); frame = NULL;
 }
-void library_android_draw(struct pd_canvas *c) {
-  if (!active || !c) return;
+bool library_android_draw(struct pd_canvas *c) {
+  if (!active || !c) return false;
   if (c->w != W || c->h != H) library_android_resize(c->w, c->h);
-  if (dirty)
-    draw_frame(c);
+  if (!dirty) return false;
+  draw_frame(c);
+  if (frame) memcpy(frame, c->px, (size_t)W * H * 4);
+  return true;
+}
+bool library_android_clean_frame(struct pd_canvas *c) {
+  if (!active || !c || !frame) return false;
+  if (c->w != W || c->h != H) return false;
+  memcpy(c->px, frame, (size_t)W * H * 4);
+  return true;
 }

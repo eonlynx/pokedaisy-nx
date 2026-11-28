@@ -1654,6 +1654,17 @@ static void overlay_begin(void) {
   pd_canvas_init(&overlay, w, h, overlayPx);
   pd_fill(&overlay, 0, 0, w, h, KEY_COLOR);
 }
+static void overlay_present(void) {
+  if (!overlayTexture)
+    return;
+  int ow = W, oh = H;
+  SDL_GetRendererOutputSize(renderer, &ow, &oh);
+  int s = ow / overlay.w < oh / overlay.h ? ow / overlay.w : oh / overlay.h;
+  if (s < 1)
+    s = 1;
+  SDL_Rect r = {(ow - overlay.w * s) / 2, (oh - overlay.h * s) / 2, overlay.w * s, overlay.h * s};
+  SDL_RenderCopy(renderer, overlayTexture, NULL, &r);
+}
 static void overlay_draw(bool opaque) {
   if (!overlayTexture || overlayTexW != overlay.w || overlayTexH != overlay.h) {
     if (overlayTexture)
@@ -1664,21 +1675,20 @@ static void overlay_draw(bool opaque) {
     overlayTexH = overlay.h;
     if (!overlayTexture)
       return;
-    SDL_SetTextureBlendMode(overlayTexture, SDL_BLENDMODE_BLEND);
   }
-  int n = overlay.w * overlay.h;
-  for (int i = 0; i < n; i++) {
-    uint32_t p = overlayPx[i] & 0xFFFFFF;
-    overlayPx[i] = p == KEY_COLOR && !opaque ? 0 : 0xFF000000u | p;
+  if (opaque) {
+    // The launcher canvas is fully opaque: the RGB bytes are the picture and the alpha lane is unused.
+    SDL_SetTextureBlendMode(overlayTexture, SDL_BLENDMODE_NONE);
+  } else {
+    SDL_SetTextureBlendMode(overlayTexture, SDL_BLENDMODE_BLEND);
+    int n = overlay.w * overlay.h;
+    for (int i = 0; i < n; i++) {
+      uint32_t p = overlayPx[i] & 0xFFFFFF;
+      overlayPx[i] = p == KEY_COLOR ? 0 : 0xFF000000u | p;
+    }
   }
   SDL_UpdateTexture(overlayTexture, NULL, overlayPx, overlay.w * 4);
-  int ow = W, oh = H;
-  SDL_GetRendererOutputSize(renderer, &ow, &oh);
-  int s = ow / overlay.w < oh / overlay.h ? ow / overlay.w : oh / overlay.h;
-  if (s < 1)
-    s = 1;
-  SDL_Rect r = {(ow - overlay.w * s) / 2, (oh - overlay.h * s) / 2, overlay.w * s, overlay.h * s};
-  SDL_RenderCopy(renderer, overlayTexture, NULL, &r);
+  overlay_present();
 }
 static bool overlay_notice(void) {
   if (SDL_GetTicks() >= messageUntil)
@@ -3672,7 +3682,14 @@ static void key_page_place(int w, int h) {
 }
 static bool key_page_pointer(int *px, int *py) {
   int ow, oh, s, w, h, x0, y0;
-  library_viewport(&ow, &oh, &s, &w, &h, &x0, &y0);
+  if (library_android_active()) {
+    // The native launcher draws the page over the whole window, not the 320x240 library canvas.
+    ow = w = W;
+    oh = h = H;
+    s = 1;
+    x0 = y0 = 0;
+  } else
+    library_viewport(&ow, &oh, &s, &w, &h, &x0, &y0);
   key_page_place(w, h);
   int cx = (mouseWindowX - x0) / s, cy = (mouseWindowY - y0) / s;
   if (cx < keyPageX || cy < keyPageY || cx >= keyPageX + 320 * keyPageScale || cy >= keyPageY + 240 * keyPageScale)
@@ -3694,12 +3711,45 @@ static void library_textures_free(void) {
 static void library_present(struct pd_menu *page) {
 #ifdef POCKET_NATIVE_UI
   if (library_android_active()) {
+    static bool hadPage;
+    const bool wasPage = hadPage;
+    hadPage = page != NULL;
     int ow = W, oh = H;
     SDL_GetRendererOutputSize(renderer, &ow, &oh);
     SDL_RenderClear(renderer);
     pd_canvas_init(&overlay, ow, oh, overlayPx);
-    library_android_draw(&overlay);
-    overlay_draw(true);
+    bool redrawn = library_android_draw(&overlay);
+    if (page) {
+      // A host page (SAVES FOLDER, HOTKEYS, KEYBOARD) over the launcher: the clean frame is kept apart so the dim does
+      // not accumulate, and the page is drawn at 320x240 and scaled whole, as the in-game menus do.
+      if (!redrawn)
+        library_android_clean_frame(&overlay);
+      pd_unclip(&overlay);
+      pd_dim(&overlay, 150);
+      static uint32_t pagePx[320 * 240];
+      struct pd_canvas pc;
+      pd_canvas_init(&pc, 320, 240, pagePx);
+      pd_fill(&pc, 0, 0, 320, 240, KEY_COLOR);
+      pd_menu_draw(page, &pc);
+      key_page_place(overlay.w, overlay.h);
+      const int sc = keyPageScale, ox = keyPageX, oy = keyPageY;
+      for (int y = 0; y < 240 * sc; y++)
+        for (int x = 0; x < 320 * sc; x++) {
+          uint32_t p = pagePx[(y / sc) * 320 + x / sc] & 0xFFFFFFu;
+          const int dx = ox + x, dy = oy + y;
+          if (p != (KEY_COLOR & 0xFFFFFFu) && dx >= 0 && dy >= 0 && dx < overlay.w && dy < overlay.h)
+            overlay.px[dy * overlay.w + dx] = p;
+        }
+      overlay_draw(true);
+    } else if (wasPage) {
+      // The page closed: put the clean launcher back, not the frame with the page on it.
+      library_android_clean_frame(&overlay);
+      overlay_draw(true);
+    } else if (redrawn) {
+      overlay_draw(true);
+    } else {
+      overlay_present();
+    }
     SDL_RenderPresent(renderer);
     return;
   }
@@ -4059,9 +4109,15 @@ int main(int argc, char **argv) {
     bool hkPage = false, gsPage = false; // HOTKEYS (SETTINGS), GAME SETTINGS (a game's menu)
     bool svPage = false, rsPage = false; // SAVES FOLDER (SETTINGS), RESTORE SAVE (a game's menu)
     while (running && !library_quit() && !library_reload_wanted()) {
+      const Uint32 frameStart = SDL_GetTicks();
       listShown = true;
       events();
       repeat_directions();
+#ifdef POCKET_NATIVE_UI
+      // The launcher's drag reads the same normalized event the game does; without this it saw a stale (start-up)
+      // event and finger scrolling never moved the list.
+      ui_input_begin(mouseWindowX, mouseWindowY, pointerHeld, libraryClick, wheelSteps, held, pressed);
+#endif
       static const int LIB_KEYS[][2] = {{A, LIB_A},       {B, LIB_B},         {X, LIB_X},           {Y, LIB_Y},
                                         {L, LIB_L},       {R, LIB_R},         {UP, LIB_UP},         {DOWN, LIB_DOWN},
                                         {LEFT, LIB_LEFT}, {RIGHT, LIB_RIGHT}, {START, LIB_START},   {SELECT, LIB_SELECT},
@@ -4204,7 +4260,7 @@ int main(int argc, char **argv) {
         if (library_android_active()) {
           const struct ui_event *ev = ui_input_get();
           if (ev->down && (ev->dx || ev->dy))
-            library_android_drag(ev->dx, ev->dy);
+            library_android_drag(ev->x, ev->y, ev->dx, ev->dy);
           library_android_hold(mouseWindowX, mouseWindowY, pointerHeld);
           library_android_pointer(mouseWindowX, mouseWindowY, libraryClick, libraryWheel);
           libraryClick = libraryRightClick = false;
@@ -4252,7 +4308,11 @@ int main(int argc, char **argv) {
           appError = 1;
         break;
       }
-      SDL_Delay(16);
+      // With vsync the present already waited for the refresh; a driver that returns at once gets the rest of 16 ms.
+      // The old unconditional 16 ms sleep made the launcher run at half the panel rate.
+      Uint32 spent = SDL_GetTicks() - frameStart;
+      if (spent < 16)
+        SDL_Delay(16 - spent);
     }
     bool again = running && !library_quit() && library_reload_wanted();
     library_close();
