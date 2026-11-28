@@ -18,6 +18,8 @@ Historial de lo que ya está en el árbol y en los NROs. “Hecho” significa c
 
 ## Launcher nativo
 
+> El launcher actual es un **subconjunto funcional** del launcher clásico de Android. La paridad visual completa (PixelSmall por defecto, sombra de tres copias, marcos pixelados exactos, backdrop animado, badges, ToolsPage y página de medios) es **Launcher 1B** y sigue pendiente. Ver [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
+
 - [x] Canvas nativo 1280x720 / 1920x1080; `ui = H/360`.
 - [x] Barra superior completa con flor, `POKéDAISY` y 5 acciones reales: sort, search, lista/grid, refresh, ayuda.
 - [x] Sin rail lateral y sin botón `+`; Ajustes en `Y` (diseño aprobado).

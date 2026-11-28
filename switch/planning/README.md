@@ -39,27 +39,28 @@ Esta planificación no ha tocado el NRO: solo añade documentos en `switch/plann
 
 - **Fase 4 / Hito B**: Companion flotante nativo y menús de pausa/ajustes.
 - **Fase 3**: melonDS y `.nds`; sigue pendiente y no se adelanta por la Fase 4.
-- **Hito A**: launcher fiable (hardware + nativo + SET COVER).
+- **Hito A**: launcher fiable (hardware + nativo + SET COVER) y **Launcher 1B** (paridad visual + página de medios).
 - **Hito C**: herramientas (CHEATS, SAVE EDITOR, TRADE, PAL PARK/POKÉ TRANSFER).
 - **Hito D**: LINK PLAY y melonDS.
 - **Hito E**: extras (PKSM-Core Gen 4/5, ADD TO HOME, RA/cloud/media).
 
 ## Qué hay ahora mismo
 
-- Launcher nativo TTF/Glass a 1280x720 y 1920x1080.
+- Launcher nativo TTF/Glass a 1280x720 y 1920x1080, **subconjunto funcional del launcher clásico**: cabecera de 5 acciones, pills, lista/grid, temas, búsqueda/rename con `Swkbd`, borrar, backups, ocultar y ajustes.
+- Pendiente de paridad visual: PixelSmall por defecto, sombra de tres copias, marcos pixelados exactos, backdrop animado, badges, ToolsPage completa y **página de medios** (`X`). Ver [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
 - GB/GBC/GBA con mGBA, EXPAND/ZOOM, HUD, Quick Menu, Companion del core, saves, estados, FF y rewind.
-- Launcher con cabecera de 5 acciones, pills, lista/grid, temas, búsqueda y renombrado con `Swkbd`, borrar, backups, ocultar y ajustes.
 - Base de rendimiento mGBA, `clkrst` a 1785 MHz y touch HID.
 
 > **El Companion ya existe dentro del core.** `libretro/CMakeLists.txt` compila `3ds/core/*.c`, `hud.c` y `quick_menu.c`; `pd_libretro.c` ya dibuja el Companion, el Quick Menu y el HUD. La Fase 4 no reescribe la lógica: sustituye la capa de presentación 320x240 por una nativa 720p/1080p con TTF y Glass. Lo mismo aplica a CHEATS, saves y demás: el motor suele estar; falta la pantalla de Switch.
 
-## Ahora: los siguientes 5 pasos
+## Ahora: los siguientes pasos
 
 1. **Probar el NRO actual en hardware** y registrar fallos en `HARDWARE_TEST.md`.
 2. **Endurecer lo nativo de Switch**: teclado `Swkbd`, touch en tabletop, ciclo de vida/exit y foco.
-3. **SET COVER**: es la función grande más pequeña y ya tiene loader PNG/JPG probado en Fulldex.
-4. **Companion nativo 4A–4C**: kit compartido, puente con el core, ventana + PARTY + SETTINGS.
-5. **CHEATS**: motor ya existente (`pk_cheats.c`) + lista/loader y UI nativa.
+3. **Launcher 1B**: prototipo aislado de la shell nativa con PixelSmall, marcos pixelados, backdrop animado y página de medios. Ver [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
+4. **SET COVER**: función grande pequeña y con loader PNG/JPG ya probado en Fulldex.
+5. **Companion nativo 4A-4C**: kit compartido, puente con el core, ventana + PARTY + SETTINGS.
+6. **CHEATS**: motor ya existente (`pk_cheats.c`) + lista/loader y UI nativa.
 
 ## Índice
 
@@ -68,6 +69,7 @@ Esta planificación no ha tocado el NRO: solo añade documentos en `switch/plann
 | [`SCHEDULE.md`](SCHEDULE.md) | Orden de trabajo, dependencias y tamaño de cada bloque. |
 | [`DONE.md`](DONE.md) | Lo ya hecho, commits y artefactos. |
 | [`PENDING.md`](PENDING.md) | Todo lo pendiente, con prioridad, tamaño y dependencias. |
+| [`LAUNCHER_UI.md`](LAUNCHER_UI.md) | Qué es el launcher Android (clásico + medios), tipografías reales y plan 1B corregido. |
 | [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md) | Auditoría de llamadas nativas de Switch: `Swkbd`, touch, lifecycle, clocks, salida, ficheros. |
 | [`REUSE.md`](REUSE.md) | Qué piezas de Fulldex, Emerald NX, mkxp-z y Oracles se pueden reutilizar y cuáles no. |
 | [`HARDWARE_TEST.md`](HARDWARE_TEST.md) | Checklist de prueba en consola, NROs y logs. |

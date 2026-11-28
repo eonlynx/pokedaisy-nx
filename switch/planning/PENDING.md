@@ -51,6 +51,22 @@ Tamaños: **S** / **M** / **L** / **XL**.
 
 ## P1 — Launcher: funciones que faltan
 
+### Launcher 1B — paridad visual + página de medios
+
+Detalle completo y referencias: [`LAUNCHER_UI.md`](LAUNCHER_UI.md). El launcher actual es un subconjunto funcional del clásico; no es la paridad final ni tiene la página de medios.
+
+- [ ] `DaisyBackdrop` animado (blobs, puntos, petals/logo) · M
+- [ ] PixelSmall por defecto; PixelOperator opcional; Atkinson solo lectura · S
+- [ ] Sombra de texto de tres copias y métricas 1.25/1.0 · S
+- [ ] Marcos pixelados exactos: `LibraryCard`, `OptionTitleWindow`, `OptionListWindow`, pills · M
+- [ ] Badges NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED · M
+- [ ] ToolsPage con las herramientas que tengan backend Switch · M
+- [ ] Página de medios con `X`: fanart/screenshot, logo, box art, captura/vídeo, ficha, sinopsis con auto-scroll · L
+- [ ] Crossfade, swap lista ↔ medios, carga de medios · M
+- [ ] Medios locales primero; ScreenScraper después, opcional · L
+
+### SET COVER y resto del launcher
+
 - [ ] **SET COVER** · M · depende de P0
   - Carpeta dedicada: `sdmc:/switch/pokedaisy/covers/`.
   - Selector visual propio; no hay diálogo de archivos del sistema en Horizon.

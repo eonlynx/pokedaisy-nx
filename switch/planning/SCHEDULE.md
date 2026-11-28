@@ -11,6 +11,7 @@ Tamaños: **S** (una sesión), **M** (2–4 sesiones), **L** (1–2 semanas), **
 | 0 | Probar el NRO actual en hardware | S | — | Lista de fallos reales, no supuestos |
 | 1 | Endurecer lo nativo de Switch | M | 0 | `Swkbd` correcto, touch tabletop, salida/foco |
 | 2 | SET COVER + RESET COVER | M | 1 | Portadas propias PNG/JPG en `covers/` |
+| 2b | Launcher 1B: paridad visual + página de medios | L | 0, 1 | PixelSmall, marcos, backdrop animado, badges, media page |
 | 3 | Companion 4A: `ui_kit` + puente `pd_core_ui` | M | 0 | Base compartida, sin cambio visual |
 | 4 | Companion 4B: menú de pausa nativo | M | 3 | `L3` abre un menú TTF/Glass real |
 | 5 | Companion 4C: shell + PARTY + SETTINGS | L | 4 | Ventana flotante operativa |
@@ -29,9 +30,9 @@ Tamaños: **S** (una sesión), **M** (2–4 sesiones), **L** (1–2 semanas), **
 
 ## Hitos
 
-### Hito A — “Launcher fiable”
-- 0, 1 y 2.
-- El launcher actual se prueba, el teclado se ve bien, tabletop funciona y las portadas se pueden cambiar sin PC.
+### Hito A - "Launcher fiable"
+- 0, 1, 2 y 2b.
+- El launcher actual se prueba, el teclado se ve bien, tabletop funciona, las portadas se pueden cambiar sin PC y la shell nativa alcanza la paridad visual clásica + página de medios.
 - No toca el Companion.
 
 ### Hito B — “Companion nativo”

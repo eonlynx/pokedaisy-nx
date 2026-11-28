@@ -64,6 +64,10 @@ reference screenshots.
 ## Rules
 
 - Android `app/` is the visual and behavioural specification.
+- The current TTF launcher is the **classic subset**, not full parity. Launcher 1B
+  (PixelSmall default, three-copy shadow, exact pixel frames, animated backdrop,
+  badges, full ToolsPage and the `X` media page) is pending; see
+  [`planning/LAUNCHER_UI.md`](planning/LAUNCHER_UI.md).
 - `linux/library.c` is the data/actions backend (`library_native_*`); its old
   `library_draw`/`library_draw_top` is not the Switch UI.
 - Keep `M_CORE_GB`, `M_CORE_GBA`, mGBA performance, `clkrst` and HID intact.
