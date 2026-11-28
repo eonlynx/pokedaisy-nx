@@ -1249,6 +1249,7 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
   for (int i = 0; i < hitRailN; i++)
     if (in_rect(x, y, hitRail[i])) {
       railSel = i;
+      focus = 0;
       if (i == 0) { settingsOpen = false; toolsOpen = false; }
       else if (i == 1) { toolsOpen = true; settingsOpen = false; }
       else { settingsOpen = true; toolsOpen = false; settingsSel = 0; }
@@ -1256,10 +1257,11 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       return;
     }
   for (int i = 0; i < hitHeaderN; i++)
-    if (in_rect(x, y, hitHeader[i])) { header_action(i); return; }
+    if (in_rect(x, y, hitHeader[i])) { focus = 2; headerSel = i; header_action(i); return; }
   if (library_native_search()[0])
     for (int i = 0; i < 2; i++)
       if (in_rect(x, y, hitSearch[i])) {
+        focus = 2;
         if (i == 0)
           header_action(1);
         else {
@@ -1272,7 +1274,7 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
   for (int n = 0; n < hitPillN; n++)
     for (int v = 0; v < 8; v++)
       if (view_shown(v) && hitPill[v][2] > 0 && in_rect(x, y, hitPill[v])) {
-        library_native_set_view(v); scroll = 0; dirty = true; return;
+        library_native_set_view(v); scroll = 0; focus = 0; dirty = true; return;
       }
   for (int i = 0; i < 3; i++)
     if (in_rect(x, y, hitLegend[i])) {
@@ -1288,6 +1290,7 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     if (x >= cx && x < cx + cw && y >= cy && y < cy + ch) {
       library_native_select(i);
       sel = i;
+      focus = 0;
       if (x >= hitMenu[i][0] && y >= hitMenu[i][1] - main_px / 2) {
         menuOpen = true; menuSel = 0;
       } else {
