@@ -1123,7 +1123,10 @@ static void draw_menu(struct pd_canvas *c) {
   int h = rows * row_h + 2 * pad;
   int gx, gy, gw, gh;
   card_rect(sel, &gx, &gy, &gw, &gh);
-  int x = gx + gw / 2 - w / 2, y = gy + gh / 2 - h / 2;
+  (void)gx;
+  (void)gw;
+  // The popup hangs from the row's dots, as Material's DropdownMenu does: its right edge at the dots, its top at the row.
+  int x = hitMenu[sel][0] - w, y = gy;
   x = mini(maxi(x, railW + 8 * u), W - w - 8 * u);
   y = mini(maxi(y, 8 * u), H - h - 8 * u);
   layered_box(c, x, y, w, h, 0, p->title_layers, p->title_widths, 2, p->title_fill);
