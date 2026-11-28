@@ -136,6 +136,7 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
 - [x] Build: `dist/PokeDaisy-NX-android-classic-5.nro`, 15,728,000 bytes,
   SHA-256 `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E`,
   0 undefined symbols. Protected NROs untouched (`classic-4` stays `AD9F2456...`).
+- [x] Commit `36b9e44d`: Phase 6 Quick Menu/HUD/status bar/touch pad.
 - [ ] Full MOVE_ADVICE/battle HUD panels, status-bar OFF/GAME/COMPANION,
   performance overlay and touch-controls preset/editor; hardware validation.
 

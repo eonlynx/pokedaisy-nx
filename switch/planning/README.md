@@ -85,7 +85,7 @@ the clean blocked/notice state. Recorded in `AUDIT_100.md` §1.
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Last code | Phase 6 Quick Menu/HUD build (uncommitted at build time) |
+| Last code | `36b9e44d` - Phase 6 Quick Menu/HUD |
 | Latest test NRO | `dist/PokeDaisy-NX-android-classic-5.nro` |
 | Latest test SHA-256 | `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E` |
 | Previous NROs | `classic-4` `AD9F2456...`, `classic-3` `1FBFA0D1...`, `classic-2` `02161206...`, `classic-1` `6156C45A...`, `launcher-classic` `448F65CE...` (protected) |
