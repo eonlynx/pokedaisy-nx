@@ -10,6 +10,7 @@
 #include "library_android.h"
 
 #include "library.h"
+#include "library_icons.h"
 #include "pd_canvas.h"
 #include "pd_icons_gen.h"
 #include "pd_library_internal.h"
@@ -77,9 +78,16 @@ static Uint32 bgTick;
 static int bgLook = -1;
 static bool active, dirty;
 static int sel, scroll, focus, headerSel, railSel;
-static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen;
-static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel;
-static int settingsScroll, toolsScroll;
+static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen, restoreOpen;
+static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel, restoreSel;
+static int gmAction[16], gmEnabled[16], gmCount; // the game menu's rows, rebuilt for the selected game
+static int hitGameMenu[16][4], hitGameMenuItemN;
+static int hitRestore[20][4], hitRestoreN, restoreFirst;
+// romMenuItems()' order, as far as this host can draw it (ADD TO HOME is Android's; a linked folder is Android's).
+enum { GM_FAVORITE, GM_INFO, GM_RENAME, GM_REPLACE, GM_SET_COVER, GM_LINK, GM_LOAD, GM_RESTORE,
+       GM_EDITOR, GM_FOLDER, GM_CHEATS, GM_HIDE, GM_DELETE };
+static int settingsScroll, toolsScroll, helpScroll;
+static int hitHelpBack[4];
 static int pendingGame = -1, pendingMove; // a card pressed: its action waits for release, so a drag is not a tap
 static bool pendingMenu;
 static char notice[160];
@@ -138,7 +146,8 @@ static void gba_text(struct pd_canvas *c, int x, int y, const char *text, int px
   gba_text_w(c, x, y, text, px, sh, color, shadow, 0, 0);
 }
 
-/* GbaText(maxLines = 2): whole words, the second line cut with "...". */
+/* GbaText(maxLines = 2): whole words, the second line cut with "...". Widths are measured once per word, not once
+ * per character: the old growing-prefix loop called TTF_SizeUTF8 for every letter of every TOOLS card. */
 static void gba_text_wrap(struct pd_canvas *c, int x, int y, int maxw, int line_h, int px, int sh, const char *text,
                           uint32_t color, uint32_t shadow, int max_lines) {
   if (!text || !*text || max_lines < 1)
@@ -146,41 +155,61 @@ static void gba_text_wrap(struct pd_canvas *c, int x, int y, int maxw, int line_
   char rest[512];
   snprintf(rest, sizeof rest, "%s", text);
   char *p = rest;
+  int space_w = ui_kit_text_width(" ", 1, px);
   for (int line = 0; line < max_lines && *p; line++) {
     while (*p == ' ')
       p++;
     char out[512] = {0};
-    int used = 0, last_space = -1, last_fit = 0;
-    for (char *q = p; *q; q++) {
-      if (*q == ' ' && q != p) {
-        last_space = used;
-      }
-      out[used++] = *q;
-      out[used] = 0;
-      if (ui_kit_text_width(out, 1, px) > maxw) {
-        if (last_space > 0 && line + 1 < max_lines) {
-          used = last_space;
-          out[used] = 0;
-          p += last_space + 1;
-        } else {
-          p = q; // the rest goes on the next line (the last one is cut below)
-        }
-        last_fit = 1;
+    size_t outlen = 0;
+    int outw = 0;
+    char *word = p;
+    while (*word) {
+      char *end = word;
+      while (*end && *end != ' ')
+        end++;
+      char one[128];
+      size_t n = (size_t)(end - word);
+      if (n >= sizeof one)
+        n = sizeof one - 1;
+      memcpy(one, word, n);
+      one[n] = 0;
+      int ww = ui_kit_text_width(one, 1, px);
+      int add = (outlen ? space_w : 0) + ww;
+      if (outlen && outw + add > maxw)
         break;
+      if (outlen) {
+        out[outlen++] = ' ';
+        outw += space_w;
       }
+      if (outlen + n < sizeof out) {
+        memcpy(out + outlen, one, n);
+        outlen += n;
+        out[outlen] = 0;
+        outw += ww;
+      }
+      word = end;
+      while (*word == ' ')
+        word++;
     }
-    if (!last_fit)
-      p += strlen(p);
-    if (line + 1 == max_lines && *p) {
-      size_t n = strlen(out);
-      while (n > 3 && ui_kit_text_width(out, 1, px) > maxw - ui_kit_text_width("...", 1, px)) {
+    if (line + 1 == max_lines && *word) {
+      size_t n = outlen;
+      int dots = ui_kit_text_width("...", 1, px);
+      while (n > 0 && outw + dots > maxw) {
+        if (out[n - 1] == ' ')
+          outw -= space_w;
+        else {
+          char cut[512];
+          snprintf(cut, sizeof cut, "%s", out);
+          cut[n - 1] = 0;
+          outw = ui_kit_text_width(cut, 1, px);
+        }
         out[--n] = 0;
-        if (n && out[n - 1] == ' ')
-          out[--n] = 0;
       }
       snprintf(out + n, sizeof out - n, "...");
+      word += strlen(word);
     }
-    gba_text(c, x, y + line * line_h, out, px, sh, color, shadow);
+    gba_text_w(c, x, y + line * line_h, out, px, sh, color, shadow, 0, maxw);
+    p = word;
   }
 }
 
@@ -205,13 +234,40 @@ static int pixel_inside(int w, int h, int radius, int xx, int yy) {
   }
   return xx >= in && xx < w - in;
 }
+/* The left inset of one row of a pixel-rounded rect: its middle rows are a plain span. */
+static int pixel_row_inset(int w, int h, int radius, int yy) {
+  int n = radius / u;
+  if (n < 0)
+    n = 0;
+  if (n > mini(w, h) / (2 * u))
+    n = mini(w, h) / (2 * u);
+  if (n <= 0)
+    return 0;
+  if (yy < n * u) {
+    int j = yy / u;
+    return (n - (int)sqrtf((float)(n * n - (n - j) * (n - j)))) * u;
+  }
+  if (yy >= h - n * u) {
+    int j = (h - 1 - yy) / u;
+    return (n - (int)sqrtf((float)(n * n - (n - j) * (n - j)))) * u;
+  }
+  return 0;
+}
 static void pixel_round_fill(struct pd_canvas *c, int x, int y, int w, int h, int radius, uint32_t color, int alpha) {
   if (w <= 0 || h <= 0)
     return;
-  for (int yy = 0; yy < h; yy++)
-    for (int xx = 0; xx < w; xx++)
-      if (pixel_inside(w, h, radius, xx, yy))
-        ui_kit_blend(c, x + xx, y + yy, color, alpha);
+  // One inset per row, then a straight span: the old per-pixel corner test made the TOOLS cards the most expensive
+  // thing the launcher drew.
+  for (int yy = 0; yy < h; yy++) {
+    int in = pixel_row_inset(w, h, radius, yy), ww = w - 2 * in;
+    if (ww <= 0)
+      continue;
+    if (alpha >= 255)
+      pd_fill(c, x + in, y + yy, ww, 1, color);
+    else
+      for (int xx = 0; xx < ww; xx++)
+        ui_kit_blend(c, x + in + xx, y + yy, color, alpha);
+  }
 }
 static void pixel_round_ring(struct pd_canvas *c, int x, int y, int w, int h, int radius, int thickness, uint32_t color,
                              uint32_t inner, int alpha) {
@@ -364,7 +420,7 @@ static bool inside(float x, float y) {
   return n & 1;
 }
 struct icon_cache { const char *path; int size; uint32_t color; uint32_t *px; };
-static struct icon_cache iconCache[16];
+static struct icon_cache iconCache[32];
 static int iconCacheN;
 static void icon_cache_free(void) {
   for (int i = 0; i < iconCacheN; i++)
@@ -963,21 +1019,140 @@ static void overlay_window(struct pd_canvas *c, int w, int h, const char *title)
   option_title_window(c, x, y, w, main_px + 12 * u, title);
   option_list_window(c, x, y + main_px + 12 * u, w, h - main_px - 12 * u, look()->list_fill);
 }
+static void draw_mono_icon(struct pd_canvas *c, const struct pd_mono *icon, int cx, int cy, int size, uint32_t color) {
+  int cell = maxi(1, size / icon->w);
+  int w = icon->w * cell, h = icon->h * cell, x0 = cx - w / 2, y0 = cy - h / 2;
+  for (int r = 0; r < icon->h; r++)
+    for (int k = 0; k < icon->w && icon->rows[r][k]; k++)
+      if (icon->rows[r][k] == '1')
+        for (int yy = 0; yy < cell; yy++)
+          for (int xx = 0; xx < cell; xx++)
+            ui_kit_put(c, x0 + k * cell + xx, y0 + r * cell + yy, color);
+}
+static void menu_build(void) {
+  const struct library_native_game *g = library_native_at(sel);
+  gmCount = 0;
+  if (!g)
+    return;
+#define GM_ADD(action, enabled) do { gmAction[gmCount] = (action); gmEnabled[gmCount] = (enabled); gmCount++; } while (0)
+  // romMenuItems(), in order. Rows whose switch backend is not real stay visible but muted and are skipped by the
+  // cursor (no dead button): REPLACE/SET/RESET COVER, LINK PLAY, LOAD SAVE, SAVE EDITOR, SAVE FOLDER and CHEATS.
+  GM_ADD(GM_FAVORITE, true);
+  GM_ADD(GM_INFO, true);
+  GM_ADD(GM_RENAME, true);
+  GM_ADD(GM_REPLACE, false);
+  GM_ADD(GM_SET_COVER, false);
+  if (g->category == 2 || g->category == 4) GM_ADD(GM_LINK, false); // GBA / a GBA hack
+  GM_ADD(GM_LOAD, false);
+  GM_ADD(GM_RESTORE, true);
+  if (g->category != 0 && g->category != 1) GM_ADD(GM_EDITOR, false); // not Game Boy / Color
+  GM_ADD(GM_FOLDER, false);
+  GM_ADD(GM_CHEATS, false);
+  GM_ADD(GM_HIDE, true);
+  GM_ADD(GM_DELETE, true);
+#undef GM_ADD
+}
+static const char *menu_label(int action, const struct library_native_game *g) {
+  switch (action) {
+  case GM_FAVORITE: return g->favorite ? "UNFAVORITE" : "FAVORITE";
+  case GM_INFO: return "INFO";
+  case GM_RENAME: return "RENAME";
+  case GM_REPLACE: return "REPLACE COVER";
+  case GM_SET_COVER: return "SET COVER";
+  case GM_LINK: return "LINK PLAY";
+  case GM_LOAD: return "LOAD SAVE";
+  case GM_RESTORE: return "RESTORE BACKUP";
+  case GM_EDITOR: return "SAVE EDITOR";
+  case GM_FOLDER: return "SAVE FOLDER";
+  case GM_CHEATS: return "CHEATS";
+  case GM_HIDE: return "HIDE";
+  default: return "DELETE";
+  }
+}
+static const char *menu_path(int action, const struct library_native_game *g, const struct pd_mono **pixel) {
+  *pixel = NULL;
+  switch (action) {
+  case GM_FAVORITE:
+    if (g->favorite) return ICON_LIB_STAR_BORDER;
+    *pixel = &PD_ICON_STAR;
+    return NULL;
+  case GM_INFO: *pixel = &PD_ICON_INFO; return NULL;
+  case GM_RENAME: return ICON_MATERIAL_EDIT;
+  case GM_REPLACE: return ICON_SEARCH;
+  case GM_SET_COVER: return ICON_LIB_IMAGE;
+  case GM_LINK: return ICON_LIB_LINK;
+  case GM_LOAD: return ICON_LIB_FILE_OPEN;
+  case GM_RESTORE: return ICON_LIB_HISTORY;
+  case GM_EDITOR: return ICON_LIB_INVENTORY2;
+  case GM_FOLDER: return ICON_LIB_FOLDER;
+  case GM_CHEATS: return ICON_LIB_CODE;
+  case GM_HIDE: return ICON_LIB_VISIBILITY_OFF;
+  default: return ICON_MATERIAL_DELETE;
+  }
+}
+static int menu_first(void) {
+  for (int i = 0; i < gmCount; i++)
+    if (gmEnabled[i])
+      return i;
+  return 0;
+}
+static int menu_move(int from, int dir) {
+  for (int i = from + dir; i >= 0 && i < gmCount; i += dir)
+    if (gmEnabled[i])
+      return i;
+  return from;
+}
 static void draw_menu(struct pd_canvas *c) {
+  const Look *p = look();
   const struct library_native_game *g = library_native_at(sel);
   if (!g)
     return;
-  int rows = 5 + (library_native_backup_count(sel) > 0 ? 1 : 0);
-  int w = 300 * u, h = (main_px + 12 * u) + rows * (small_px + 8 * u) + 12 * u;
-  overlay_window(c, w, h, "OPTIONS");
-  int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
-  const char *labels[6] = {g->favorite ? "UNFAVORITE" : "FAVORITE", "INFO", "RENAME", "HIDE", "DELETE", "RESTORE BACKUP"};
-  for (int i = 0; i < rows; i++) {
-    int ry = y + i * (small_px + 8 * u);
-    if (i == menuSel)
-      pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, small_px + 6 * u, 2 * u, look()->row_selected, 255);
-    gba_text(c, x + 8 * u, ry + 3 * u, labels[i < 5 ? i : 5], small_px, small_sh, i == 4 ? look()->value : look()->label,
-             i == 4 ? look()->value_shadow : look()->label_shadow);
+  menu_build();
+  if (!gmCount)
+    return;
+  int row_h = maxi(dpix(48), main_px + 16 * u), icon = dpix(24), pad = dpix(16);
+  int half = (gmCount + 1) / 2;
+  int cw[2] = {0, 0};
+  for (int i = 0; i < gmCount; i++) {
+    int col = i < half ? 0 : 1;
+    int tw = ui_kit_text_width(menu_label(gmAction[i], g), 1, main_px);
+    cw[col] = maxi(cw[col], tw + icon + 10 * u);
+  }
+  int w = cw[0] + cw[1] + 2 * pad + 2 * u;
+  int rows = maxi(half, gmCount - half);
+  int h = rows * row_h + 2 * pad;
+  int gx, gy, gw, gh;
+  card_rect(sel, &gx, &gy, &gw, &gh);
+  int x = gx + gw / 2 - w / 2, y = gy + gh / 2 - h / 2;
+  x = mini(maxi(x, railW + 8 * u), W - w - 8 * u);
+  y = mini(maxi(y, 8 * u), H - h - 8 * u);
+  layered_box(c, x, y, w, h, 0, p->title_layers, p->title_widths, 2, p->title_fill);
+  pd_fill(c, x + cw[0] + pad, y + pad, u, h - 2 * pad, p->muted);
+  hitGameMenuItemN = 0;
+  for (int i = 0; i < gmCount; i++) {
+    int col = i < half ? 0 : 1;
+    int start = col ? half : 0;
+    int cx = x + pad + (col ? cw[0] + 2 * u : 0);
+    int ry = y + pad + (i - start) * row_h;
+    bool enabled = gmEnabled[i], lit = enabled && i == menuSel;
+    uint32_t fg = !enabled ? p->muted : gmAction[i] == GM_DELETE ? p->value : p->label;
+    uint32_t sh = !enabled ? p->muted_shadow : gmAction[i] == GM_DELETE ? p->value_shadow : p->label_shadow;
+    if (lit)
+      pixel_round_fill(c, cx - 2 * u, ry, cw[col] - 2 * u, row_h - 2 * u, 2 * u, p->row_selected, 255);
+    const struct pd_mono *pix = NULL;
+    const char *path = menu_path(gmAction[i], g, &pix);
+    int ix = cx + icon / 2, iy = ry + (row_h - 2 * u) / 2;
+    if (pix)
+      draw_mono_icon(c, pix, ix, iy, icon, fg);
+    else if (path)
+      icon_path(c, path, ix, iy, icon, fg);
+    gba_text_w(c, cx + icon + 6 * u, ry + (row_h - 2 * u - main_px) / 2, menu_label(gmAction[i], g), main_px, main_sh,
+               fg, sh, 0, cw[col] - icon - 10 * u);
+    hitGameMenu[i][0] = cx;
+    hitGameMenu[i][1] = ry;
+    hitGameMenu[i][2] = cw[col];
+    hitGameMenu[i][3] = row_h;
+    hitGameMenuItemN++;
   }
 }
 static void draw_page_title(struct pd_canvas *c, const char *title) {
@@ -1188,14 +1363,45 @@ static int settings_total_height(void) {
 }
 
 static void draw_sort(struct pd_canvas *c) {
-  int w = 260 * u, h = main_px + 12 * u + 2 * (small_px + 8 * u) + 12 * u;
-  overlay_window(c, w, h, "SORT");
+  static const char *const labels[3] = {"NAME", "LAST PLAYED", "DATE ADDED"};
+  int w = 260 * u, h = main_px + 12 * u + 3 * (small_px + 8 * u) + 12 * u;
+  overlay_window(c, w, h, "SORT BY");
   int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < 3; i++) {
     int ry = y + i * (small_px + 8 * u);
     if (i == sortSel)
       pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, small_px + 6 * u, 2 * u, look()->row_selected, 255);
-    gba_text(c, x + 8 * u, ry + 3 * u, i ? "LAST PLAYED" : "NAME", small_px, small_sh, look()->label, look()->label_shadow);
+    gba_text(c, x + 8 * u, ry + 3 * u, labels[i], small_px, small_sh, i == sortSel ? look()->value : look()->label,
+             i == sortSel ? look()->value_shadow : look()->label_shadow);
+  }
+}
+static void draw_restore(struct pd_canvas *c) {
+  int count = library_native_backup_count(sel);
+  int rows = count ? mini(count, 8) : 1;
+  int w = 460 * u, h = main_px + 12 * u + rows * (small_px + 8 * u) + 12 * u;
+  overlay_window(c, w, h, "RESTORE BACKUP");
+  int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
+  int first = restoreSel >= rows ? restoreSel - rows + 1 : 0;
+  restoreFirst = first;
+  hitRestoreN = 0;
+  if (!count) {
+    gba_text(c, x + 8 * u, y + 3 * u, "NO BACKUPS YET", small_px, small_sh, look()->muted, look()->muted_shadow);
+    return;
+  }
+  for (int k = 0; k < rows; k++) {
+    int i = first + k, ry = y + k * (small_px + 8 * u);
+    if (i >= count)
+      break;
+    if (i == restoreSel)
+      pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, small_px + 6 * u, 2 * u, look()->row_selected, 255);
+    gba_text_w(c, x + 8 * u, ry + 3 * u, library_native_backup_name(sel, i), small_px, small_sh,
+               i == restoreSel ? look()->value : look()->label, i == restoreSel ? look()->value_shadow : look()->label_shadow,
+               0, w - 16 * u);
+    hitRestore[k][0] = x + 2 * u;
+    hitRestore[k][1] = ry;
+    hitRestore[k][2] = w - 4 * u;
+    hitRestore[k][3] = small_px + 6 * u;
+    hitRestoreN++;
   }
 }
 static void draw_delete(struct pd_canvas *c) {
@@ -1211,13 +1417,54 @@ static void draw_delete(struct pd_canvas *c) {
              i == 0 ? look()->value_shadow : look()->label_shadow);
   }
 }
-static void draw_help(struct pd_canvas *c) {  int w = 300 * u, h = main_px + 12 * u + 3 * (small_px + 8 * u) + 12 * u;
-  overlay_window(c, w, h, "HELP");
-  int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
-  const char *rows[3] = {"A OPEN", "B OPTIONS", "Y SETTINGS"};
-  for (int i = 0; i < 3; i++)
-    gba_text(c, x + 8 * u, y + i * (small_px + 8 * u) + 3 * u, rows[i], small_px, small_sh, look()->label,
-             look()->label_shadow);
+static void draw_help(struct pd_canvas *c) {
+  const Look *p = look();
+  struct help_line { const char *text; bool group; };
+  static const struct help_line rows[] = {
+      {"GAMES", true},      {"A  OPEN A GAME", false},   {"B  GAME OPTIONS", false},
+      {"Y  SETTINGS", false}, {"D-PAD  MOVE", false},     {"DRAG  SCROLL THE LIST", false},
+      {"TOOLS", true},      {"A  OPEN A TOOL", false},    {"B  BACK TO GAMES", false},
+      {"SETTINGS", true},   {"UP / DOWN  MOVE", false},   {"LEFT / RIGHT  CHANGE A VALUE", false},
+      {"A  OPEN / CHANGE", false}, {"GAME OPTIONS", true}, {"A  PICK A ROW", false},
+      {"B  BACK", false},   {"HELP", true},               {"The full manual is on the website.", false},
+  };
+  const int n = (int)(sizeof rows / sizeof *rows);
+  int row_h = main_px + 8 * u, back_h = main_px + 10 * u;
+  int list_y = page_y + 6 * u + back_h;
+  int list_h = page_h - back_h - 12 * u;
+  int total = 8 * u;
+  for (int i = 0; i < n; i++)
+    total += rows[i].group ? row_h + 6 * u : row_h;
+  int maxScroll = maxi(0, total - list_h);
+  if (helpScroll < 0)
+    helpScroll = 0;
+  if (helpScroll > maxScroll)
+    helpScroll = maxScroll;
+
+  option_list_window(c, content_x, page_y, content_w, page_h, p->list_fill);
+  // The back row stays at the top; the manual rows scroll under it.
+  int bx = content_x + 10 * u, bw = content_w - 20 * u;
+  pixel_round_fill(c, bx, page_y + 4 * u, bw, back_h - 2 * u, 2 * u, p->row_selected, 255);
+  gba_text(c, bx + 8 * u, page_y + 4 * u + (back_h - 2 * u - main_px) / 2, "B  BACK", main_px, main_sh, p->label,
+           p->label_shadow);
+  hitHelpBack[0] = bx;
+  hitHelpBack[1] = page_y + 4 * u;
+  hitHelpBack[2] = bw;
+  hitHelpBack[3] = back_h - 2 * u;
+
+  pd_clip(c, content_x + 4 * u, list_y, content_w - 8 * u, list_h);
+  int y = list_y + 4 * u - helpScroll;
+  for (int i = 0; i < n; i++) {
+    if (rows[i].group) {
+      y += 6 * u;
+      gba_text(c, content_x + 10 * u, y, rows[i].text, main_px, main_sh, p->value, p->value_shadow);
+      y += row_h;
+    } else {
+      gba_text(c, content_x + 10 * u, y, rows[i].text, small_px, small_sh, p->label, p->label_shadow);
+      y += row_h;
+    }
+  }
+  pd_unclip(c);
 }
 static void draw_info(struct pd_canvas *c) {
   const struct library_native_game *g = library_native_at(sel);
@@ -1245,7 +1492,12 @@ static void draw_frame(struct pd_canvas *c) {
   if (bg)
     memcpy(c->px, bg, (size_t)W * H * 4);
   draw_rail(c);
-  if (settingsOpen) {
+  if (helpOpen) {
+    draw_page_title(c, "HELP");
+    draw_help(c);
+    hitPillN = hitCardN = 0;
+    memset(hitLegend, 0, sizeof hitLegend);
+  } else if (settingsOpen) {
     draw_page_title(c, "SETTINGS");
     draw_settings(c);
     hitPillN = hitCardN = 0;
@@ -1294,8 +1546,8 @@ static void draw_frame(struct pd_canvas *c) {
   draw_notice(c);
   if (menuOpen) draw_menu(c);
   if (sortOpen) draw_sort(c);
+  if (restoreOpen) draw_restore(c);
   if (deleteOpen) draw_delete(c);
-  if (helpOpen) draw_help(c);
   if (infoOpen) draw_info(c);
   (void)p;
   dirty = false;
@@ -1316,7 +1568,10 @@ static int visible_at(int idx) {
   return -1;
 }
 static void header_action(int i) {
-  if (i == 0) library_native_sort_next();
+  if (i == 0) {
+    sortOpen = true;
+    sortSel = library_native_sort();
+  }
   else if (i == 1) {
 #ifdef __SWITCH__
     char q[64];
@@ -1333,19 +1588,25 @@ static void header_action(int i) {
     }
 #endif
   } else if (i == 2) library_native_toggle_grid();
-  else if (i == 3) { library_native_refresh(); say("Rescanning games..."); }
+  else if (i == 3) { library_native_refresh(); say("Refreshing library."); }
   else helpOpen = true;
   dirty = true;
 }
 static void menu_action(void) {
   const struct library_native_game *g = library_native_at(sel);
-  if (!g) return;
-  int rows = 5 + (library_native_backup_count(sel) > 0 ? 1 : 0);
-  if (menuSel >= rows) menuSel = rows - 1;
-  if (menuSel == 0) library_native_toggle_favorite(sel);
-  else if (menuSel == 1) infoOpen = true;
-  else if (menuSel == 2) {
+  menu_build();
+  if (!g || menuSel < 0 || menuSel >= gmCount || !gmEnabled[menuSel])
+    return;
+  switch (gmAction[menuSel]) {
+  case GM_FAVORITE:
+    library_native_toggle_favorite(sel);
+    break;
+  case GM_INFO:
+    infoOpen = true;
+    break;
+  case GM_RENAME:
 #ifdef __SWITCH__
+  {
     char out[128];
     SwkbdConfig kbd;
     if (R_SUCCEEDED(swkbdCreate(&kbd, 0))) {
@@ -1357,10 +1618,28 @@ static void menu_action(void) {
         library_native_rename(sel, out);
       swkbdClose(&kbd);
     }
+  }
 #endif
-  } else if (menuSel == 3) library_native_hide(sel);
-  else if (menuSel == 4) deleteOpen = true;
-  else if (menuSel == 5) library_native_restore_backup(sel, 0);
+  break;
+  case GM_RESTORE:
+    if (!library_native_backup_count(sel)) {
+      say("No backups of this game's save yet");
+      menuOpen = false;
+      dirty = true;
+      return;
+    }
+    restoreOpen = true;
+    restoreSel = 0;
+    break;
+  case GM_HIDE:
+    library_native_hide(sel);
+    break;
+  case GM_DELETE:
+    deleteOpen = true;
+    break;
+  default:
+    return; // the muted rows are not actions on this host
+  }
   menuOpen = false;
   dirty = true;
 }
@@ -1370,8 +1649,14 @@ void library_android_keys(unsigned down) {
     fprintf(stderr, "[launcher] key=0x%x focus=%d\n", down, focus);
   if (!active || !down)
     return;
-  if (helpOpen || infoOpen) {
-    if (down & (LIB_A | LIB_B)) { helpOpen = infoOpen = false; dirty = true; }
+  if (helpOpen) {
+    if (down & (LIB_B | LIB_MENU)) { helpOpen = false; dirty = true; }
+    else if (down & LIB_UP) { helpScroll -= main_px + 8 * u; if (helpScroll < 0) helpScroll = 0; dirty = true; }
+    else if (down & LIB_DOWN) { helpScroll += main_px + 8 * u; dirty = true; }
+    return;
+  }
+  if (infoOpen) {
+    if (down & (LIB_A | LIB_B)) { infoOpen = false; dirty = true; }
     return;
   }
   if (deleteOpen) {
@@ -1387,7 +1672,8 @@ void library_android_keys(unsigned down) {
   }
   if (sortOpen) {
     if (down & LIB_B) { sortOpen = false; dirty = true; }
-    else if (down & (LIB_UP | LIB_DOWN)) { sortSel ^= 1; dirty = true; }
+    else if (down & LIB_UP) { sortSel = (sortSel + 2) % 3; dirty = true; }
+    else if (down & LIB_DOWN) { sortSel = (sortSel + 1) % 3; dirty = true; }
     else if (down & LIB_A) {
       library_native_set_sort(sortSel);
       sortOpen = false;
@@ -1439,11 +1725,24 @@ void library_android_keys(unsigned down) {
     dirty = true;
     return;
   }
+  if (restoreOpen) {
+    int count = library_native_backup_count(sel);
+    if (down & LIB_B) { restoreOpen = false; dirty = true; }
+    else if (down & LIB_UP) { if (restoreSel > 0) restoreSel--; dirty = true; }
+    else if (down & LIB_DOWN) { if (restoreSel + 1 < count) restoreSel++; dirty = true; }
+    else if (down & LIB_A) {
+      bool ok = count && library_native_restore_backup(sel, restoreSel);
+      restoreOpen = false;
+      say(ok ? "Save restored" : "Backup not restored");
+      dirty = true;
+    }
+    return;
+  }
   if (menuOpen) {
-    int rows = 5 + (library_native_backup_count(sel) > 0 ? 1 : 0);
+    menu_build();
     if (down & LIB_B) { menuOpen = false; dirty = true; }
-    else if (down & LIB_UP) { menuSel = (menuSel + rows - 1) % rows; dirty = true; }
-    else if (down & LIB_DOWN) { menuSel = (menuSel + 1) % rows; dirty = true; }
+    else if (down & LIB_UP) { menuSel = menu_move(menuSel, -1); dirty = true; }
+    else if (down & LIB_DOWN) { menuSel = menu_move(menuSel, 1); dirty = true; }
     else if (down & LIB_A) menu_action();
     return;
   }
@@ -1500,7 +1799,7 @@ void library_android_keys(unsigned down) {
     return;
   }
   int n = library_native_count();
-  if (n && down & LIB_B) { menuOpen = true; menuSel = 0; dirty = true; return; }
+  if (n && down & LIB_B) { menu_build(); menuOpen = true; menuSel = menu_first(); dirty = true; return; }
   if (n && down & LIB_A) { library_native_play(sel); return; }
   int cols = library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1;
   int next = sel;
@@ -1517,7 +1816,10 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
   if (!active)
     return;
   if (wheel) {
-    if (settingsOpen) {
+    if (helpOpen) {
+      helpScroll -= wheel * (main_px + 8 * u);
+      if (helpScroll < 0) helpScroll = 0;
+    } else if (settingsOpen) {
       settingsScroll -= wheel * setting_row_h;
       if (settingsScroll < 0) settingsScroll = 0;
     } else if (toolsOpen) {
@@ -1532,7 +1834,11 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
   }
   if (!click)
     return;
-  if (helpOpen || infoOpen) { helpOpen = infoOpen = false; dirty = true; return; }
+  if (helpOpen) {
+    if (in_rect(x, y, hitHelpBack)) { helpOpen = false; dirty = true; }
+    return;
+  }
+  if (infoOpen) { infoOpen = false; dirty = true; return; }
   if (deleteOpen) {
     int w = 280 * u, h = main_px + 12 * u + 2 * (small_px + 8 * u) + 12 * u;
     int bx = (W - w) / 2, by = (H - h) / 2 + main_px + 12 * u;
@@ -1553,9 +1859,9 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     return;
   }
   if (sortOpen) {
-    int w = 260 * u, h = main_px + 12 * u + 2 * (small_px + 8 * u) + 12 * u;
+    int w = 260 * u, h = main_px + 12 * u + 3 * (small_px + 8 * u) + 12 * u;
     int bx = (W - w) / 2, by = (H - h) / 2 + main_px + 12 * u;
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < 3; i++)
       if (y >= by + i * (small_px + 8 * u) && y < by + (i + 1) * (small_px + 8 * u)) {
         sortSel = i; library_native_set_sort(i); sortOpen = false; dirty = true; return;
       }
@@ -1613,15 +1919,32 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       }
     return;
   }
+  if (restoreOpen) {
+    for (int k = 0; k < hitRestoreN; k++)
+      if (in_rect(x, y, hitRestore[k])) {
+        restoreSel = restoreFirst + k;
+        bool ok = library_native_restore_backup(sel, restoreSel);
+        restoreOpen = false;
+        say(ok ? "Save restored" : "Backup not restored");
+        dirty = true;
+        return;
+      }
+    restoreOpen = false;
+    dirty = true;
+    return;
+  }
   if (menuOpen) {
-    int rows = 5 + (library_native_backup_count(sel) > 0 ? 1 : 0);
-    int w = 300 * u, h = (main_px + 12 * u) + rows * (small_px + 8 * u) + 12 * u;
-    int bx = (W - w) / 2, by = (H - h) / 2 + main_px + 12 * u;
-    for (int i = 0; i < rows; i++)
-      if (y >= by + i * (small_px + 8 * u) && y < by + (i + 1) * (small_px + 8 * u)) {
-        menuSel = i; menu_action(); return;
+    menu_build();
+    for (int i = 0; i < gmCount; i++)
+      if (in_rect(x, y, hitGameMenu[i])) {
+        if (gmEnabled[i]) {
+          menuSel = i;
+          menu_action();
+        }
+        return;
       }
     menuOpen = false;
+    dirty = true;
     return;
   }
   for (int i = 0; i < hitHeaderN; i++)
@@ -1647,7 +1970,7 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
   for (int i = 0; i < 3; i++)
     if (in_rect(x, y, hitLegend[i])) {
       if (i == 0 && library_native_count()) { library_native_play(sel); return; }
-      if (i == 1) { menuOpen = true; menuSel = 0; dirty = true; return; }
+      if (i == 1) { menu_build(); menuOpen = true; menuSel = menu_first(); dirty = true; return; }
       if (i == 2) {
         settingsOpen = true;
         toolsOpen = false;
@@ -1686,6 +2009,15 @@ void library_android_drag(int x, int y, int dx, int dy) {
   if (!active || !dy)
     return;
   layout();
+  if (helpOpen) {
+    if (x < content_x || x >= content_x + content_w || y < page_y || y >= page_y + page_h)
+      return;
+    helpScroll -= dy;
+    if (helpScroll < 0)
+      helpScroll = 0;
+    dirty = true;
+    return;
+  }
   if (settingsOpen) {
     if (x < content_x || x >= content_x + content_w || y < page_y || y >= page_y + page_h)
       return;
@@ -1724,8 +2056,9 @@ void library_android_hold(int x, int y, bool held) {
     bool menu = pendingMenu;
     pendingGame = -1;
     if (menu) {
+      menu_build();
       menuOpen = true;
-      menuSel = 0;
+      menuSel = menu_first();
     } else {
       library_native_play(game);
     }

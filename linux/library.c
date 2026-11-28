@@ -57,7 +57,7 @@ enum console { C_GB, C_GBC, C_GBA, C_DS };
 enum view { V_ALL, V_FAV, V_RECENT, V_GB, V_GBC, V_GBA, V_DS, V_HACKS, V_COUNT };
 enum page { P_GAMES, P_TOOLS, P_SETTINGS, P_COUNT };
 enum focus { F_RAIL, F_HEADER, F_PILLS, F_GAMES };
-enum sort { S_NAME, S_RECENT, S_COUNT };
+enum sort { S_NAME, S_RECENT, S_ADDED, S_COUNT };
 enum { CS_NONE, CS_PATH, CS_READY, CS_FAILED };
 
 struct game {
@@ -65,6 +65,7 @@ struct game {
   enum console console;
   bool hack, fav, favSet, hasSave;
   unsigned long long played; // YYYYMMDDhhmmss, 0 = never
+  unsigned long long added;  // seconds, when the library first saw it (DATE ADDED)
   long size, mtime;
   char sha1[41];
   bool sha1Known, named;
@@ -238,6 +239,8 @@ static void state_save(void) {
       fprintf(f, "fav\t%d\t%s\n", games[i].fav, games[i].file);
     if (games[i].played)
       fprintf(f, "played\t%llu\t%s\n", games[i].played, games[i].file);
+    if (games[i].added)
+      fprintf(f, "added\t%llu\t%s\n", games[i].added, games[i].file);
   }
   fclose(f);
 }
@@ -267,6 +270,8 @@ static void state_load(void) {
       by_file(file)->favSet = true;
     } else if (sscanf(line, "played\t%llu\t%255[^\n]", &t, file) == 2 && by_file(file))
       by_file(file)->played = t;
+    else if (sscanf(line, "added\t%llu\t%255[^\n]", &t, file) == 2 && by_file(file))
+      by_file(file)->added = t;
   }
   if (f)
     fclose(f);
@@ -1345,6 +1350,8 @@ static int compare(const void *a, const void *b) {
     return x->fav ? -1 : 1;
   if (sortBy == S_RECENT && x->played != y->played)
     return x->played > y->played ? -1 : 1;
+  if (sortBy == S_ADDED && x->added != y->added)
+    return x->added > y->added ? -1 : 1;
   int byTitle = strcasecmp(x->title, y->title);
   return byTitle ? byTitle : strcasecmp(x->file, y->file);
 }
@@ -1445,6 +1452,19 @@ void library_open(char *const *paths, int count, const char *data, const char *s
     check_saves(g);
   }
   state_load();
+  {
+    // DATE ADDED: the app's LibraryAddedDates keeps the first time the library saw a game. A game with no entry (a new
+    // file, or the first run after this field) is stamped now and the state file keeps it.
+    unsigned long long now = (unsigned long long)time(NULL);
+    bool fresh = false;
+    for (int i = 0; i < gameCount; i++)
+      if (!games[i].added) {
+        games[i].added = now;
+        fresh = true;
+      }
+    if (fresh)
+      state_save();
+  }
   titles_load();
   // Each folder's gamelist.xml once.
   for (int i = 0; i < gameCount; i++) {
@@ -1693,7 +1713,7 @@ static void header_action(int i) {
   switch (i) {
   case 0:
     sortBy = (sortBy + 1) % S_COUNT;
-    say(sortBy == S_NAME ? "Sorted by name" : "Sorted by last played");
+    say(sortBy == S_NAME ? "Sorted by name" : sortBy == S_RECENT ? "Sorted by last played" : "Sorted by date added");
     relist();
     state_save();
     focus = F_HEADER;
