@@ -21,7 +21,8 @@ hardware validation is still open.
 | Launcher typography | PixelSmall default, PixelOperator option, Atkinson reading-only | `LAUNCHER_UI.md` |
 | Launcher layout | Classic pixel-art library vs modern dual-screen media page | `LAUNCHER_UI.md` |
 | Launcher 1:1 audit | Header, pills, cards, game menu, tools, settings, landscape | `LAUNCHER_AUDIT.md` |
-| Landscape | Android wide rail vs tall bottom bar; approved Switch top bar/no rail | `LAUNCHER_AUDIT.md` |
+| Landscape | Android wide rail vs tall bottom bar; Switch is always wide, so the left rail is required | `LAUNCHER_AUDIT.md`, `ANDROID_PARITY.md` |
+| Android feature audit | Full `app/` inventory: launcher, Quick Menu, HUD, settings, tools, missing engines | `ANDROID_PARITY.md` |
 | Current NRO | Build, symbols, hashes, committed state | `DONE.md`, `HARDWARE_TEST.md` |
 
 ## Research still open
@@ -30,11 +31,11 @@ hardware validation is still open.
 
 | Question | Why it matters | Next step |
 |---|---|---|
-| Does `Swkbd` show the guide text on hardware? | The current `HeaderText` likely does not show with `stringLenMax > 32` | Apply the `GuideText` + preset change, test handheld/tabletop/dock |
+| Does `Swkbd` show the guide text on hardware? | The `GuideText` + preset change is implemented | Test handheld/tabletop/dock and read `[swkbd]` |
 | Does `Swkbd` work in applet mode and title takeover? | The NRO can be launched either way | Test both; log the `Result` |
-| Does the NRO exit cleanly from title takeover? | Horizon can show "closed because an error occurred" without exit mode | Test; add `__nx_applet_exit_mode = 1` if needed |
-| Is `appletMainLoop()` already called by SDL? | The binary contains a call, but the host source does not | Trace/verify; add an explicit call in `events()` if not |
-| Does touch work in tabletop after the `!= Console` change? | Current code disables it outside handheld | Build the one-line fix and test |
+| Does the NRO exit cleanly from title takeover? | `__nx_applet_exit_mode = 1` is now defined | Test exit and HOME |
+| Is `appletMainLoop()` already called by SDL? | An explicit call is now in `events()` | Test that HOME/exit still work |
+| Does touch work in tabletop after the `!= Console` change? | The fix is implemented | Test handheld, tabletop, and dock |
 | Does `fsdevMountSdmc()` need to be explicit? | The port works today, but SDL/romfs may be providing it | Test file access from a clean boot; add if needed |
 | Does the clock restore on exit and focus loss? | A stuck boost affects heat/battery | Read `[clock]` logs before/after HOME and exit |
 

@@ -1,6 +1,6 @@
 /*
  * The Switch launcher, translated from PokeDaisy's Android LibraryActivity/LibraryScreen and the two reference
- * screenshots: a full-width rounded top bar (logo, POKéDAISY, six line-icon buttons), coloured filter pills with
+ * screenshots: a full-width rounded top bar (logo, POKéDAISY, five line-icon buttons), coloured filter pills with
  * counts, list/grid game cards, a floating button legend and light/dark themes. It reads ROMs, covers, saves and
  * actions from linux/library.c through library_native_*(); it never calls the old library's drawing.
  *
@@ -70,7 +70,11 @@ static int frameW, frameH;
 #define text_fit ui_kit_text_fit
 
 static int focus;      // 0 games, 1 pills, 2 header
-static int headerSel;  // 0 sort, 1 view, 2 add, 3 refresh, 4 help, 5 settings
+static int headerSel;  // 0 sort, 1 search, 2 view, 3 refresh, 4 help.
+                       // Android's header is SORT, SEARCH, VIEW, ADD, REFRESH, HELP. Switch
+                       // has no picker, so ADD is absent: games go in
+                       // sdmc:/switch/pokedaisy/roms. Settings is the rail's section (and
+                       // Android's Y shortcut), never a header button.
 static int sel, scroll;
 static bool optionsOpen, settingsOpen;
 static int optionsSel, settingsSel;
@@ -93,7 +97,6 @@ static int lastCount;
 static bool lastDark;
 static int lastView;
 static bool lastGrid;
-static unsigned lastSelected;
 
 /* ---- keyboard ---- */
 static bool keyboard_text(const char *guide, const char *initial, char *out, size_t outsz) {
@@ -409,12 +412,6 @@ static void glass_panel(struct pd_canvas *c, int x, int y, int w, int h, int r, 
       if (ring > 0)
         blend(c, x + xx, y + yy, border, ring);
     }
-}
-static void draw_divider(struct pd_canvas *c, int x, int y, int w) {
-  const Palette *p = library_native_dark() ? &DARK : &LIGHT;
-  blend(c, x, y, p->border, 160);
-  for (int i = 0; i < w; i++)
-    blend(c, x + i, y, p->border, 160);
 }
 
 /* ---- game art ---- */

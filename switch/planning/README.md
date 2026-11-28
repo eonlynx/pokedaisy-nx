@@ -4,6 +4,20 @@ This directory is the entry point for what is done, what is missing, and in what
 order. It does not replace the code or the area-specific documents; it links
 them.
 
+## Governing rule
+
+**Maximum fidelity to Android `app/` in landscape.** The Switch UI must look,
+behave, and be structured like Android's single-screen landscape UI. The only
+accepted differences are Horizon OS technical limits and the fact that the
+Switch is always one landscape screen. Do not add features that Android does
+not have. Reuse libnx, Fulldex, Emerald NX, and mkxp-z for technique, not for
+the visible interface.
+
+The full rule, the Android feature ledger, the approved platform differences,
+and the legacy paths to retire are in
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md). That page wins over older decisions
+in this directory.
+
 Documents reviewed to build it:
 
 - PokeDaisy: `switch/PORT.md`, `switch/DAISY_LAUNCHER.md`,
@@ -31,13 +45,18 @@ Documents reviewed to build it:
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-companion-4b.nro` |
 | Latest test SHA-256 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
+| Audit NRO | `dist/PokeDaisy-NX-pre4c-audit.nro` |
+| Audit SHA-256 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | Undefined symbols | 0 |
 | Hardware | **Final test pending** |
 
 The TTF launcher is built and audited, but **it has not been tested on a
 physical Switch yet**. The native Companion has started: 4A (shared kit and
 bridge) and 4B (native pause menu) are implemented; 4C (floating Companion,
-PARTY, SETTINGS) is next.
+PARTY, SETTINGS) is next. The pre-4C audit reconciled the Android parity rule:
+the launcher must adopt Android's landscape `GAMES / TOOLS / SETTINGS` rail, and
+the remaining Android-only features are inventoried in
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 
 ## Naming
 
@@ -78,19 +97,23 @@ PARTY, SETTINGS) is next.
 1. **Test `PokeDaisy-NX-companion-4b.nro` on hardware** and record failures in
    `HARDWARE_TEST.md`: L3, pause rows, confirmations, touch, input masking,
    save/load, leave, tabletop touch, Swkbd, exit.
-2. **Companion 4C**: floating Companion window + PARTY + SETTINGS.
+2. **Companion 4C**: floating Companion window + PARTY + SETTINGS, following
+   `ANDROID_PARITY.md` and `CompanionScreen.kt` / `SidePanel.kt`.
 3. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
-   NUZLOCKE, native HUD.
-4. **SET COVER**: dedicated PNG/JPG folder and visual picker, with the Fulldex
+   NUZLOCKE, native HUD (including the missing GAME look and MOVE ADVICE part).
+4. **Launcher 1B**: Android landscape rail (`GAMES / TOOLS / SETTINGS`),
+   PixelSmall parity, exact frames, animated backdrop, badges, ToolsPage, media
+   page. The previous no-rail decision is revoked. See
+   [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
+5. **SET COVER**: dedicated PNG/JPG folder and visual picker, with the Fulldex
    loader as reference.
-5. **Launcher 1B**: PixelSmall parity, exact frames, animated backdrop, badges,
-   full ToolsPage, media page. See [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
 6. **CHEATS**: `pk_cheats.c` + loader/list + native UI.
 
 ## Index
 
 | Document | Contents |
 |---|---|
+| [`ANDROID_PARITY.md`](ANDROID_PARITY.md) | Governing rule, Android feature ledger, approved differences, legacy paths, forgotten requirements. |
 | [`SCHEDULE.md`](SCHEDULE.md) | Work order, dependencies, and size of each block. |
 | [`DONE.md`](DONE.md) | What is done, commits, and artifacts. |
 | [`PENDING.md`](PENDING.md) | Everything pending, with priority, size, and dependencies. |
@@ -103,11 +126,14 @@ PARTY, SETTINGS) is next.
 
 ## Project rules
 
-- `app/src/main/kotlin/` is the visual and behavioural specification.
+- `app/src/main/kotlin/` is the visual, structural, and behavioural
+  specification, in its **landscape** form. See
+  [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
+- Do not add features that do not exist in Android.
 - `linux/library.c` is the data/action backend (`library_native_*`); its old
   drawing code is not the Switch UI.
 - Switch UI is written under `switch/ui/` using PokeDaisy's language: TTF,
-  Glass, light/dark themes, top bar, and tabs.
+  Glass, light/dark themes, the Android rail/header, and tabs.
 - Do not copy the UI of Fulldex, Emerald NX, mkxp-z, or Oracles. Reuse logic,
   loaders, structures, and patterns only.
 - No dead buttons and no "Not available on Switch yet": an action is shown only
@@ -115,3 +141,4 @@ PARTY, SETTINGS) is next.
 - No ROMs, saves, or copyrighted data.
 - `M_CORE_GB` and `M_CORE_GBA` stay enabled.
 - The NRO in `dist/` is not overwritten until the change is built and verified.
+- Update this directory after every block, including commits and artifacts.

@@ -9,9 +9,11 @@ the `mac-launcher` merge. Its conclusion changes the launcher direction:
 > does not have. "TTF on top of the Mac layout" must not continue as the final
 > solution.
 
-The approved Switch UI stays: full top bar, **no left rail**, Settings on `Y`.
-What changes is the level of component fidelity and the addition of the media
-page.
+The Switch UI target is Android's landscape layout: full top bar **and the
+left `GAMES / TOOLS / SETTINGS` rail**, with Settings in the rail. What changes
+is the level of component fidelity and the addition of the media page. The
+earlier no-rail decision is revoked by the parity rule in
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 
 ---
 
@@ -137,14 +139,18 @@ In short: it is classic Android in C, flatter, and without the media layer.
 
 What exists:
 
-- full top bar with flower, `POKéDAISY`, and five real actions;
-- no rail; Settings on `Y`, per the approved design;
+- full top bar with flower, `POKéDAISY`, and five real actions; Android's
+  ADD is not shown because Switch games go in `roms/` (no picker);
+- no rail yet: this is the main Android landscape deviation; Settings is on
+  `Y` as an interim;
 - pills, list/grid, covers, favourites, save, game menu;
 - TTF PixelSmall/PixelOperator, cached Glass, light/dark themes;
 - `Swkbd` search/rename, delete, backups, hide.
 
-What is missing for visual parity:
+What is missing for parity:
 
+- the Android left rail `GAMES / TOOLS / SETTINGS` (required; the rail is the
+  primary Settings path, while `Y` stays as Android's shortcut);
 - PixelSmall as the **default** main font (the launcher uses
   PixelSmall/PixelOperator, but does not reproduce the 1.25/1.0 metrics or
   `GbaText`'s three-copy shadow);
@@ -176,8 +182,9 @@ The current launcher is a **functional interim**, not final parity.
    - Android pixel frames and pills;
    - animated backdrop;
    - media page adapted to a single screen.
-4. **Keep the approved Switch layout**: top bar, no rail, Settings on `Y`.
-   The media page opens with `X`.
+4. **Adopt the Android landscape layout**: top bar plus the left
+   `GAMES / TOOLS / SETTINGS` rail, Settings in the rail, and the media page on
+   `X`. The old no-rail approval is revoked.
 5. **Do not copy the UI of Fulldex, Emerald NX, mkxp-z, or Oracles.** Reuse
    logic only.
 
@@ -204,7 +211,8 @@ final solution.
 - [ ] 1280x720 / 1920x1080 canvas without scaling a 640x360 canvas.
 - [ ] Animated `DaisyBackdrop`: blobs, dots, petals/logo.
 - [ ] Cached Glass per size/theme.
-- [ ] Top bar, pills, content, legend.
+- [ ] Top bar, **left `GAMES / TOOLS / SETTINGS` rail**, pills, content,
+  legend.
 - [ ] TTF PixelSmall by default; PixelOperator optional; Atkinson reading.
 - [ ] Three-copy shadow and 1.25/1.0 metrics.
 
@@ -246,6 +254,8 @@ final solution.
 ## 7. Acceptance criteria
 
 - The UI composes at real 1280x720/1920x1080, not a scaled 640x360.
+- The landscape `GAMES / TOOLS / SETTINGS` rail is present; Settings is not a
+  `Y`-only shortcut.
 - PixelSmall is the default main font.
 - The text shadow is three copies.
 - The backdrop has blobs, dots, and animated petals.
@@ -266,5 +276,6 @@ final solution.
 - Do not copy `mac-launcher` drawing.
 - Do not convert everything to Material3.
 - Do not use Atkinson for all UI.
-- Do not add a rail if the approved Switch design does not want one.
+- Do not omit the Android landscape rail: Switch is landscape, and Android's
+  wide layout has `GAMES / TOOLS / SETTINGS`.
 - Do not show ScreenScraper until network and product decisions exist.

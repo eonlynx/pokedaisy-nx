@@ -7,7 +7,8 @@ works" and to keep a record of every failure.
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-companion-4b.nro` | Companion 4B: native pause menu + hardening | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
+| `dist/PokeDaisy-NX-pre4c-audit.nro` | Pre-4C cleanup build (same behavior, dead code removed) | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
+| `dist/PokeDaisy-NX-companion-4b.nro` | Companion 4B: native pause menu + hardening (protected) | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
 | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | Previous TTF launcher + core | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | `dist/PokeDaisy-NX-daisy-launcher.nro` | Previous pixel launcher | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` |
 | `dist/PokeDaisy-NX-mGBA-base.nro` | mGBA base without launcher/clock | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` |
@@ -34,12 +35,14 @@ sdmc:/switch/pokedaisy/pokedaisy.nro
 - [ ] Boots without a black screen.
 - [ ] `[clock] CPU ... -> 1785 MHz (boost)` on stderr.
 - [ ] Launcher detects the resolution: 1280x720 handheld, 1920x1080 dock.
-- [ ] Top bar shows flower, `POKéDAISY`, and five buttons.
+- [ ] Top bar shows flower, `POKéDAISY`, and five buttons. **Interim:** the
+  Android `GAMES / TOOLS / SETTINGS` rail arrives in Launcher 1B.
 - [ ] Sort, search, list/grid, refresh, and help respond.
 - [ ] Pills ALL/FAV/RECENT/GB/GBC/GBA/DS/HACKS with correct counts.
 - [ ] List and grid show cover/title/path/save.
 - [ ] Light/dark theme and HIDDEN GAMES.
-- [ ] `A` opens a game; `B` opens the menu; `Y` opens settings.
+- [ ] `A` opens a game; `B` opens the menu; `Y` opens settings (Android's
+  shortcut; the rail becomes the primary path in Launcher 1B).
 - [ ] D-pad/stick and touch navigate; no double tap.
 - [ ] Game menu: FAVORITE, INFO, RENAME, RESTORE BACKUP, HIDE, DELETE.
 - [ ] DELETE asks for confirmation and deletes.
@@ -96,6 +99,21 @@ For each game:
 
 If exit fails, try `__nx_applet_exit_mode = 1` and an explicit
 `appletMainLoop`.
+
+## 5b. Native pause menu (`L3`, 4B)
+
+- [ ] `L3` opens the `PAUSED` window; `L3` closes it.
+- [ ] Window is sharp at 1280x720 and 1920x1080, not a scaled 320x240 panel.
+- [ ] D-pad/stick moves the selection; `A` activates; `B` closes.
+- [ ] Touch selects and activates rows.
+- [ ] Field actions (PC, FLY, TAKE OFF, FLASH, REPEL, BIKE, WILD) appear only
+  when the game supports them; blocked rows are dimmed with a reason.
+- [ ] SAVE STATE / LOAD STATE work; LOAD asks for confirmation.
+- [ ] FAST-FORWARD toggles and the game speed changes.
+- [ ] COMPANION and SETTINGS open the interim core Companion.
+- [ ] LEAVE GAME asks for confirmation and returns to the launcher.
+- [ ] The game keeps running behind the panel and receives no input.
+- [ ] `[pause] native pause menu ready (1280x720)` on stderr.
 
 ## 6. Native Companion (once it exists)
 

@@ -296,16 +296,3 @@ void ui_kit_text_fit(struct pd_canvas *c, int x, int y, int maxw, const char *te
   }
   ui_kit_text_draw(c, x, y, buf, font, px, color, shadow, 0);
 }
-
-void ui_kit_dim(struct pd_canvas *c, int alpha) {
-  if (!c || !c->px)
-    return;
-  for (int y = 0; y < c->h; y++)
-    for (int x = 0; x < c->w; x++)
-      ui_kit_blend(c, x, y, 0x000000, alpha);
-}
-
-void ui_kit_panel(struct pd_canvas *c, int x, int y, int w, int h, int r, uint32_t fill, uint32_t border, int alpha) {
-  ui_kit_round_fill(c, x, y, w, h, r, fill, alpha);
-  ui_kit_round_stroke(c, x, y, w, h, r, kitScale > 1 ? 3 : 2, border, 235);
-}

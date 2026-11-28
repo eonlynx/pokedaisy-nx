@@ -61,10 +61,24 @@ Sizes: **S** / **M** / **L** / **XL**.
     fast-forward; Emerald NX only touches CPU.
   - Measure before leaving it always on: heat, battery, and real mGBA gain.
 
-- [ ] **Clean up checklist and stale comments** · S
-  - `switch/ANDROID_LAUNCHER_CHECKLIST.md` had duplicate entries and old text
-    ("six line-icon buttons" in `launcher_ui.c`).
-  - Keep one list and link to this directory.
+- [x] **Clean up checklist and stale comments** · S
+  - `switch/ANDROID_LAUNCHER_CHECKLIST.md` was reduced to a pointer; its
+    duplicate checklist is now in this directory.
+  - The stale "six line-icon buttons" comment in `launcher_ui.c` is fixed.
+
+### Pre-4C audit (done)
+
+- [x] Removed the obsolete `switch/spikes/ui_kit` prototype (source, fonts, and
+  build outputs).
+- [x] Removed `draw_divider`, `lastSelected`, `ui_kit_dim`, and `ui_kit_panel`.
+- [x] Fixed the stale launcher header comment and `headerSel` comment.
+- [x] Inventoried Android-only features and added them to
+  [`ANDROID_PARITY.md`](ANDROID_PARITY.md) and this file.
+- [x] Revoked the no-rail launcher decision; Android's landscape
+  `GAMES / TOOLS / SETTINGS` rail is now required in Launcher 1B.
+- [x] Recompiled after the cleanup: 0 undefined symbols.
+- [ ] Hardware validation of the cleanup build is pending
+  (`PokeDaisy-NX-pre4c-audit.nro` or the protected 4B NRO).
 
 ---
 
@@ -72,21 +86,34 @@ Sizes: **S** / **M** / **L** / **XL**.
 
 ### Launcher 1B - visual parity + media page
 
-Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md). The current
-launcher is a functional subset of the classic launcher; it is not final parity
-and has no media page.
+Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md) and
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md). The current launcher is a functional
+subset of the classic launcher; it is not final parity and has no media page.
 
+- [ ] **Android landscape rail** · M — **required correction**: left
+  `GAMES / TOOLS / SETTINGS` rail as in `LibraryScreen.kt` and
+  `LibraryTools.kt`. Settings leaves its `Y`-only position; the rail is the
+  primary path, and `Y` remains as Android's shortcut. The previous no-rail
+  approval is revoked by the parity rule.
+- [ ] **Android header order** · S — SORT, SEARCH, VIEW, REFRESH, HELP.
+  ADD is intentionally absent: Switch games go in `roms/`, and no picker is
+  added. Settings is not a header button and is not substituted for ADD.
 - [ ] Animated `DaisyBackdrop` (blobs, dots, petals/logo) · M
 - [ ] PixelSmall as default; PixelOperator optional; Atkinson for reading only · S
 - [ ] Three-copy text shadow and 1.25/1.0 metrics · S
 - [ ] Exact pixel frames: `LibraryCard`, `OptionTitleWindow`,
   `OptionListWindow`, pills · M
 - [ ] NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED badges · M
+- [ ] Sort: DATE ADDED as well as NAME / LAST PLAYED · S
+- [ ] 3DS pill only when the 3DS core exists · S
 - [ ] ToolsPage with the tools that have a Switch backend · M
 - [ ] Media page with `X`: fanart/screenshot, logo, box art, capture/video,
   facts, story with auto-scroll · L
 - [ ] Crossfade, list ↔ media swap, media loading · M
 - [ ] Local media first; ScreenScraper later, optional · L
+- [ ] Android two-column game menu with icons and all real actions · M
+- [ ] Drag scrolling with momentum · M
+- [ ] Click sounds / haptics where Horizon supports them · S · optional
 
 ### SET COVER and the rest of the launcher
 
@@ -177,8 +204,8 @@ and has no media page.
 
 - [ ] **Haptics / click sounds** · S · optional
 - [ ] **Start/Menu quit and full controller focus traversal** · S
-- [ ] **Add games with a custom picker** · M
-  - Equivalent to Android's document picker; `roms/` folder + visual picker.
+- **ADD games**: not applicable on Switch. There is no system picker; copy
+  ROMs into `sdmc:/switch/pokedaisy/roms/`. No ADD button is added.
 - [ ] **Online covers / ScreenScraper** · L · optional
   - The Switch build has no `curl`/`posix_spawn` today; local covers only.
 
@@ -225,16 +252,37 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
 
 ### 4C - Window + PARTY + SETTINGS
 
-- [ ] `switch/ui/companion_ui.c/.h`: window 879x634 / 1317x950, 0x8C dim,
-  frame, X, tabs (max 5 + gear), MORE, L/R, transitions.
+- [ ] `switch/ui/companion_ui.c/.h`: Android floating window over the game,
+  0x8C dim, frame, X, tabs (max 5 + gear), MORE, L/R, transitions; landscape
+  only, no portrait/fold path.
 - [ ] `switch/ui/companion_party.c`: 2x3 slots, icon, nickname, level, HP,
-  status, item; summary MOVES/STATS/LEARN, SWITCH/EVOLVE/TAKE.
-- [ ] `switch/ui/companion_settings.c`: groups/rows from
+  status, item; summary MOVES/STATS/LEARN/INFO, SWITCH/EVOLVE/TAKE.
+- [ ] `switch/ui/companion_settings.c`: Android groups/rows from
   `pd_ui_settings.c`; native pick-lists; `pd_settings` +
   `PD_ACTION_SETTINGS_CHANGED`.
+- [ ] SETTINGS exposes the Android-backed rows: FF SPEED, FF MODE, SCENE
+  SPEEDS, GAME SPEED, REWIND, GAME VOLUME, MUTE, ASPECT/VIEW/ZOOM, AUTO ZOOM,
+  HUD, QUICK MENU style, THEME, DARK MODE, FONT, LANGUAGE, TAB BAR, BATTLE
+  options, FPS/CPU, NUZLOCKE, CHEATS switch.
 - [ ] D-pad/stick + A/B, touch, L/R.
 - [ ] Acceptance: PARTY and SETTINGS fully usable; settings persist; no empty
-  tabs.
+  tabs; Android structure, not the core's 320x240 layout.
+
+### 4C.1 - Android Quick Menu (`L3`)
+
+The 4B `PAUSED` list is an interim host menu, not Android's Quick Menu. This
+block reconciles it.
+
+- [ ] `switch/ui/quick_ui.c/.h`: RING and GRID, left stick aims on RING,
+  D-pad steps on GRID.
+- [ ] Actions from `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE,
+  ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN (DS only),
+  COMPANION.
+- [ ] Persist the shown actions and order (`SETTINGS > QUICK MENU`).
+- [ ] Blocked actions dimmed with their reason.
+- [ ] `HEAL`, `ROD`, and `TURBO` appear only when their engines exist; no dead
+  tiles.
+- [ ] Acceptance: L3 opens Android's Quick Menu, not a second pause list.
 
 ### 4D - BAG, DEX, MAP, GUIDE
 
@@ -262,13 +310,48 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
 ### 4F - Native HUD and polish
 
 - [ ] `switch/ui/hud_ui.c`: CORNERS/CORNERS 2/RAILS/DOCK,
-  GLASS/WHITE GLASS/WINDOW, party/minimap/balls/repel/buttons; `hud.c` for
-  data/hits.
+  GLASS/WHITE GLASS/WINDOW **plus the missing GAME look**, party/minimap/
+  balls/repel/buttons; `hud.c` for data/hits.
+- [ ] Add the missing `MOVE_ADVICE` HUD part to the core and the native HUD.
 - [ ] `switch/ui/ui_anim.c`: transitions, shoulder hints, toasts. MIT reference:
   `The-Oracles-Project-NX/launcher/ui/ui_anim.c`.
-- [ ] `HEAL` in the pause menu if `PD_FIELD_HEAL` is validated; `ROD` has no
-  portable C yet.
-- [ ] Acceptance: no pixel UI left in-game.
+- [ ] Status bar: place, money, clock, battery, on the game or the Companion.
+- [ ] Shaders: LCD, LCD PAPER, SCANLINES, CRT, grid strength, smoothing, GBA
+  colours, on Companion.
+- [ ] Overlays: Daisy, Bezel, imported RetroArch overlays.
+- [ ] `HEAL` (Pokémon Center) in the Quick Menu once the engine is ported.
+- [ ] `ROD` (old/good/super) and `TURBO A` once their engines are ported.
+- [ ] Acceptance: no pixel UI left in-game; no Android-only feature missing
+  from [`ANDROID_PARITY.md`](ANDROID_PARITY.md) without a documented reason.
+
+---
+
+## P1 - Android gaps found by the pre-4C audit
+
+These are real `app/` features that did not have a block yet. The full ledger
+is [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
+
+- [ ] **Android manual / HELP pages** · M
+  - `DocsScreen.kt`, `DocsStore.kt`, `docs/manual/*`.
+  - Launcher HELP opens the relevant pages instead of a one-screen legend.
+- [ ] **First-run setup** · M
+  - `SetupFlow.kt`, `SetupScreen.kt`: folders, buttons, media, covers.
+  - On Switch: fixed folders plus a short button/media check; no document
+    picker.
+- [ ] **Save import** · M
+  - `SaveImportFlow.kt`: bring an existing `.sav`/`.srm` into `saves/`.
+  - Custom visual picker; backup before replacing.
+- [ ] **BPS ROM patcher** · L
+  - `BpsPatch.kt`, `RomPatcher.kt`, `RomPatchFlow.kt`.
+  - Needs a native patcher and the ToolsPage entry.
+- [ ] **ROM archives (ZIP / 7z)** · L
+  - `RomArchive.kt`; extract into `roms/` with a visual picker.
+- [ ] **Launcher language** · M
+  - Android `L10n` and `TrLibrary`; the core already has `pd_language`.
+- [ ] **Click sounds / haptics** · S · optional
+  - `ClickSound.kt`, `TouchHaptics.kt`; only where Horizon exposes them.
+- [ ] **3DS library pill and core** · XL
+  - `RomCategory.N3DS`, `n3ds/`; only when a 3DS core exists.
 
 ---
 
@@ -293,6 +376,18 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
   - `pksm::Sav` has money, bag, boxes, party, dex, trainer.
   - PokeDaisy UI; do not reuse Fulldex's UI.
 
+- [ ] **MAKEOVER: PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, RIDE ON, DAY AND NIGHT** · XL · optional
+  - Android `PlayerLook.kt`, `RideOn.kt`, `DayNight.kt`, `TextLook.kt`,
+    `pk_wide.c` follower.
+  - Cross-ROM sprite patches and a palette-tint/follower engine are not ported.
+  - `FLY ON`, `FLY STYLE`, and `FLIGHT AREA` already exist in the core.
+- [ ] **Android game options: HM FREE, EXP SHARE, LEVEL CAP, SHINY ODDS** · L
+  - `GameOptions.kt`, `HmFree.kt`, `ExpShare.kt`, `LevelCap.kt`,
+    `ShinyOdds.kt`.
+  - Missing C engines; do not show the rows until they exist.
+- [ ] **WIDE look-around, TWEAKS, LIGHT COMPANION** · M
+  - Right-stick camera (`WideCamera.kt`), companion motion tweaks
+    (`Tweaks.kt`), and the reduced-animation mode (`LightCompanion.kt`).
 - [ ] **Memory Link / combined Pokédex** · M/L · optional
   - `fulldex/frontend/memory_link.h`, `dex_page.h`.
   - Useful for Fulldex parity, not blocking PokeDaisy.
@@ -316,7 +411,9 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
 ## Open decisions
 
 1. **Companion first or SET COVER/CHEATS first?**
-   - Recommended: P0 → SET COVER → Companion 4A–4C → CHEATS → the rest.
+   - Current order: finish P0 hardware validation, then 4C → 4D-4F, then
+     Launcher 1B and SET COVER/CHEATS. The parity rule makes the launcher rail
+     a required correction, but it does not block 4C.
 2. **PKSM-Core for Gen 4/5 or port the Kotlin logic?**
    - Recommended: PKSM-Core; it already builds on Switch in Fulldex and avoids
      duplicating rules.
@@ -325,4 +422,11 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
 4. **EMC 1600 always on or only during FF?**
    - Measure; Fulldex uses it only during fast-forward.
 5. **Full screen or floating window for the Companion?**
-   - Approved: floating window using the `SidePanel.kt` geometry.
+   - Approved: floating window using the `SidePanel.kt` geometry. The Android
+     side-panel option is a later alternative, not the 4C target.
+6. **Launcher rail or no rail?**
+   - **Resolved by the parity rule: rail.** Android landscape has
+     `GAMES / TOOLS / SETTINGS`; Launcher 1B must reproduce it.
+7. **Is the 4B `PAUSED` list the final Quick Menu?**
+   - **No.** It is an interim host menu. 4C.1 replaces it with Android's
+     RING/GRID Quick Menu.

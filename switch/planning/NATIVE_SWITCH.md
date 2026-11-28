@@ -10,8 +10,10 @@ use them:
   `docs/SWITCH.md`.
 - The-Oracles-Project-NX: `launcher/main.c`, `sdl_*`, `ui/ui_anim.c`.
 
-The rule: PokeDaisy keeps its UI; from the neighbours we take **calls,
-initialization order, and error handling**, not their interface.
+The rule: PokeDaisy keeps its Android landscape UI; from the neighbours we take
+**calls, initialization order, and error handling**, not their interface. The
+governing rule and feature ledger are in
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 
 Status: the `Swkbd` preset/guide/cancel/log change, tabletop touch, explicit
 `appletMainLoop`, `__nx_applet_exit_mode`, and focus pause are **implemented**;

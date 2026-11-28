@@ -5,9 +5,11 @@ touched.
 
 General rule:
 
+- **Android `app/` in landscape**: the structural and visual specification.
+  See [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 - **Logic, loaders, structures, and rules**: reuse.
 - **UI**: do not copy. Every Switch screen is written under `switch/ui/` with
-  TTF/Glass and PokeDaisy's design.
+  TTF/Glass and PokeDaisy's Android design.
 - **Platform code**: only libnx/Horizon; never Android, macOS, Windows, or 3DS.
 
 ---

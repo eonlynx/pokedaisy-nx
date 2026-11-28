@@ -6,10 +6,13 @@ validation pending.** The launcher from `origin/mac-launcher` is merged into
 HID touch integrated. Native hardening is in: `Swkbd` preset/guide/clean
 cancel, tabletop touch, explicit `appletMainLoop`, exit mode, and focus pause.
 Companion 4A (shared `ui_kit` + `pd_core_ui`) and 4B (native `L3` pause menu)
-are implemented; 4C (floating Companion + PARTY + SETTINGS) is next. The TTF
-launcher is the classic subset, not full parity: Launcher 1B (PixelSmall exact
-metrics, animated backdrop, badges, ToolsPage and the `X` media page) is still
-pending. melonDS remains pending. Live plan:
+are implemented; 4C (floating Companion + PARTY + SETTINGS) is next. The
+pre-4C audit added the governing Android-horizontal rule in
+[`planning/ANDROID_PARITY.md`](planning/ANDROID_PARITY.md), removed dead
+prototype code, and corrected the launcher plan: Android's landscape
+`GAMES / TOOLS / SETTINGS` rail is required in Launcher 1B, and ADD is not
+shown because Switch games go in `roms/`. The TTF launcher is still the classic
+subset, not full parity. melonDS remains pending. Live plan:
 [`planning/README.md`](planning/README.md).
 
 ## Commits
@@ -76,6 +79,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-daisy-launcher.nro` | 13,322,424 | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` | yes (`clkrst` + HID) |
 | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | yes (`clkrst` + HID) |
 | `dist/PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | yes (`clkrst` + HID, native pause) |
+| `dist/PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | yes (`clkrst` + HID, cleanup build) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 
@@ -132,9 +136,14 @@ Expected signs:
 
 ## Known limitations
 
-- The launcher is TTF/Glass at native 720p/1080p, but the in-game Companion
-  is still the core's 320x240 UI scaled by the host. Fase 4 (native Companion
-  at 720p/1080p) is pending.
+- The launcher is TTF/Glass at native 720p/1080p, but it does not yet reproduce
+  Android's landscape `GAMES / TOOLS / SETTINGS` rail; Settings is on `Y` as an
+  interim. Launcher 1B corrects this.
+- The in-game Companion is still the core's 320x240 UI scaled by the host.
+  Companion 4A/4B are done; 4C (native floating window, PARTY, SETTINGS) is
+  next.
+- Android's ADD button is not present: Switch games are copied into
+  `sdmc:/switch/pokedaisy/roms/`.
 - Online cover download, browser opening, Finder/Explorer reveal and moving
   the saves folder use POSIX tools that Horizon does not have; they are stubbed.
 - The macOS menu bar, updater, signing/notarizing and DSperate `MAP_JIT` patch

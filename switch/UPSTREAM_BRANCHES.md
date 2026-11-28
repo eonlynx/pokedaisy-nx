@@ -38,19 +38,21 @@ resolution.
 
 ## Recommendation
 
-Use the macOS launcher as the **structural base** and keep the Android design as
-the visual specification:
+Use the macOS launcher as a **logic and back-end reference**, not as the
+structural or visual specification. Android `app/` is the structural and visual
+specification, in its landscape form (see
+[`planning/ANDROID_PARITY.md`](planning/ANDROID_PARITY.md)):
 
 - merge `mac-launcher` for its launcher logic, features, covers, settings,
   controller navigation, pointer/touch hooks and DS ENGINE row;
 - keep the Switch performance changes and the static-core build;
-- replace/augment its pixel-text drawing with Spike 1's TTF + Glass at
-  1280x720/1920x1080, keeping its layout and hit-testing;
+- build the visible shell under `switch/ui/` from the Android landscape
+  structure: top bar, left `GAMES / TOOLS / SETTINGS` rail, pills, cards, and
+  media page, at 1280x720/1920x1080;
 - keep the Android/Spike 1 work for the in-game Companion, which the Mac branch
   does not replace.
 
-This is faster and less risky than re-implementing the Compose launcher from
-scratch, while still reaching the approved native-resolution look.
+This reuses proven logic without freezing the Mac layout as the Switch UI.
 
 
 ## What is useful for the Switch port
@@ -72,9 +74,10 @@ scratch, while still reaching the approved native-resolution look.
 
 This is the closest thing to the requested modern launcher, and it is already
 Canvas/ARGB based (`pd_canvas`), so it fits the Switch renderer. It uses the
-project's pixel fonts, not TTF; the Spike 1 TTF/Glass work is still the way to
-get the requested crisp text, but the layout, navigation and features are
-directly reusable.
+project's pixel fonts, not TTF. The Spike 1 TTF/Glass work is the way to get
+crisp text, and its **logic, navigation patterns, and features** are directly
+reusable; the visible layout and structure come from Android's landscape UI,
+not from the Mac drawing.
 
 `linux/library.c` auto-merges cleanly with the Switch port (only `README.md`,
 `libretro/CMakeLists.txt` and `linux/main.c` conflict in a trial merge with

@@ -58,6 +58,29 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] `pd_core_*` state/FF/leave/companion bridge.
 - [ ] Hardware validation of the pause menu is still pending.
 
+## Pre-4C audit and cleanup
+
+- [x] Removed the obsolete `switch/spikes/ui_kit` prototype: tracked source,
+  fonts, and build outputs.
+- [x] Removed dead `draw_divider`, `lastSelected`, `ui_kit_dim`, and
+  `ui_kit_panel`.
+- [x] Fixed stale launcher comments ("six" actions, `headerSel`) and verified
+  the Android header order: SORT, SEARCH, VIEW, ADD, REFRESH, HELP. Switch
+  keeps SORT, SEARCH, VIEW, REFRESH, HELP; ADD is intentionally absent because
+  ROMs go in `roms/`; Settings is the rail section.
+- [x] Added `planning/ANDROID_PARITY.md`: governing rule, Android feature
+  ledger, platform differences, engine gaps, legacy paths, forgotten
+  requirements.
+- [x] Revoked the no-rail launcher decision; the Android landscape rail is now
+  required in Launcher 1B.
+- [x] Identified missing Android features: HEAL, ROD, TURBO, HUD GAME look,
+  MOVE ADVICE, status bar, full shaders, overlays, RING/GRID Quick Menu,
+  launcher rail, media page, and the remaining tools.
+- [x] Rebuilt after the cleanup with 0 undefined symbols:
+  `dist/PokeDaisy-NX-pre4c-audit.nro`, 15,125,888 bytes, SHA-256
+  `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08`.
+- [ ] Hardware validation of this cleanup build is pending.
+
 ## Native launcher
 
 > The current launcher is a **functional subset** of the classic Android
@@ -68,13 +91,17 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] Native canvas at 1280x720 / 1920x1080; `ui = H/360`.
 - [x] Full top bar with flower, `POKéDAISY`, and five real actions: sort,
   search, list/grid, refresh, help.
-- [x] No left rail and no `+` button; Settings on `Y` (approved layout).
+- [x] Interim top bar and no rail; the Android landscape
+  `GAMES / TOOLS / SETTINGS` rail is **pending in Launcher 1B**, not an
+  approved final layout.
 - [x] Pills ALL / FAVORITES / RECENT / GB / GBC / GBA / DS / HACKS with colour,
   icon, and backend count.
 - [x] List view: cover, title, path, favourite, save, `⋮`, gold border/fill.
 - [x] Grid view: cover, title, save disk, gold border.
 - [x] Light/dark themes, cached Glass, blob background.
-- [x] Floating legend `A OPEN / B OPTIONS / Y SETTINGS`.
+- [x] Floating legend `A OPEN / B OPTIONS / Y SETTINGS` (interim; the rail
+  becomes the primary Settings path in Launcher 1B, and `Y` stays as Android's
+  shortcut).
 - [x] Sort NAME / LAST PLAYED with a real selector
   (`library_native_set_sort`).
 - [x] Search through `Swkbd` and a real filter (`library_native_set_search`).
@@ -86,9 +113,12 @@ audited on the host; **it does not** mean tested on hardware.
   two-step confirmation.
 - [x] HIDE and HIDDEN GAMES > SHOW ALL.
 - [x] Launcher settings: THEME/DARK MODE and HIDDEN GAMES.
-- [x] Strict audit: removed `"Not available on Switch yet"`, `SAVE FOLDER`,
-  `ADD TO HOME`, `LINK PLAY`, `CHEATS`, `REPLACE/SET/RESET COVER`,
-  `LOAD SAVE`, `SAVE EDITOR`, dead icons, and dead enums.
+- [x] Strict audit: removed `"Not available on Switch yet"` and hid menu
+  entries whose backend is missing (`SAVE FOLDER`, `ADD TO HOME`, `LINK PLAY`,
+  `CHEATS`, `REPLACE/SET/RESET COVER`, `LOAD SAVE`, `SAVE EDITOR`) until their
+  engines exist. These are **not** dropped from Android parity; they are
+  tracked in [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
+- [x] Removed dead icons and enums from the previous menu.
 
 ## Core and in-game experience
 
@@ -112,7 +142,10 @@ audited on the host; **it does not** mean tested on hardware.
   and test guide.
 - [x] `switch/UPSTREAM_BRANCHES.md`: audit of `macos-support` and
   `mac-launcher`.
-- [x] `switch/ANDROID_LAUNCHER_CHECKLIST.md`: launcher checklist.
+- [x] `switch/ANDROID_LAUNCHER_CHECKLIST.md`: reduced to a pointer to the
+  planning directory (the duplicate checklist was removed).
+- [x] `switch/planning/ANDROID_PARITY.md`: governing rule and full Android
+  feature ledger.
 - [x] `README.md`: description, features, install, build, and "What is not in
   this build".
 - [x] `docs/manual/*`: Companion, cheats, saves, link play, Pal Park/Poké
@@ -137,7 +170,8 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | Current test build; hardware pending |
+| `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |
+| `PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | Protected 4B build; hardware pending |
 | `PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | Reference launcher; hardware pending |
 | `PokeDaisy-NX-daisy-launcher.nro` | 13,322,424 | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` | Previous pixel launcher |
 | `PokeDaisy-NX-mGBA-base.nro` | 13,277,368 | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` | mGBA base without launcher/clock |

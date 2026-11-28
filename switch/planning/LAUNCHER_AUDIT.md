@@ -8,7 +8,8 @@ Status values:
 - **Done**: implemented in the current NRO.
 - **Partial**: present but not at Android parity.
 - **Pending**: has a backend or a planned reusable engine, but no Switch UI yet.
-- **Omitted**: Android-only or impossible on Horizon.
+- **Omitted**: impossible on Horizon, or not applicable to a one-screen
+  landscape console (portrait, fold, dual-screen, phone touch pad).
 - **Optional**: possible, but not required for parity.
 
 ## Sections
@@ -19,10 +20,12 @@ Android has three library sections:
 |---|---|---|
 | GAMES | Library, pills, grid/list, game menu | Done, with classic subset |
 | TOOLS | LibraryTools (8 tools) | Not shown yet |
-| SETTINGS | Settings pages | Only theme/hidden games in the launcher; the rest belongs to the Companion |
+| SETTINGS | Settings pages | **Rail section pending**; the full pages belong to the Companion on Switch |
 
-The approved Switch layout has **no left rail** and Settings on `Y`; the
-Android rail is intentionally not reproduced.
+The parity rule requires Android's landscape layout: a **left
+`GAMES / TOOLS / SETTINGS` rail**. The current launcher's no-rail layout and
+`Y`-only Settings are an interim deviation, corrected in Launcher 1B. See
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 
 ## Header and library chrome
 
@@ -31,10 +34,10 @@ Android rail is intentionally not reproduced.
 | Sort | `launcherHeader()` / `LibraryHeaderIcon` | **Done**: NAME / LAST PLAYED picker |
 | Search | `launcherHeader()` / `SearchStrip` | **Done** via `Swkbd`; **partial** because it is a header action, not the exact strip |
 | Grid/list | `launcherHeader()` | **Done** |
-| Add games | `launcherHeader()` / document picker | **Omitted** until a native picker; ROMs go in `roms/` |
+| Add games | `launcherHeader()` / document picker | **Not on Switch**: ROMs are copied into `roms/`; no ADD button and no picker |
 | Refresh | `launcherHeader()` | **Done** |
 | Help | `launcherHeader()` | **Done** as control help |
-| Settings | Rail / `launcherKey` | **Done** on `Y`, per approved layout |
+| Settings | Rail / `launcherKey` | **Pending**: rail becomes primary in 1B; `Y` stays as Android's shortcut |
 | POKéDAISY logo/title | `OptionTitleWindow` | **Partial**: flower + text, not the exact layered window |
 | Filter pills | `QuickViewPills.kt` | **Done**: ALL/FAV/RECENT/GB/GBC/GBA/DS/HACKS with counts and colours |
 | Button legend | `ButtonLegend` / `FaceButton` | **Partial**: text legend, not A/B/X/Y face buttons |
@@ -63,7 +66,7 @@ Reference: `romMenuItems()` in `app/`.
 | LOAD SAVE | Yes | **Pending**: custom save picker |
 | RESTORE BACKUP | Yes | **Done** with two-step confirmation |
 | SAVE EDITOR | Yes | **Pending**: Gen 3 C engine; Gen 4/5 PKSM-Core |
-| SAVE FOLDER | Yes | **Omitted**: fixed Horizon folder, no picker |
+| SAVE FOLDER | Yes | **Pending**: fixed Horizon folder today; custom picker later |
 | CHEATS | Yes | **Pending**: `pk_cheats.c` + loader/UI |
 | HIDE | Yes | **Done** |
 | DELETE | Yes | **Done** with confirmation |
@@ -118,11 +121,14 @@ belong to the native Companion, not a duplicate launcher page.
 The strict audit removed:
 
 - `"Not available on Switch yet"` everywhere.
-- Menu entries without a backend: `SAVE FOLDER`, `ADD TO HOME`, `LINK PLAY`,
-  `CHEATS`, `REPLACE/SET/RESET COVER`, `LOAD SAVE`, `SAVE EDITOR`.
+- Menu entries without a backend were hidden until their engine exists:
+  `SAVE FOLDER`, `ADD TO HOME`, `LINK PLAY`, `CHEATS`,
+  `REPLACE/SET/RESET COVER`, `LOAD SAVE`, `SAVE EDITOR`. They remain in the
+  Android parity ledger, not deleted from the plan.
 - Dead icons and menu enums (`icon_plus`, `icon_gear`, old action IDs).
-- The invented header `+` and gear; the approved Switch header has five real
-  actions only.
+- The invented header `+` and gear. The Switch header keeps Android's real
+  actions: SORT, SEARCH, VIEW, REFRESH, HELP; ADD is omitted because games go
+  in `roms/`; Settings is not a header button.
 
 ## Landscape verification
 
@@ -131,21 +137,28 @@ Reference: `LibraryScreen.kt:281-293`.
 - Android computes `wide = maxWidth >= maxHeight`.
 - Wide: `LibraryNav(vertical = true)` — a left rail.
 - Tall: `LibraryNav(vertical = false)` — a bottom bar.
-- The Switch launcher has **no rail and no bottom bar**. It uses the approved
-  top bar, full-width content, pills, list/grid, and Settings on `Y`.
+- The Switch is always wide/landscape, so the **left rail** is the correct
+  Android layout to reproduce.
+- The current Switch launcher has **no rail and no bottom bar**; it uses a
+  top bar, full-width content, pills, list/grid, and Settings on `Y`. This is
+  an interim deviation, not the final design. Android's classic library also
+  keeps `Y` as a Settings shortcut next to the rail.
 - `switch/ui/launcher_ui.c` has no portrait or bottom-navigation code path.
-- The native Companion is planned as a 16:9 floating window with top tabs; no
-  `PortraitGrip`, no portrait panel, no bottom phone navigation.
+- The native Companion is planned as a landscape floating window with top
+  tabs; no `PortraitGrip`, no portrait panel, no bottom phone navigation.
 
-Conclusion: the Switch UI is horizontal-only. It intentionally diverges from
-Android's landscape rail because the approved Switch layout removed it; that is
-not a leftover portrait element.
+Conclusion: the Switch UI is horizontal-only. It must follow Android's
+**landscape rail**, not its tall bottom bar, and not the interim no-rail
+launcher.
 
 ## Open audit gaps
 
+- The Android landscape rail is not implemented yet; it is required in
+  Launcher 1B.
 - The exact Android `LibraryCard` layered frames and `QuickViewPills` stripes
   are not reproduced yet (Launcher 1B).
 - `LibraryGameMenu` is not yet the two-column icon menu of Android.
 - The Android media page and ScreenScraper flow are not implemented.
 - Support/status badges need backend fields before they can be shown.
-- The full Settings pages need a decision: launcher or Companion.
+- The full Settings pages live in the native Companion, not a duplicated
+  launcher page.

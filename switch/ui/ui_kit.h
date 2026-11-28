@@ -33,7 +33,4 @@ void ui_kit_text_draw(struct pd_canvas *c, int x, int y, const char *text, int f
 void ui_kit_text_fit(struct pd_canvas *c, int x, int y, int maxw, const char *text, int font, int px, uint32_t color,
                      uint32_t shadow);
 
-void ui_kit_dim(struct pd_canvas *c, int alpha);
-void ui_kit_panel(struct pd_canvas *c, int x, int y, int w, int h, int r, uint32_t fill, uint32_t border, int alpha);
-
 #endif

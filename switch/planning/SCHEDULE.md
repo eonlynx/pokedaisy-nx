@@ -6,24 +6,26 @@ block assumes the previous one.
 Sizes: **S** (one session), **M** (2–4 sessions), **L** (1–2 weeks), **XL**
 (several weeks / external dependency).
 
-Current position: **1 (native hardening)**, **3 (Companion 4A)** and
-**4 (Companion 4B)** are implemented; hardware test of 0/1/4 is pending.
-Next code block: **5 (Companion 4C)**.
+Current position: **1 (native hardening)**, **3 (Companion 4A)**, and
+**4 (Companion 4B)** are implemented, and the **pre-4C audit** is complete.
+Hardware test of 0/1/2b/3/4 is pending. Next code block: **5 (Companion 4C)**.
 
 ## Recommended order
 
 | # | Block | Size | Depends on | Result |
 |---|---|---|---|---|
 | 0 | Test the current NRO on hardware | S | — | A list of real failures, not guesses |
+| 0b | Pre-4C audit, cleanup, and parity rule | M | 0 | Dead code removed; Android ledger and rail correction documented |
 | 1 | Harden native Switch | M | 0 | Correct `Swkbd`, tabletop touch, exit/focus |
 | 2 | SET COVER + RESET COVER | M | 1 | User PNG/JPG covers in `covers/` |
-| 2b | Launcher 1B: visual parity + media page | L | 0, 1 | PixelSmall, exact frames, animated backdrop, badges, media page |
+| 2b | Launcher 1B: Android landscape rail, visual parity, media page | L | 0, 0b, 1 | Rail, PixelSmall, exact frames, animated backdrop, badges, media page |
 | 3 | Companion 4A: `ui_kit` + `pd_core_ui` bridge | M | 0 | Shared base, no visual change |
-| 4 | Companion 4B: native pause menu | M | 3 | `L3` opens a real TTF/Glass menu |
+| 4 | Companion 4B: native pause menu | M | 3 | `L3` opens a real TTF/Glass menu (interim; Android Quick Menu in 4C.1) |
 | 5 | Companion 4C: shell + PARTY + SETTINGS | L | 4 | Floating window operational |
+| 5b | Companion 4C.1: Android Quick Menu RING/GRID | M | 5 | `L3` becomes Android's Quick Menu |
 | 6 | Companion 4D: BAG, DEX, MAP, GUIDE | L | 5 | Main tabs complete |
 | 7 | Companion 4E: BATTLE, STATES, BOXES, CARD, NUZLOCKE | L | 6 | Parity with `pd_ui` |
-| 8 | Companion 4F: native HUD and polish | M | 7 | No pixel UI left in-game |
+| 8 | Companion 4F: native HUD and polish | M | 7 | No pixel UI left in-game; GAME look, MOVE ADVICE, status bar, shaders, overlays |
 | 9 | CHEATS | M | 3 | `pk_cheats` + list + native UI |
 | 10 | Native Gen 3 SAVE EDITOR | L | 3 | `pd_save.c` with PokeDaisy UI |
 | 11 | Gen 3 TRADE SAVES | M | 10 | `pd_trade` with native UI |
@@ -37,16 +39,16 @@ Next code block: **5 (Companion 4C)**.
 ## Milestones
 
 ### Milestone A - "Reliable launcher"
-- 0, 1, 2, and 2b.
+- 0, 0b, 1, 2, and 2b.
 - The current launcher is tested, the keyboard is visible, tabletop works,
-  covers can be changed without a PC, and the native shell reaches classic
-  visual parity plus the media page.
+  covers can be changed without a PC, and the native shell reaches Android's
+  landscape rail, classic visual parity, and the media page.
 - Does not touch the Companion.
 
 ### Milestone B - "Native Companion"
-- 3, 4, 5, 6, 7, and 8.
+- 3, 4, 5, 5b, 6, 7, and 8.
 - The in-game experience stops being scaled 320x240 and becomes TTF/Glass at
-  the real resolution.
+  the real resolution, with Android's Quick Menu and Companion structure.
 - Keeps `pd_ui` as the state machine.
 
 ### Milestone C - "Tools"

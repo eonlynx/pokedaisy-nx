@@ -133,6 +133,11 @@ port-specific reasons:
 - The cover worker needs `curl` and `posix_spawn`; both are absent on Horizon.
 - The Android services (updates, accounts, achievements) have no SDL2 frontend
   equivalent here.
+- The native launcher does not yet reproduce Android's landscape
+  `GAMES / TOOLS / SETTINGS` rail; that is Launcher 1B. The in-game Companion
+  is still the core's 320x240 UI scaled by the host until 4C.
+- Android's ADD button is not present: ROMs are copied into
+  `sdmc:/switch/pokedaisy/roms/`.
 - Hardware validation is pending.
 
 ## Upstream compatibility
