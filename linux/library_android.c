@@ -13,6 +13,7 @@
 #include "pd_icons_gen.h"
 #include "pd_library_internal.h"
 #include "pd_ui.h"
+#include "tool_icons.h"
 #include "ui_kit.h"
 
 #include <SDL.h>
@@ -307,10 +308,32 @@ static bool inside(float x, float y) {
   }
   return n & 1;
 }
+struct icon_cache { const char *path; int size; uint32_t color; uint32_t *px; };
+static struct icon_cache iconCache[16];
+static int iconCacheN;
+static void icon_cache_free(void) {
+  for (int i = 0; i < iconCacheN; i++)
+    free(iconCache[i].px);
+  iconCacheN = 0;
+}
 static void icon_path(struct pd_canvas *c, const char *d, int cx, int cy, int size, uint32_t color) {
+  for (int i = 0; i < iconCacheN; i++)
+    if (iconCache[i].path == d && iconCache[i].size == size && iconCache[i].color == color) {
+      int x0 = cx - size / 2, y0 = cy - size / 2;
+      for (int py = 0; py < size; py++)
+        for (int px = 0; px < size; px++) {
+          uint32_t p = iconCache[i].px[py * size + px];
+          if (p >> 24)
+            ui_kit_blend(c, x0 + px, y0 + py, p & 0xFFFFFF, (int)(p >> 24));
+        }
+      return;
+    }
   parse_path(d);
   if (!edgeN)
     return;
+  uint32_t *buf = NULL;
+  if (iconCacheN < (int)(sizeof iconCache / sizeof *iconCache))
+    buf = calloc((size_t)size * size, sizeof *buf);
   int x0 = cx - size / 2, y0 = cy - size / 2;
   for (int py = 0; py < size; py++)
     for (int px = 0; px < size; px++) {
@@ -322,9 +345,15 @@ static void icon_path(struct pd_canvas *c, const char *d, int cx, int cy, int si
           if (inside(x, y))
             cover++;
         }
-      if (cover)
+      if (cover) {
+        if (buf)
+          buf[py * size + px] = ((uint32_t)(cover * 255 / 4) << 24) | (color & 0xFFFFFF);
         ui_kit_blend(c, x0 + px, y0 + py, color, cover * 255 / 4);
+      }
     }
+  if (buf) {
+    iconCache[iconCacheN++] = (struct icon_cache){d, size, color, buf};
+  }
 }
 #define ICON_SORT "M3 18 H9 V16 H3 Z M3 6 V8 H21 L21 6 L3 6 Z M3 13 H15 V11 H3 Z"
 #define ICON_VIEW_LIST "M3 14 H7 V10 H3 V14 Z M3 19 H7 V15 H3 V19 Z M3 9 H7 V5 H3 V9 Z M8 14 H21 V10 H8 V14 Z M8 19 H21 V15 H8 V19 Z M8 5 V9 H21 V5 H8 Z"
@@ -541,6 +570,26 @@ static void option_list_window(struct pd_canvas *c, int x, int y, int w, int h, 
   layered_box(c, x, y, w, h, 2 * u, p->list_layers, p->list_widths, 5, fill);
 }
 
+static void draw_tool_icon(struct pd_canvas *c, const char *const *rows, const char *keys, const uint32_t *colors,
+                           int cx, int cy, int size) {
+  int cell = size / 32;
+  if (cell < 1) cell = 1;
+  int side = cell * 32;
+  int x0 = cx - side / 2, y0 = cy - side / 2;
+  for (int r = 0; r < 32; r++)
+    for (int col = 0; col < 32 && rows[r][col]; col++) {
+      char ch = rows[r][col];
+      if (ch == '.')
+        continue;
+      const char *k = strchr(keys, ch);
+      if (!k)
+        continue;
+      uint32_t color = colors[k - keys];
+      for (int yy = 0; yy < cell; yy++)
+        for (int xx = 0; xx < cell; xx++)
+          ui_kit_put(c, x0 + col * cell + xx, y0 + r * cell + yy, color);
+    }
+}
 static void draw_rail(struct pd_canvas *c) {
   const Look *p = look();
   // LibraryNav: the frame is only on the side facing the page (right); the
@@ -553,7 +602,9 @@ static void draw_rail(struct pd_canvas *c) {
     inset += lw;
   }
   static const char *const labels[3] = {"GAMES", "TOOLS", "SETTINGS"};
-  const struct pd_art *icons[3] = {&LIB_ICON_GAMES, &LIB_ICON_TOOLBOX, &LIB_ICON_SETTINGS};
+  const char *const *rows[3] = {TOOL_GAMES_ROWS, TOOL_TOOLBOX_ROWS, TOOL_SETTINGS_ROWS};
+  const char *keys[3] = {TOOL_GAMES_KEYS, TOOL_TOOLBOX_KEYS, TOOL_SETTINGS_KEYS};
+  const uint32_t *colors[3] = {TOOL_GAMES_COLORS, TOOL_TOOLBOX_COLORS, TOOL_SETTINGS_COLORS};
   int item_w = railW - 15 * u;
   int item_h = 36 * u + 3 * u + small_px + 10 * u;
   int y0 = dpix(16);
@@ -563,9 +614,8 @@ static void draw_rail(struct pd_canvas *c) {
     int y = y0 + i * (item_h + 4 * u);
     if (i == open)
       pixel_round_fill(c, 5 * u, y, item_w, item_h, 3 * u, p->title_fill, 255);
-    int cell = maxi(1, 36 * u / 16);
-    ui_art_at(c, icons[i], 5 * u + (item_w - 16 * cell) / 2, y + 5 * u, cell);
-    gba_text_w(c, 5 * u + item_w / 2, y + 5 * u + 16 * cell + 3 * u, labels[i], small_px, small_sh,
+    draw_tool_icon(c, rows[i], keys[i], colors[i], 5 * u + item_w / 2, y + 5 * u + 18 * u, 36 * u);
+    gba_text_w(c, 5 * u + item_w / 2, y + 5 * u + 36 * u + 3 * u, labels[i], small_px, small_sh,
                i == open ? p->value : p->label, i == open ? p->value_shadow : p->label_shadow, 1, item_w - 4 * u);
     if (focus == 3 && railSel == i)
       focus_ring(c, 5 * u, y, item_w, item_h, 3 * u);
@@ -917,11 +967,10 @@ static void draw_info(struct pd_canvas *c) {
 static void draw_frame(struct pd_canvas *c) {
   const Look *p = look();
   layout();
-  if (!bg || SDL_GetTicks() - bgTick > 100)
+  if (!bg)
     build_background();
   if (bg)
     memcpy(c->px, bg, (size_t)W * H * 4);
-  draw_rail(c);
   draw_rail(c);
   draw_header(c);
   draw_search(c);
@@ -1267,6 +1316,7 @@ void library_android_resize(int width, int height) {
   if (width <= 0 || height <= 0) return;
   W = width; H = height; metrics();
   ui_kit_resize(W, H);
+  icon_cache_free();
   free(bg); bg = NULL;
   dirty = true;
 }
@@ -1279,11 +1329,12 @@ bool library_android_init(int width, int height) {
 }
 void library_android_shutdown(void) {
   active = false;
+  icon_cache_free();
   free(bg); bg = NULL;
 }
 void library_android_draw(struct pd_canvas *c) {
   if (!active || !c) return;
   if (c->w != W || c->h != H) library_android_resize(c->w, c->h);
-  if (dirty || SDL_GetTicks() - bgTick > 100)
+  if (dirty)
     draw_frame(c);
 }

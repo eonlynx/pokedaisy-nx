@@ -51,6 +51,12 @@ layout. When a picture and `app/` disagree, find the code path
 (`LibraryFrame`, `LibraryProjection.shown`, `launcherHeader`, `GbaTextMetrics`)
 and port that behavior. Never move, hide or redraw a control to match a photo.
 
+**Nothing is hand-drawn.** Every icon, bitmap, palette and shape is generated
+from `app/` by a checked-in generator (`3ds/tools/gen_icons.py`,
+`3ds/tools/gen_tool_icons.py`, the ImageVector path data) or ported from the
+actual composable. No hand-written pixel matrices, no invented
+`stroke_circle`/`fill_tri` icons, no custom backgrounds.
+
 ### 2.1 One renderer
 
 - **Native TTF/Glass UI:** `switch/ui/ui_kit.c/.h` for pause and the 4C
@@ -272,8 +278,8 @@ Translated composables:
 - Header icons rasterised from `LibraryIcons.kt` / Material ImageVector path
   data, not drawn with circles or `?`.
 
-Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,166,848 bytes,
-`BF4B23E8E7471A6156F14143A709F7E9C7DB27E1A02659E8ABFE8D650C17BE8E`,
+Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,170,944 bytes,
+`A07F2F20D9B7D02B854E4352665831DF367BB4A717AC700C644D5F7CA53123E3`,
 0 undefined symbols, commit `53d36880`.
 
 Remaining audit: `companion_ui`/`companion_party`/`companion_settings` and

@@ -29,33 +29,40 @@ with it, this page wins.
    path (`LibraryScreen.kt`, `LibraryFrame`, `LibraryProjection.shown`,
    `launcherHeader`, `GbaTextMetrics`, ...), port that behavior, and document
    the source. Never hand-tune positions, icons or visibility from a picture.
-6. **Native resolution, whole-number grid.** 1280x720 handheld and 1920x1080
+6. **Nothing is hand-drawn.** Every icon, bitmap, palette and shape must be
+   generated from `app/` by a checked-in generator (`3ds/tools/gen_icons.py`,
+   `3ds/tools/gen_tool_icons.py`, the ImageVector path data) or ported from
+   the actual composable. No hand-written pixel matrices, no invented
+   `stroke_circle`/`fill_tri` icons, no custom backgrounds. If Android uses
+   `PixelIcons`, `TabIcons`, `ToolIcons`, `LibraryIcons` or `CategoryArt`,
+   regenerate it from the Kotlin source; do not redraw it.
+7. **Native resolution, whole-number grid.** 1280x720 handheld and 1920x1080
    dock are rendered at their real size. The classic launcher's 640x360 page is
    the Android design grid and is scaled whole (2x at 720p, 3x at 1080p); never
    upscale the 320x240 in-game UI. Resolution is not a design target by itself.
-7. **Landscape only.** No portrait, fold, book, or bottom-phone navigation
+8. **Landscape only.** No portrait, fold, book, or bottom-phone navigation
    paths. Android's landscape layout is the reference; its portrait layout is
    irrelevant on Switch.
-8. **One screen.** Android's single-screen behavior is the reference. Its
+9. **One screen.** Android's single-screen behavior is the reference. Its
    dual-screen launcher and second-screen companion are not Switch targets.
-9. **Physical controls replace phone touch controls.** The Switch always has
-   its own buttons and sticks. Android's on-screen gamepad is a phone
-   affordance, not a Switch feature. Touch remains for UI (launcher, menus,
-   companion) in handheld and tabletop.
-10. **Touch parity.** Every button, tab, list, modal, pick-list, summary page and
+10. **Physical controls replace phone touch controls.** The Switch always has
+    its own buttons and sticks. Android's on-screen gamepad is a phone
+    affordance, not a Switch feature. Touch remains for UI (launcher, menus,
+    companion) in handheld and tabletop.
+11. **Touch parity.** Every button, tab, list, modal, pick-list, summary page and
     scroll that is touch in Android must accept HID touch on Switch (handheld
     and tabletop). Controller-only interaction is a bug.
-11. **One architecture.** One `ui_kit` renderer, one input/focus/touch model,
+12. **One architecture.** One `ui_kit` renderer, one input/focus/touch model,
     one path/save service and one data model. No duplicate libraries or
     conflicting state. See [`STANDARDIZATION.md`](STANDARDIZATION.md).
-12. **At most one build per turn.** Make all C/C++ changes and checks first,
+13. **At most one build per turn.** Make all C/C++ changes and checks first,
     then build once at the end. If no C/C++ changed, do not build.
-13. **No dead buttons.** An action appears only when its backend is real. Never
+14. **No dead buttons.** An action appears only when its backend is real. Never
     show "not available on Switch yet".
-14. **Protected artifacts.** Never overwrite `dist/PokeDaisy-NX-companion-4b.nro`
+15. **Protected artifacts.** Never overwrite `dist/PokeDaisy-NX-companion-4b.nro`
     (`AEE97521...`), `dist/PokeDaisy-NX-pre4c-audit.nro` (`DC3A1BC2...`) or
     `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` (`F4142344...`).
-15. **Living documentation.** After every block, update this file and the rest
+16. **Living documentation.** After every block, update this file and the rest
     of `switch/planning/` with status, commits, and artifacts.
 
 ## 2. Approved platform differences

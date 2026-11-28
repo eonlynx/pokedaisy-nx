@@ -144,6 +144,12 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] `LibraryRomRow/Tile`: 56.dp cover, `OptionListWindow` card, title + path,
   favourite/save icons, PLAYING in the value colour, menu dots; grid `150.dp`
   adaptive columns.
+- [x] Rail icons are generated from `LibraryTools.kt` `ToolIcons` by
+  `3ds/tools/gen_tool_icons.py` into `linux/tool_icons.h` (32x32 games,
+  toolbox and settings; no hand-painted matrices).
+- [x] Performance: the backdrop is built once per theme (no 10 fps full-screen
+  redraw), header ImageVector icons are rasterised once and cached, and the
+  rail/menu no longer rebuild the background on every dirty frame.
 - [x] `LibrarySearchStrip`: when a search is active, SEARCH: query + CLEAR
   appear under the header; CLEAR calls `library_native_set_search("")`.
 - [x] `ButtonLegend`: exact face colours (`A D83A3A`, `B E8B020`, `Y 30A050`),
@@ -156,8 +162,8 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] Native TTF: Pixel Operator at `GbaTextMetrics` sizes (1.25 / 1.0,
   3-copy shadow), 1280x720 and 1920x1080.
 - [x] HID touch: rail, header, pills, rows/grid, menu, drag; `Swkbd` search.
-- [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,166,848 bytes,
-  `BF4B23E8E7471A6156F14143A709F7E9C7DB27E1A02659E8ABFE8D650C17BE8E`,
+- [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,170,944 bytes,
+  `A07F2F20D9B7D02B854E4352665831DF367BB4A717AC700C644D5F7CA53123E3`,
   0 undefined symbols. Commit `82e6adf5`.
 - [ ] Hardware validation is pending (`[launcher] key=...` / `[launcher]
   pointer=...` logs).
@@ -234,7 +240,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-launcher-classic.nro` | 15,166,848 | `BF4B23E8E7471A6156F14143A709F7E9C7DB27E1A02659E8ABFE8D650C17BE8E` | Launcher literal translation; hardware pending |
+| `PokeDaisy-NX-launcher-classic.nro` | 15,170,944 | `A07F2F20D9B7D02B854E4352665831DF367BB4A717AC700C644D5F7CA53123E3` | Launcher literal translation; hardware pending |
 | `PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | 5A build; hardware pending |
 | `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Previous 4C build; hardware pending |
 | `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |

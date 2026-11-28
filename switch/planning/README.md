@@ -44,7 +44,7 @@ Documents reviewed to build it:
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-launcher-classic.nro` |
-| Latest test SHA-256 | `BF4B23E8E7471A6156F14143A709F7E9C7DB27E1A02659E8ABFE8D650C17BE8E` |
+| Latest test SHA-256 | `A07F2F20D9B7D02B854E4352665831DF367BB4A717AC700C644D5F7CA53123E3` |
 | Audit NRO | `dist/PokeDaisy-NX-pre4c-audit.nro` |
 | Audit SHA-256 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | Undefined symbols | 0 |
@@ -152,6 +152,11 @@ touch. `library.c` remains the data/action backend. The native Companion has
   code path (`LibraryFrame`, `LibraryProjection.shown`, `launcherHeader`,
   `GbaTextMetrics`, ...) and port that. Never hand-tune positions, icons or
   visibility from an image.
+- **Nothing is hand-drawn.** Generate every icon, bitmap, palette and shape
+  from `app/` with a checked-in generator (`gen_icons.py`,
+  `gen_tool_icons.py`, ImageVector path data) or port the actual composable.
+  No hand-written pixel matrices, no invented `stroke_circle`/`fill_tri`
+  icons, no custom backgrounds.
 - Do not add features that do not exist in Android.
 - Reuse a C/C++ menu from `linux/`, `windows-support`, `macos-support` or
   `mac-launcher` when it matches Android; adapt it to native 720p/1080p.
