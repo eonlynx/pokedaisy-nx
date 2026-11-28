@@ -40,7 +40,7 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | Companion 4B: native pause menu (see git log) |
+| Latest code | `1b7fd8a3` — pre-4C audit, cleanup and Android parity ledger |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-companion-4b.nro` |

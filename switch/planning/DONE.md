@@ -155,9 +155,10 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
-| `f3b62251` | Native hardening: `Swkbd`, tabletop touch, lifecycle/exit/focus. |
+| `1b7fd8a3` | Pre-4C audit: cleanup, Android parity ledger, launcher header/rail reconciliation. |
+| `51fa7cbc` | Companion 4B: native `L3` pause menu. |
 | `7aa6d912` | Companion 4A: shared `ui_kit` and `pd_core_ui` bridge. |
-| (HEAD) | Companion 4B: native `L3` pause menu. |
+| `f3b62251` | Native hardening: `Swkbd`, tabletop touch, lifecycle/exit/focus. |
 | `c0918e11` | mGBA performance parity with FullDex. |
 | `9d38d328` | Spike 1 UI kit: TTF, touch, clocks, Glass. |
 | `9bba2f04` | Merge `origin/mac-launcher` into `switch/daisy-launcher`. |
