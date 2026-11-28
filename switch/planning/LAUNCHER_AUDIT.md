@@ -139,17 +139,14 @@ Reference: `LibraryScreen.kt:281-293`.
 - Tall: `LibraryNav(vertical = false)` — a bottom bar.
 - The Switch is always wide/landscape, so the **left rail** is the correct
   Android layout to reproduce.
-- The current Switch launcher has **no rail and no bottom bar**; it uses a
-  top bar, full-width content, pills, list/grid, and Settings on `Y`. This is
-  an interim deviation, not the final design. Android's classic library also
-  keeps `Y` as a Settings shortcut next to the rail.
-- `switch/ui/launcher_ui.c` has no portrait or bottom-navigation code path.
+- The current Switch launcher uses `linux/library.c`, which already has the
+  left rail, pills, list/grid and Settings page. `switch/ui/launcher_ui.c` was
+  removed; it had no rail and was an interim deviation.
 - The native Companion is planned as a landscape floating window with top
   tabs; no `PortraitGrip`, no portrait panel, no bottom phone navigation.
 
-Conclusion: the Switch UI is horizontal-only. It must follow Android's
-**landscape rail**, not its tall bottom bar, and not the interim no-rail
-launcher.
+Conclusion: the Switch UI is horizontal-only. It follows Android's
+**landscape rail**, not its tall bottom bar.
 
 ## Open audit gaps
 

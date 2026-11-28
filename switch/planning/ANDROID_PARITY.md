@@ -16,32 +16,40 @@ with it, this page wins.
    mkxp-z are references for calls, loaders, lifecycle, and performance. The
    visible UI is Android's. **When a C/C++ menu from `linux/`,
    `windows-support`, `macos-support` or `mac-launcher` matches Android in a
-   large percentage, reuse it and adapt it to native 720p/1080p with TTF.**
-4. **Native resolution.** 1280x720 handheld and 1920x1080 dock are rendered at
-   their real size. Do not open the 320x240 UI and scale it up.
-5. **Landscape only.** No portrait, fold, book, or bottom-phone navigation
+   large percentage, reuse it and adapt it to native 720p/1080p.**
+4. **No UI from scratch.** Port the Android composable, drawable, vector or
+   pixel asset, or reuse the existing C/C++ renderer. If a branch already has
+   it, merge/copy/cherry-pick it; if this branch has an invented version,
+   unmerge/revert it. Reuse the named icons (`PD_LOGO`, `PD_ICON_*`,
+   `LIB_ICON_*`, `CategoryArt`, `PixelIcons`, `TabIcons`) and Android's `m.u` /
+   `lineHeight` geometry. Do not substitute custom shapes or proportions.
+5. **Native resolution, whole-number grid.** 1280x720 handheld and 1920x1080
+   dock are rendered at their real size. The classic launcher's 640x360 page is
+   the Android design grid and is scaled whole (2x at 720p, 3x at 1080p); never
+   upscale the 320x240 in-game UI. Resolution is not a design target by itself.
+6. **Landscape only.** No portrait, fold, book, or bottom-phone navigation
    paths. Android's landscape layout is the reference; its portrait layout is
    irrelevant on Switch.
-6. **One screen.** Android's single-screen behavior is the reference. Its
+7. **One screen.** Android's single-screen behavior is the reference. Its
    dual-screen launcher and second-screen companion are not Switch targets.
-7. **Physical controls replace phone touch controls.** The Switch always has
+8. **Physical controls replace phone touch controls.** The Switch always has
    its own buttons and sticks. Android's on-screen gamepad is a phone
    affordance, not a Switch feature. Touch remains for UI (launcher, menus,
    companion) in handheld and tabletop.
-8. **Touch parity.** Every button, tab, list, modal, pick-list, summary page and
+9. **Touch parity.** Every button, tab, list, modal, pick-list, summary page and
    scroll that is touch in Android must accept HID touch on Switch (handheld
    and tabletop). Controller-only interaction is a bug.
-9. **One architecture.** One `ui_kit` renderer, one input/focus/touch model,
-   one path/save service and one data model. No duplicate libraries or
-   conflicting state. See [`STANDARDIZATION.md`](STANDARDIZATION.md).
-10. **At most one build per turn.** Make all C/C++ changes and checks first,
+10. **One architecture.** One `ui_kit` renderer, one input/focus/touch model,
+    one path/save service and one data model. No duplicate libraries or
+    conflicting state. See [`STANDARDIZATION.md`](STANDARDIZATION.md).
+11. **At most one build per turn.** Make all C/C++ changes and checks first,
     then build once at the end. If no C/C++ changed, do not build.
-11. **No dead buttons.** An action appears only when its backend is real. Never
+12. **No dead buttons.** An action appears only when its backend is real. Never
     show "not available on Switch yet".
-12. **Protected artifacts.** Never overwrite `dist/PokeDaisy-NX-companion-4b.nro`
+13. **Protected artifacts.** Never overwrite `dist/PokeDaisy-NX-companion-4b.nro`
     (`AEE97521...`), `dist/PokeDaisy-NX-pre4c-audit.nro` (`DC3A1BC2...`) or
     `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` (`F4142344...`).
-13. **Living documentation.** After every block, update this file and the rest
+14. **Living documentation.** After every block, update this file and the rest
     of `switch/planning/` with status, commits, and artifacts.
 
 ## 2. Approved platform differences
@@ -64,7 +72,7 @@ Android reference: `LibraryScreen.kt`, `LibraryActivity.kt`, `LibraryTools.kt`,
 
 | Android feature | Source | Switch now | Target |
 |---|---|---|---|
-| Landscape left rail **GAMES / TOOLS / SETTINGS** | `LibraryScreen.kt:281-293`, `LibraryTools.kt:118-193` | **Missing.** Current launcher has a full-width top bar, no rail, Settings on `Y` | **Required correction in Launcher 1B.** The old no-rail approval is revoked by the parity rule |
+| Landscape left rail **GAMES / TOOLS / SETTINGS** | `LibraryScreen.kt:281-293`, `LibraryTools.kt:118-193` | **Done in the correction:** the classic `library.c` renderer already has the rail, and it is the live Switch launcher again | Keep the rail; media page remains Launcher 1B |
 | POKéDAISY layered title window | `LibraryFrame`, `OptionTitleWindow` | Partial: flower + TTF text | 1B |
 | Sort: NAME / LAST PLAYED / DATE ADDED | `LibrarySort` | Partial: NAME / LAST PLAYED only | 1B |
 | Search strip / `Swkbd` | `SearchStrip`, `Swkbd` | Done via `Swkbd`; not the exact strip | 1B |
@@ -397,6 +405,12 @@ user-visible function until its replacement lands.
 
 ## 9. Implementation result
 
+- **Launcher correction:** `switch/ui/launcher_ui.c/.h` was removed after 5A.
+  The classic `linux/library.c` renderer is now the only launcher: `PD_LOGO`,
+  `PD_ICON_*`, `LIB_ICON_*`, `CategoryArt`, pills, rows and rail on the
+  640x360 Android grid, scaled whole. Header: SORT, SEARCH, VIEW, REFRESH,
+  HELP, SETTINGS; ADD is omitted because ROMs live in `roms/`. SEARCH uses
+  `Swkbd`; touch drag uses `library_drag` and the shared `ui_event`.
 - **5A implemented** (`dist/PokeDaisy-NX-companion-5a.nro`): one alpha-aware
   `ui_kit` surface/presenter, `ui_event` pointer/drag router, safe party swap
   with frozen emulation, unified GAME VOLUME/MUTE in `pd_settings`, PARTY

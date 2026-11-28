@@ -25,6 +25,9 @@
 #endif
 #include <time.h>
 #include <unistd.h>
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
 
 #include "cover_png.h"
 #include "pd_fs.h"
@@ -50,6 +53,26 @@ void lib_draw_logo_24(struct pd_canvas *c, int x, int y);
 #define PILL_H 22
 #define GAP 8
 #define LEGEND_H 28         // the button legend's height: the pages end above it, so it never covers a game or a row
+#define HEADER_BUTTONS 6    // SORT, SEARCH, VIEW, REFRESH, HELP, SETTINGS: Android's header, without ADD (ROMs go in roms/)
+
+#ifdef __SWITCH__
+/* The Switch keyboard for SEARCH: the same Swkbd call the native menus use. */
+static bool switch_text_input(const char *guide, const char *initial, char *out, size_t cap) {
+  SwkbdConfig kbd;
+  if (R_FAILED(swkbdCreate(&kbd, 0)))
+    return false;
+  swkbdConfigMakePresetDefault(&kbd);
+  swkbdConfigSetType(&kbd, SwkbdType_Normal);
+  if (guide)
+    swkbdConfigSetGuideText(&kbd, guide);
+  swkbdConfigSetInitialText(&kbd, initial ? initial : "");
+  swkbdConfigSetStringLenMax(&kbd, (u32)(cap - 1));
+  const Result rc = swkbdShow(&kbd, out, cap);
+  swkbdClose(&kbd);
+  fprintf(stderr, "[swkbd] guide=\"%s\" rc=0x%x\n", guide ? guide : "", (unsigned)rc);
+  return R_SUCCEEDED(rc);
+}
+#endif
 
 enum console { C_GB, C_GBC, C_GBA, C_DS };
 enum view { V_ALL, V_FAV, V_RECENT, V_GB, V_GBC, V_GBA, V_DS, V_HACKS, V_COUNT };
@@ -112,7 +135,8 @@ static int contentY, contentH, contentX, contentW;
 
 /* What the last draw laid out under the pointer: the same rectangles it drew, so clicks need no second copy of the layout. */
 enum {
-  LIB_HIT_SCROLLBAR = 100, LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE,
+  LIB_HIT_SCROLLBAR = 100, LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_SEARCH, LIB_HIT_GRID, LIB_HIT_REFRESH, LIB_HIT_HELP,
+LIB_HIT_GEAR, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE,
 };
 struct lib_hit {
   int x, y, w, h, action, arg;
@@ -1683,6 +1707,54 @@ static void play(void) {
     picked = games[shown[selected]].path;
 }
 
+/* The library header: SORT, SEARCH, VIEW, REFRESH, HELP, SETTINGS (Android's header without ADD). */
+static void header_action(int i) {
+  switch (i) {
+  case 0:
+    sortBy = (sortBy + 1) % S_COUNT;
+    say(sortBy == S_NAME ? "Sorted by name" : "Sorted by last played");
+    relist();
+    state_save();
+    focus = F_HEADER;
+    headerCursor = 0;
+    break;
+  case 1:
+#ifdef __SWITCH__
+    {
+      char q[64];
+      if (switch_text_input("SEARCH GAMES", search, q, sizeof q)) {
+        library_native_set_search(q);
+        focus = F_GAMES;
+      }
+    }
+#else
+    library_search_open();
+#endif
+    break;
+  case 2:
+    grid = !grid;
+    state_save();
+    focus = F_HEADER;
+    headerCursor = 2;
+    break;
+  case 3:
+    reloadWanted = true;
+    say("Rescanning games...");
+    break;
+  case 4:
+    say("A OPEN   B OPTIONS   Y SETTINGS");
+    break;
+  default:
+    page = P_SETTINGS;
+    railCursor = P_SETTINGS;
+    focus = F_GAMES;
+    settingsCursor = 0;
+    settingsScroll = 0;
+    follow[1] = true;
+    break;
+  }
+}
+
 /* The game's B menu (PLAY / FAVORITE / CANCEL): A, or a click on its row. */
 /* ---- a cover of the player's choosing: FIND COVER ONLINE opens an image search for the game in the browser,
  * CHOOSE COVER takes an image file (any kind on a Mac, PNG elsewhere) as the game's box, DATA/covers/<file>.box.png. ---- */
@@ -2102,19 +2174,12 @@ void library_keys(unsigned down) {
       else
         focus = F_RAIL, railCursor = P_GAMES;
     }
-    if ((down & LIB_RIGHT) && headerCursor < 1)
+    if ((down & LIB_RIGHT) && headerCursor < HEADER_BUTTONS - 1)
       headerCursor++;
     if (down & LIB_DOWN)
       focus = F_PILLS;
-    if (down & LIB_A) {
-      if (headerCursor == 0) {
-        sortBy = (sortBy + 1) % S_COUNT;
-        say(sortBy == S_NAME ? "Sorted by name" : "Sorted by last played");
-        relist();
-      } else
-        grid = !grid;
-      state_save();
-    }
+    if (down & LIB_A)
+      header_action(headerCursor);
     if (down & LIB_B)
       focus = F_GAMES;
     return;
@@ -2294,6 +2359,34 @@ static void draw_rail(struct pd_canvas *c) {
   }
 }
 
+static void header_icon(struct pd_canvas *c, int i, int cx, int cy) {
+  switch (i) {
+  case 0:
+    mono(c, &SORT_ICON, cx - SORT_ICON.w, cy - SORT_ICON.h, 2, PD_LABEL);
+    break;
+  case 1:
+    mono(c, &PD_ICON_SEARCH, cx - PD_ICON_SEARCH.w / 2, cy - PD_ICON_SEARCH.h / 2, 1, PD_LABEL);
+    break;
+  case 2: {
+    const struct pd_mono *icon = grid ? &LIST_ICON : &GRID_ICON;
+    mono(c, icon, cx - icon->w, cy - icon->h, 2, PD_LABEL);
+    break;
+  }
+  case 3:
+    ui_art_at(c, &LIB_ICON_TRADE, cx - 8, cy - 8, 1); // the existing trade/sync arrows
+    break;
+  case 4:
+    mono(c, &PD_ICON_INFO, cx - PD_ICON_INFO.w / 2, cy - PD_ICON_INFO.h / 2, 1, PD_LABEL);
+    break;
+  default:
+    mono(c, &PD_ICON_GEAR, cx - PD_ICON_GEAR.w / 2, cy - PD_ICON_GEAR.h / 2, 1, PD_LABEL);
+    break;
+  }
+}
+
+static const int HEADER_HITS[HEADER_BUTTONS] = {LIB_HIT_SORT, LIB_HIT_SEARCH, LIB_HIT_GRID,
+                                                LIB_HIT_REFRESH, LIB_HIT_HELP, LIB_HIT_GEAR};
+
 static void draw_header(struct pd_canvas *c, int x, int w, const char *title, bool buttons) {
   char find[64];
   if (buttons && (searching || search[0])) { // Cmd+F: what's typed, in the title's place
@@ -2302,18 +2395,21 @@ static void draw_header(struct pd_canvas *c, int x, int w, const char *title, bo
   }
   int f = pd_title_box(c, x, M, w, HEADER_H, PD_TITLE_FILL);
   lib_draw_logo_24(c, x + f + 3, M + (HEADER_H - 24) / 2);
-  pd_text(c, x + f + 32, pd_text_y(M, HEADER_H), title, PD_TITLE_TEXT, PD_TITLE_SHADOW);
+  int bw = 26, bh = HEADER_H - 2 * f - 4, gap = 4;
+  int strip = buttons ? HEADER_BUTTONS * bw + (HEADER_BUTTONS - 1) * gap : 0;
+  int title_x = x + f + 32;
+  int title_w = (buttons ? x + w - f - 4 - strip : x + w - f - 4) - title_x - 6;
+  pd_text_fit(c, title_x, pd_text_y(M, HEADER_H), title_w > 0 ? title_w : 1, title, PD_TITLE_TEXT, PD_TITLE_SHADOW);
   if (!buttons)
     return;
-  // SORT and GRID / LIST: the app's HeaderIcons, at the window's right end.
-  for (int i = 0; i < 2; i++) {
-    int bw = 26, bh = HEADER_H - 2 * f - 4, bx = x + w - f - 4 - (2 - i) * (bw + 4), by = M + f + 2;
+  // SORT, SEARCH, GRID / LIST, REFRESH, HELP and SETTINGS: Android's HeaderIcons without ADD.
+  for (int i = 0; i < HEADER_BUTTONS; i++) {
+    int bx = x + w - f - 4 - (HEADER_BUTTONS - i) * (bw + gap) + gap, by = M + f + 2;
     pd_layered_two_tone(c, bx, by, bw, bh, 3, pd_cur->chip, pd_cur->chipCount, pd_cur->tabIdleFill, 0);
-    const struct pd_mono *icon = i == 0 ? &SORT_ICON : grid ? &LIST_ICON : &GRID_ICON;
-    mono(c, icon, bx + (bw - icon->w * 2) / 2, by + (bh - icon->h * 2) / 2, 2, PD_LABEL);
+    header_icon(c, i, bx + bw / 2, by + bh / 2);
     if (focus == F_HEADER && headerCursor == i)
       ring(c, bx, by, bw, bh);
-    hit_add(bx, by, bw, bh, i == 0 ? LIB_HIT_SORT : LIB_HIT_GRID, 0);
+    hit_add(bx, by, bw, bh, HEADER_HITS[i], 0);
   }
 }
 
@@ -2979,18 +3075,8 @@ void library_pointer(int x, int y, bool click, int wheel) {
     if (h->action == LIB_HIT_RAIL) {
       page = railCursor = h->arg;
       focus = F_GAMES;
-    } else if (h->action == LIB_HIT_SORT) {
-      sortBy = (sortBy + 1) % S_COUNT;
-      say(sortBy == S_NAME ? "Sorted by name" : "Sorted by last played");
-      relist();
-      state_save();
-      focus = F_HEADER;
-      headerCursor = 0;
-    } else if (h->action == LIB_HIT_GRID) {
-      grid = !grid;
-      state_save();
-      focus = F_HEADER;
-      headerCursor = 1;
+    } else if (h->action >= LIB_HIT_SORT && h->action <= LIB_HIT_GEAR) {
+      header_action(h->action - LIB_HIT_SORT);
     } else if (h->action == LIB_HIT_PILL) {
       view = h->arg;
       selected = scroll = 0;
@@ -3063,6 +3149,23 @@ void library_pointer(int x, int y, bool click, int wheel) {
   } else {
     scroll += dir * steps * 8;
     follow[0] = false;
+  }
+}
+
+/* Touch drag: the same lists the wheel scrolls, in canvas pixels (the host divides the screen's). */
+void library_drag(int dy) {
+  if (!dy || menuOpen || closeAsk)
+    return;
+  if (page == P_SETTINGS) {
+    settingsScroll -= dy;
+    follow[1] = false;
+    if (settingsScroll < 0)
+      settingsScroll = 0;
+  } else if (page == P_GAMES) {
+    scroll -= dy;
+    follow[0] = false;
+    if (scroll < 0)
+      scroll = 0;
   }
 }
 

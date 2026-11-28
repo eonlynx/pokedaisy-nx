@@ -40,7 +40,6 @@
 
 #include "library.h"
 #ifdef POCKET_NATIVE_UI
-#include "launcher_ui.h"
 #include "pause_ui.h"
 #include "companion_ui.h"
 #include "input.h"
@@ -3692,18 +3691,6 @@ static void library_textures_free(void) {
   libraryTopTexture = NULL;
 }
 static void library_present(struct pd_menu *page) {
-#ifdef POCKET_NATIVE_UI
-  if (launcher_ui_active()) {
-    int ow = W, oh = H;
-    SDL_GetRendererOutputSize(renderer, &ow, &oh);
-    SDL_RenderClear(renderer);
-    pd_canvas_init(&overlay, ow, oh, overlayPx);
-    launcher_ui_draw(&overlay);
-    overlay_draw(true);
-    SDL_RenderPresent(renderer);
-    return;
-  }
-#endif
   int ow, oh, s, w, h, x0, y0;
   library_viewport(&ow, &oh, &s, &w, &h, &x0, &y0);
   SDL_RenderClear(renderer);
@@ -4047,14 +4034,6 @@ int main(int argc, char **argv) {
     settings_migrate(); // before the library writes its first settings: an old DATA/settings.ini wins
     library_open(paths, count, root, savesDir, &libraryHost);
     int ticks = 0;
-#ifdef POCKET_NATIVE_UI
-    {
-      int ow = W, oh = H;
-      SDL_GetRendererOutputSize(renderer, &ow, &oh);
-      if (!launcher_ui_init(ow, oh))
-        fprintf(stderr, "[launcher] native UI unavailable; keeping the old library\n");
-    }
-#endif
     bool keyPage = false; // the KEYBOARD page over the game list
     bool hkPage = false, gsPage = false; // HOTKEYS (SETTINGS), GAME SETTINGS (a game's menu)
     bool svPage = false, rsPage = false; // SAVES FOLDER (SETTINGS), RESTORE SAVE (a game's menu)
@@ -4075,12 +4054,7 @@ int main(int argc, char **argv) {
         libDown = (libDown & ~(unsigned)LIB_SELECT) | LIB_START;
       if (keyPage || hkPage || gsPage || svPage || rsPage) // the page has the keys
         libDown = 0;
-#ifdef POCKET_NATIVE_UI
-      if (launcher_ui_active())
-        launcher_ui_keys(libDown);
-      else
-#endif
-        library_keys(libDown);
+      library_keys(libDown);
       library_tick();
       if (libraryKeyboard) {
         libraryKeyboard = false;
@@ -4200,21 +4174,14 @@ int main(int argc, char **argv) {
         libraryClick = libraryRightClick = false;
         libraryWheel = 0;
       } else {
-#ifdef POCKET_NATIVE_UI
-        if (launcher_ui_active()) {
-          const struct ui_event *ev = ui_input_get();
-          if (ev->down && (ev->dx || ev->dy))
-            launcher_ui_drag(ev->dx, ev->dy);
-          launcher_ui_hold(mouseWindowX, mouseWindowY, pointerHeld);
-          launcher_ui_pointer(mouseWindowX, mouseWindowY, libraryClick, libraryWheel);
-          libraryClick = libraryRightClick = false;
-          libraryWheel = 0;
-        } else
-#endif
-        {
         int ow, oh, s, w, h, x0, y0;
         library_viewport(&ow, &oh, &s, &w, &h, &x0, &y0);
         int mx = (mouseWindowX - x0) / s, my = (mouseWindowY - y0) / s;
+#ifdef POCKET_NATIVE_UI
+        const struct ui_event *ev = ui_input_get();
+        if (ev->down && ev->dy)
+          library_drag(ev->dy / (s > 0 ? s : 1));
+#endif
         library_hold(mx, my, pointerHeld); // a scroll bar being dragged follows the pointer
         if (libraryDropped[0]) {
           library_drop(libraryDropped);
@@ -4231,7 +4198,6 @@ int main(int argc, char **argv) {
         }
         libraryClick = libraryRightClick = false;
         libraryWheel = 0;
-        }
       }
       const char *game = library_picked();
       if (game) {

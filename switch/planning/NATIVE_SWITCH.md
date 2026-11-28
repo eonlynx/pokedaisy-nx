@@ -25,20 +25,23 @@ hardware validation is still pending.
 
 ### What PokeDaisy does today
 
-`switch/ui/launcher_ui.c`:
+`linux/library.c` (SEARCH) and `switch/ui/pause_ui.c`/`ui_kit` (fonts):
 
 ```c
-static bool keyboard_text(const char *header, const char *initial, char *out, size_t outsz) {
+#ifdef __SWITCH__
+static bool switch_text_input(const char *guide, const char *initial, char *out, size_t cap) {
   SwkbdConfig kbd;
   if (R_FAILED(swkbdCreate(&kbd, 0))) return false;
-  swkbdConfigSetHeaderText(&kbd, header);
-  swkbdConfigSetInitialText(&kbd, initial ? initial : "");
-  swkbdConfigSetStringLenMax(&kbd, (u32)(outsz - 1));
+  swkbdConfigMakePresetDefault(&kbd);
   swkbdConfigSetType(&kbd, SwkbdType_Normal);
-  Result rc = swkbdShow(&kbd, out, outsz);
+  if (guide) swkbdConfigSetGuideText(&kbd, guide);
+  swkbdConfigSetInitialText(&kbd, initial ? initial : "");
+  swkbdConfigSetStringLenMax(&kbd, (u32)(cap - 1));
+  Result rc = swkbdShow(&kbd, out, cap);
   swkbdClose(&kbd);
   return R_SUCCEEDED(rc);
 }
+#endif
 ```
 
 ### What is right
@@ -247,8 +250,8 @@ was closed because an error occurred".
   appear on hardware, add it at startup and `fsdevUnmountAll()` on exit.
 - Emerald NX does it explicitly in `switch_main.c`; use it as the reference if
   debugging is needed.
-- `romfsInit` runs in `launcher_ui_init`; `romfsExit` runs on shutdown. That is
-  correct for the fonts.
+- `romfsInit` runs in `ui_kit_init` (pause/Companion call it); `romfsExit` runs
+  on shutdown. That is correct for the fonts.
 
 ---
 

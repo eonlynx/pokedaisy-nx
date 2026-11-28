@@ -34,7 +34,6 @@ add_executable(pokedaisy-switch
   ../linux/library.c
   ../linux/cover_png.c
   ../3ds/desktop/pd_png.c
-  ui/launcher_ui.c
   ui/ui_kit.c
   ui/pause_ui.c
   ui/companion_ui.c

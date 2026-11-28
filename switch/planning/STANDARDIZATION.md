@@ -28,13 +28,13 @@ on, lists the incompatibilities found, and gives the adjusted 4C proposal.
 | Module | Role today | Problem / risk |
 |---|---|---|
 | `switch/ui/ui_kit.c/.h` | Native ARGB/TTF primitives, text cache, Glass helpers | Only two fonts (PixelSmall/PixelOperator); no Atkinson; canvas is 24-bit RGB, so alpha is lost; no shared presenter. |
-| `switch/ui/launcher_ui.c` | Native launcher presentation | Own `frame` cache and lifecycle; uses `ui_kit` through macros; no Android rail; touch click/hold but no drag; not a shared surface. |
+| `switch/ui/launcher_ui.c` | Native launcher presentation | **Removed.** It guessed header icons, row heights and background art; the launcher now reuses `linux/library.c`. |
 | `switch/ui/pause_ui.c` | Native `L3` list | Own ARGB texture and key-color compositing; no scroll; not Android RING/GRID; touch rows/confirm only. |
 | `switch/ui/companion_ui.c` | Native 4C shell | Own ARGB texture and key-color compositing; tabs/close/rows touchable, but content scroll is controller-only; duplicate overlay ownership with pause. |
 | `switch/ui/companion_party.c` | Native PARTY | Touch slots/chips, but LEARN list scroll is D-pad-only; slot art is a palette approximation, not the game-specific Android slot assets. |
 | `switch/ui/companion_settings.c` | Native SETTINGS | Touch rows/pick-lists, but the long list cannot be dragged; some rows configure core state not yet reflected by the native window. |
 | `linux/main.c` | Host: SDL, HID, paths, audio, pacing, input globals | `pointerPulse`, `libraryClick`, `mouseWindowX`, `hostSet`, `muted` are shared globals; each screen consumes them differently. Legacy 320x240 host menu still reachable. |
-| `linux/library.c` | Daisy Launcher backend + legacy 640x360 drawing | Two roles in one file: data/actions (needed) and pixel drawing (not final). It owns its own paths, settings and cover worker. |
+| `linux/library.c` | Classic launcher renderer + data/actions | **It is the Switch launcher now.** Uses Android's `PD_LOGO`, `PD_ICON_*`, `LIB_ICON_*`, `CategoryArt`, pills, rows, rail and legend on the 640x360 design grid. It still owns its own paths, settings and cover worker. |
 | `libretro/pd_libretro.c` | Core bridge, `pd_canvas` 24-bit, settings, quick/HUD | `pd_settings` and `pd_canvas` are core-owned; native UI uses another model. `PD_ACTION_SETTINGS_CHANGED` and `pd_core_settings_apply` are two apply paths. |
 | `3ds/core/pd_ui*.c` | Companion state machine, 320x240 drawing | Data/actions reusable; pixel drawing is not native 720p; focus IDs and touch state are a third input model. |
 | `linux/quick_menu.c` | 320x240 RING/GRID Quick Menu | Good geometry/step/touch hit model; pixel visual. |
@@ -47,14 +47,17 @@ on, lists the incompatibilities found, and gives the adjusted 4C proposal.
 
 ### 2.1 One renderer
 
-- **Native Switch UI:** only `switch/ui/ui_kit.c/.h`. It owns SDL_TTF, fonts,
-  text cache, ARGB primitives and the final presenter.
-- **Core fallback:** `pd_canvas`/`pd_font` remain for the 320x240 core UI and
-  non-native hosts. They are never the final Switch presentation.
-- **Required change:** add an alpha-aware `ui_kit` surface/presenter (ARGB8888
-  with real alpha), and migrate `launcher_ui`, `pause_ui` and `companion_ui` to
-  it. This removes the magenta fringes caused by blending text/shapes into a
-  key color.
+- **Native TTF/Glass UI:** `switch/ui/ui_kit.c/.h` for pause and the 4C
+  Companion. It owns SDL_TTF, fonts, the text cache, ARGB primitives and the
+  full-screen presenter.
+- **Classic launcher:** `linux/library.c`/`pd_canvas` on the 640x360 Android
+  design grid, scaled whole to 720p/1080p. This is not a legacy fallback: it is
+  the existing cross-platform port of Android's classic library and the only
+  launcher renderer after `launcher_ui.c` was removed.
+- **Required change:** keep the alpha-aware `ui_kit` surface for pause and the
+  Companion; do not create a second launcher skin. The old key-color layers in
+  those two screens are gone; `library_draw_top` keeps its key-color mask only
+  inside the classic presenter, which converts it to alpha.
 
 ### 2.2 One color/texture model
 
@@ -134,16 +137,18 @@ Estimates are feature coverage, not a pixel diff.
 
 | Source | Structure vs Android classic | Visual vs Android | Touch | Verdict |
 |---|---:|---:|---|---|
-| `linux/library.c` (Linux/Mac/Windows branches) | ~75%: rail, header, pills, list/grid, game menu, settings, covers | ~55%: pixel Daisy Launcher at 640x360; no Android 1.25 metrics, exact frames, animated backdrop, media page | Pointer/wheel; rail/game actions; no native HID path by itself | **Backend and layout reference; do not use as final drawing.** |
-| `switch/ui/launcher_ui.c` | ~55%: top bar, pills, list/grid, game menu subset; no rail/Add/media | ~45%: native TTF/Glass, not Android pixel frames | Click/hold; no drag | **Keep as native shell; port the missing Android rail/frames/media.** |
-| `origin/macos-support` / `origin/mac-launcher` | Same `library.c` classic design; mac-launcher adds fixes/DS engine | Same ~55%; Cocoa menu not portable | Same | **Data/action reference only.** |
-| `origin/drake-dot-o/windows-support` | Same older `library.c` classic design | ~50%; no separate native UI | Same | **Data/action reference only.** |
+| `linux/library.c` (Linux/Mac/Windows branches) | ~75%: rail, header, pills, list/grid, game menu, settings, covers | ~55%: pixel classic library at 640x360; missing Android's exact 1.25 metrics and media page | Pointer/wheel; rail/game actions; now HID drag and `Swkbd` search | **Use as the launcher.** Its 640x360 grid is the classic Android design; add the remaining header actions and album/media page, do not redraw it. |
+| `switch/ui/launcher_ui.c` | ~55%: top bar, pills, list/grid, game menu subset; no rail/Add/media | ~45%: guessed TTF/Glass, wrong icons/proportions | Click/hold; no drag | **Removed.** It was a second design, not a port. |
+| `origin/macos-support` / `origin/mac-launcher` | Same `library.c` classic design; mac-launcher adds fixes/DS engine | Same ~55%; Cocoa menu not portable | Same | **Same renderer; reuse its fixes, not a new skin.** |
+| `origin/drake-dot-o/windows-support` | Same older `library.c` classic design | ~50%; no separate native UI | Same | **Same renderer; reuse its fixes.** |
 | Android `app/` | 100% spec | 100% spec | 100% spec | **Truth.** |
 
-Conclusion: replacing `launcher_ui.c` with `linux/library.c` would move
-backwards visually (640x360 pixel). The correct reuse is its **rail, layout,
-hit-testing and actions**, redrawn with `ui_kit` at 720p/1080p, plus Android's
-exact frames. Launcher 1B must add the rail and the media page.
+Conclusion: `linux/library.c` is the existing C port of Android's classic
+library and is now the Switch launcher. The previous plan to replace it with a
+new native TTF drawing was wrong; it produced a screen that did not resemble
+Android. The correct work is to extend this renderer with the missing Android
+actions (SEARCH, REFRESH, HELP, SETTINGS), keep ADD out on Switch, and add the
+media page in Launcher 1B.
 
 ## 5. Pause menu comparison
 
@@ -172,7 +177,7 @@ expanding it, apply this revision:
 1. **Standardize the renderer first.**
    - `ui_kit` gets an alpha-aware surface and shared presenter.
    - Migrate `pause_ui`/`companion_ui`; remove key-color fringing.
-   - Keep `launcher_ui` on the same presenter.
+   - The launcher uses `linux/library.c`; `launcher_ui` is removed.
 2. **Standardize input/touch.**
    - Add the `ui_event` router; screens return `consumed`.
    - Add drag scrolling to launcher, pause, companion PARTY learn list and
@@ -217,8 +222,9 @@ expanding it, apply this revision:
 - Volume/mute: **unified** in `pd_settings`; host bridge keeps only FF SPEED,
   REWIND and LCD.
 - PARTY: INFO page, EXP bar, types/gender and `pd_party_source` hook.
-- Still open: launcher presenter migration, full controller focus router,
-  single path/save service, single overlay owner, legacy 320x240 host menu.
+- Still open: full controller focus router, single path/save service, single
+  overlay owner, legacy 320x240 host menu. The launcher presenter migration is
+  resolved by removing the second renderer (see section 9).
 - Build: `dist/PokeDaisy-NX-companion-5a.nro`, 15,162,752 bytes,
   `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C`,
   0 undefined symbols, commit `23263c8d`.
@@ -233,3 +239,33 @@ expanding it, apply this revision:
 - Protected NROs verified unchanged.
 - 4C is now the validated-by-build 5A implementation; hardware validation and
   4C.1 remain.
+
+## 9. Launcher correction: reuse `library.c`, do not draw it again
+
+The 5A launcher pass kept `switch/ui/launcher_ui.c`, a second renderer written
+for the Switch. It guessed header icons, row heights and background art; the
+result did not match Android's classic library. That is the problem the user
+identified, and the reason for the permanent rule in
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md) rule 4.
+
+What changed:
+
+- `switch/ui/launcher_ui.c/.h` is **removed**. The launcher now calls the
+  existing `linux/library.c` renderer (`library_draw`, `library_draw_top`) used
+  by Linux, macOS and Windows. It already carries Android's `PD_LOGO`,
+  `PD_ICON_STAR`, `PD_ICON_CLOCK`, `PD_ICON_SEARCH`, `PD_ICON_INFO`,
+  `PD_ICON_GEAR`, `LIB_ICON_*`, `CategoryArt`, the quick-view colours, the
+  46-px rows, the rail, the legend and its menus.
+- The header now draws Android's actions with those existing assets:
+  SORT, SEARCH, VIEW, REFRESH, HELP and SETTINGS. ADD stays omitted because
+  Switch ROMs live in `roms/`; `SETTINGS` replaces the platform-only ADD slot.
+- The canvas remains the classic 640x360 Android grid (`library_viewport`),
+  scaled whole: 2x on the 1280x720 handheld panel, 3x on 1920x1080 dock. The
+  design unit is the grid, not an assumed 1080p pixel size.
+- SEARCH uses the Switch `Swkbd` (the call that already existed in the native
+  menu); touch drag on the list and SETTINGS goes through the shared
+  `ui_event` router and `library_drag`.
+- Remaining audit items: `pause_ui` and the 4C Companion are still
+  Switch-authored surfaces. They must be checked against the existing
+  `pd_ui`/`GbaPartySlot`/`QuickMenu` assets before 4C.1, and any custom shape
+  that has an existing Android/C equivalent must be replaced by it.

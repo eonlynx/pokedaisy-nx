@@ -40,25 +40,25 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | `23263c8d` — Companion 5A: alpha presenter, touch router, safe party swap |
+| Latest code | 5A + launcher correction (commit recorded in [`DONE.md`](DONE.md)) |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
-| Latest test NRO | `dist/PokeDaisy-NX-companion-5a.nro` |
-| Latest test SHA-256 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` |
+| Latest test NRO | `dist/PokeDaisy-NX-launcher-classic.nro` |
+| Latest test SHA-256 | `F9ED8D72ECB36FE14BE3590C9D933CB911360703B7E7C865AFA0AE708169E1F7` |
 | Audit NRO | `dist/PokeDaisy-NX-pre4c-audit.nro` |
 | Audit SHA-256 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | Undefined symbols | 0 |
 | Hardware | **Final test pending** |
 
-The TTF launcher is built and audited, but **it has not been tested on a
-physical Switch yet**. The native Companion now has 4A (shared kit/bridge),
-4B (native `L3` pause), the 4C base (floating window, PARTY, SETTINGS) and the
-5A standardization/touch pass (alpha presenter, `ui_event` drag router, safe
+The classic launcher is now the existing `linux/library.c` renderer, not a
+second Switch-only UI: Android's `PD_LOGO`, `PD_ICON_*`, `LIB_ICON_*`,
+`CategoryArt`, pills, rows and rail, on the 640x360 design grid scaled whole
+(2x/3x). The native Companion has 4A (shared kit/bridge), 4B (native `L3`
+pause), the 4C base (floating window, PARTY, SETTINGS) and the 5A
+standardization/touch pass (alpha presenter, `ui_event` drag router, safe
 party swap, unified volume/mute, PARTY INFO/EXP/palette). The pre-4C audit
-reconciled the Android parity rule: the launcher must adopt Android's landscape
-`GAMES / TOOLS / SETTINGS` rail, and the remaining Android-only features are
-inventoried in [`ANDROID_PARITY.md`](ANDROID_PARITY.md). 4C.1 (Android RING/GRID
-Quick Menu) is next.
+reconciled the Android parity rule, and the launcher correction added the
+permanent no-from-scratch rule. 4C.1 (Android RING/GRID Quick Menu) is next.
 
 ## Naming
 
@@ -72,12 +72,13 @@ Quick Menu) is next.
 
 ## What exists now
 
-- Native TTF/Glass launcher at 1280x720 and 1920x1080, a **functional subset of
-  the classic launcher**: five-action top bar, pills, list/grid, themes,
-  `Swkbd` search/rename, delete, backups, hide, and settings.
-- Visual parity still missing: PixelSmall as the default, three-copy text
-  shadow, exact pixel frames, animated backdrop, badges, full ToolsPage, and the
-  **media page** (`X`). See [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
+- **Classic launcher, reused renderer**: `linux/library.c` (`library_draw` /
+  `library_draw_top`) on the 640x360 Android design grid, scaled whole to
+  1280x720 / 1920x1080. Header with SORT, SEARCH, VIEW, REFRESH, HELP and
+  SETTINGS; pills, list/grid, covers, `Swkbd` search, menus, rail, legend and
+  themes come from the existing cross-platform code. ADD stays omitted because
+  Switch ROMs live in `roms/`.
+- Native TTF/Glass remains for the pause and 4C Companion surfaces.
 - GB/GBC/GBA with mGBA, EXPAND/ZOOM, HUD, Quick Menu, core Companion, saves,
   states, fast-forward, and rewind.
 - Native hardening: `Swkbd` preset/guide/cancel/log, tabletop touch, explicit
@@ -103,18 +104,19 @@ Quick Menu) is next.
 
 ## Now: next steps
 
-1. **Test `PokeDaisy-NX-companion-5a.nro` on hardware** and record failures in
-   `HARDWARE_TEST.md`: window geometry, PARTY, summary, SWITCH, SETTINGS,
-   pick-lists, L3, touch drag, input masking, tabletop, Swkbd, exit.
+1. **Test `PokeDaisy-NX-launcher-classic.nro` on hardware** and record failures
+   in `HARDWARE_TEST.md`: header actions, pills, list/grid, covers, touch drag,
+   `Swkbd` SEARCH, pause/Companion, tabletop, exit.
 2. **Companion 4C.1**: Android RING/GRID Quick Menu on `L3`, reusing
    `linux/quick_menu.c` geometry/actions with native TTF and HID touch.
-3. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
+3. **Audit the remaining native surfaces** (`pause_ui`, 4C Companion) against
+   existing `pd_ui` / `GbaPartySlot` / `QuickMenu` assets; replace any custom
+   shape that has an existing equivalent.
+4. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
    NUZLOCKE, native HUD (including the missing GAME look and MOVE ADVICE part).
-4. **Launcher 1B**: Android landscape rail (`GAMES / TOOLS / SETTINGS`),
-   PixelSmall parity, exact frames, animated backdrop, badges, ToolsPage, media
-   page. The previous no-rail decision is revoked. See
-   [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
-5. **SET COVER** and **CHEATS**.
+5. **Launcher 1B**: media page and any remaining classic-library details, using
+   the existing `library.c` renderer; never a new design.
+6. **SET COVER** and **CHEATS**.
 
 ## Index
 
@@ -137,15 +139,24 @@ Quick Menu) is next.
 - `app/src/main/kotlin/` is the visual, structural, and behavioural
   specification, in its **landscape** form. See
   [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
+- **No UI from scratch.** Before writing a screen, port the Android composable,
+  drawable, vector or pixel asset, or reuse the existing C/C++ renderer from
+  `linux/`, `macos-support`, `windows-support` or `mac-launcher`. If a branch
+  already has it, merge/copy/cherry-pick it; if this branch has an invented
+  version, unmerge/revert it. Reuse the named icons (`PD_LOGO`, `PD_ICON_*`,
+  `LIB_ICON_*`, `CategoryArt`, `PixelIcons`, `TabIcons`) and Android's `m.u` /
+  `lineHeight` geometry. Resolution is not the design target: the design grid
+  is scaled whole (2x at 720p, 3x at 1080p), never guessed per screen.
 - Do not add features that do not exist in Android.
 - Reuse a C/C++ menu from `linux/`, `windows-support`, `macos-support` or
-  `mac-launcher` when it matches Android; adapt it to native 720p/1080p TTF.
+  `mac-launcher` when it matches Android; adapt it to native 720p/1080p.
 - Every Android-touch surface must accept HID touch in handheld and tabletop.
 - One `ui_kit` renderer, one input/focus/touch model, one path/save service and
   one data model. See [`STANDARDIZATION.md`](STANDARDIZATION.md).
 - At most one build per turn; zero when no C/C++ changed.
-- `linux/library.c` is the data/action backend (`library_native_*`); its old
-  drawing code is not the Switch UI.
+- `linux/library.c` is the data/action backend (`library_native_*`) and the
+  classic launcher renderer; its 640x360 page is the Android design grid, not
+  a legacy UI to replace by hand.
 - Switch UI is written under `switch/ui/` using PokeDaisy's language: TTF,
   Glass, light/dark themes, the Android rail/header, and tabs.
 - Do not copy the UI of Fulldex, Emerald NX, mkxp-z, or Oracles. Reuse logic,

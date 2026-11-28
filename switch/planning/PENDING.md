@@ -64,7 +64,8 @@ Sizes: **S** / **M** / **L** / **XL**.
 - [x] **Clean up checklist and stale comments** · S
   - `switch/ANDROID_LAUNCHER_CHECKLIST.md` was reduced to a pointer; its
     duplicate checklist is now in this directory.
-  - The stale "six line-icon buttons" comment in `launcher_ui.c` is fixed.
+  - `switch/ui/launcher_ui.c/.h` was removed: the launcher now reuses
+    `linux/library.c`, so its stale comments and icons are gone.
 
 ### Standardization audit (5A implementation)
 
@@ -74,9 +75,12 @@ Full report: [`STANDARDIZATION.md`](STANDARDIZATION.md).
   - `ui_kit` has an alpha-aware ARGB surface and one full-screen presenter.
   - `pause_ui` and `companion_ui` migrated; key-color layers and per-screen
     textures removed.
-- [ ] **Launcher presenter** · M
-  - `launcher_ui` still presents through the legacy overlay/key color; migrate
-    it to the shared `ui_kit` presenter in Launcher 1B.
+- [x] **Launcher presenter** · M
+  - `launcher_ui` was removed. The launcher presents the existing
+    `library.c` classic page and its `library_draw_top` overlay, so there is no
+    second key-color path or duplicate icon set.
+  - Its 640x360 design grid is scaled whole (2x/3x); the native `ui_kit`
+    presenter remains for pause and the Companion.
 - [x] **Pointer/drag router** · L
   - `switch/ui/input.c/.h` normalizes pointer, drag, wheel and buttons into one
     `ui_event` with `consumed`.
@@ -125,17 +129,17 @@ Full report: [`STANDARDIZATION.md`](STANDARDIZATION.md).
 ### Launcher 1B - visual parity + media page
 
 Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md) and
-[`ANDROID_PARITY.md`](ANDROID_PARITY.md). The current launcher is a functional
-subset of the classic launcher; it is not final parity and has no media page.
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md). The launcher now reuses the classic
+`linux/library.c` renderer and its Android assets; it is not the dual-screen
+`LauncherScreen`. The media page is still missing.
 
-- [ ] **Android landscape rail** · M — **required correction**: left
-  `GAMES / TOOLS / SETTINGS` rail as in `LibraryScreen.kt` and
-  `LibraryTools.kt`. Settings leaves its `Y`-only position; the rail is the
-  primary path, and `Y` remains as Android's shortcut. The previous no-rail
-  approval is revoked by the parity rule.
-- [ ] **Android header order** · S — SORT, SEARCH, VIEW, REFRESH, HELP.
-  ADD is intentionally absent: Switch games go in `roms/`, and no picker is
-  added. Settings is not a header button and is not substituted for ADD.
+- [x] **Landscape rail** · M — the classic `library.c` renderer already has
+  `GAMES / TOOLS / SETTINGS`; it is the primary path. Settings is also a header
+  action, as in the provided Android screenshot.
+- [x] **Header actions** · S — SORT, SEARCH, VIEW, REFRESH, HELP and SETTINGS
+  use `SORT_ICON`, `PD_ICON_SEARCH`, `GRID/LIST_ICON`, `LIB_ICON_TRADE`,
+  `PD_ICON_INFO` and `PD_ICON_GEAR`. ADD is intentionally absent: Switch games
+  go in `roms/`, and no picker is added.
 - [ ] Animated `DaisyBackdrop` (blobs, dots, petals/logo) · M
 - [ ] PixelSmall as default; PixelOperator optional; Atkinson for reading only · S
 - [ ] Three-copy text shadow and 1.25/1.0 metrics · S
@@ -259,9 +263,10 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
 - [x] `switch/ui/ui_kit.c/.h`: `mix`, `blend`, `put`, rounded shapes,
   circles/lines/triangles, TTF cache, `text_width/text_draw/text_fit`, dim and
   Glass panel.
-- [x] The launcher uses `ui_kit` for those primitives without a visual change.
-- [ ] Optional: move the launcher-only `glass_panel`, palettes, flower and icon
-  set into `ui_kit` when the Companion needs them.
+- [x] The launcher reuses `linux/library.c`; `ui_kit` is used by pause and the
+  Companion, not by a second launcher renderer.
+- [ ] Optional: move shared primitive gaps into `ui_kit` only when the
+  Companion genuinely needs them; do not create a parallel launcher skin.
 - [x] `libretro/pd_core_ui.h`: state accessors, native overlay, quick items,
   state/FF/leave helpers.
 - [x] `pd_ui_activate`, `pd_ui_set_tab`, `pd_ui_settings_changed`.

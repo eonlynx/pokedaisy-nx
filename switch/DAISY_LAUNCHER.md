@@ -1,21 +1,19 @@
 # Daisy Launcher on Switch
 
-Status: **launcher TTF/Glass implemented and audited on host; hardware
-validation pending.** The launcher from `origin/mac-launcher` is merged into
-`switch/daisy-launcher`, builds as an NRO, and has the Switch clock boost and
-HID touch integrated. Native hardening is in: `Swkbd` preset/guide/clean
-cancel, tabletop touch, explicit `appletMainLoop`, exit mode, and focus pause.
-Companion 4A (shared `ui_kit` + `pd_core_ui`) and 4B (native `L3` pause menu)
-are implemented, 4C (native floating window, PARTY, SETTINGS) is built, and the
-5A pass adds the alpha presenter, touch drag router, safe party swap and unified
-volume/mute. The current test artifact is
-`dist/PokeDaisy-NX-companion-5a.nro`; 4C.1 (Android Quick Menu) is next. The
-pre-4C audit added the governing Android-horizontal rule in
-[`planning/ANDROID_PARITY.md`](planning/ANDROID_PARITY.md), removed dead
-prototype code, and corrected the launcher plan: Android's landscape
-`GAMES / TOOLS / SETTINGS` rail is required in Launcher 1B, and ADD is not
-shown because Switch games go in `roms/`. The TTF launcher is still the classic
-subset, not full parity. melonDS remains pending. Live plan:
+Status: **classic launcher reused from `linux/library.c`; hardware validation
+pending.** The launcher is not a second Switch-only UI: it is the existing
+Android-style classic library renderer (`PD_LOGO`, `PD_ICON_*`, `LIB_ICON_*`,
+`CategoryArt`, pills, rows, rail and legend) on its 640x360 design grid, scaled
+whole to 720p/1080p. The Switch port adds the `Swkbd` SEARCH hook, six header
+actions (SORT, SEARCH, VIEW, REFRESH, HELP, SETTINGS; ADD is omitted because
+ROMs go in `roms/`) and touch drag through the shared `ui_event` router.
+Native hardening is in: `Swkbd` preset/guide/clean cancel, tabletop touch,
+explicit `appletMainLoop`, exit mode, and focus pause. Companion 4A (shared
+`ui_kit` + `pd_core_ui`), 4B (native `L3` pause menu), 4C (native floating
+window, PARTY, SETTINGS) and 5A are also built. The pre-4C audit added the
+governing Android-horizontal rule and the no-from-scratch rule in
+[`planning/ANDROID_PARITY.md`](planning/ANDROID_PARITY.md), and the launcher
+correction removed `launcher_ui.c`. melonDS remains pending. Live plan:
 [`planning/README.md`](planning/README.md).
 
 ## Commits
@@ -85,6 +83,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | yes (`clkrst` + HID, cleanup build) |
 | `dist/PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | yes (`clkrst` + HID, native Companion 4C) |
 | `dist/PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | yes (`clkrst` + HID, 5A alpha/touch/safety pass) |
+| `dist/PokeDaisy-NX-launcher-classic.nro` | 15,129,984 | `F9ED8D72ECB36FE14BE3590C9D933CB911360703B7E7C865AFA0AE708169E1F7` | yes (`clkrst` + HID, `library.c` classic launcher + 6 header actions + touch drag) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 
@@ -103,12 +102,14 @@ The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
      or category art;
    - touch: tap selects, tap again plays; drag scrolls; controller D-pad/A/B
      also navigates;
-   - SETTINGS opens, scrolls, and a game's menu opens with B/right click;
+   - the six header actions work: SORT, SEARCH (`Swkbd`), VIEW, REFRESH, HELP,
+     SETTINGS;
+   - the rail's SETTINGS opens, scrolls, and a game's menu opens with B/right
+     click;
    - `[clock] CPU 1020 MHz -> 1785 MHz (boost)` on stderr (see logs below);
    - the in-game Companion still opens and its touch controls work;
-   - on 5A, drag the launcher list/grid and the pause/Companion lists with a
-     finger; they scroll, and rounded corners/text shadows have no magenta
-     fringes.
+   - drag the list/grid and SETTINGS with a finger; they scroll, and the
+     rounded corners/text shadows have no magenta fringes.
 5. GBA and GB/GBC, for each NRO:
    - game loads, picture and sound are correct;
    - scrolling/movement is smooth (60 Hz pacing; no periodic hitch);
@@ -144,9 +145,10 @@ Expected signs:
 
 ## Known limitations
 
-- The launcher is TTF/Glass at native 720p/1080p, but it does not yet reproduce
-  Android's landscape `GAMES / TOOLS / SETTINGS` rail; Settings is on `Y` as an
-  interim. Launcher 1B corrects this.
+- The launcher is the existing classic `library.c` renderer, not the Android
+  dual-screen `LauncherScreen`: the single-screen classic library is the
+  Switch target. Its 640x360 grid is scaled whole; the media page and the
+  remaining `LauncherScreen`-only details are Launcher 1B.
 - The in-game Companion has a native floating PARTY/SETTINGS window with the
   5A alpha presenter and touch drag; the remaining tabs are still the core's
   320x240 UI until 4D-4E.
