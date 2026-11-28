@@ -268,30 +268,28 @@ the launcher-side info/rename/delete/backup/help subsets.
 
 | Surface | Android | Switch now |
 |---|---|---|
-| Companion shell/window | `CompanionScreen.kt`, `SidePanel.kt` | LEGACY invented shell |
-| Tab bar | dynamic base order `PARTY, DEX, MAP, ITEMS, BOXES, GUIDE, NUZLOCKE, CARD, STATES, ACHIEVEMENTS`; default `PARTY, DEX, MAP, ITEMS, GUIDE`; max 5 + MORE + SETTINGS; BATTLE takes a slot | PARTIAL: two tabs only |
-| MORE grid | `MoreScreen.kt` (64u tiles, max 4 columns, 6u gaps, TabIcons) | MISSING |
-| PARTY | `PartyScreen.kt`, `GbaPartySlot.kt` (6 slots, 3×2/2×3, long-press drag swap) | LEGACY invented |
-| DEX/details | `PokedexScreen.kt`, `DexDetailPages.kt` | MISSING |
-| MAP | `MapScreen.kt`, `AreaMapView.kt` | MISSING |
-| ITEMS/BAG | `ItemsScreen.kt`, `SaveBagScreen.kt` | MISSING |
-| BOXES/PC | `BoxesScreen.kt`, `PcBoxesScreen.kt` | MISSING |
-| GUIDE | `GuideScreen.kt` | MISSING |
-| NUZLOCKE | `NuzlockeScreen.kt` | MISSING |
-| CARD | `TrainerCardScreen.kt` | MISSING |
-| STATES | `StatesScreen.kt` | MISSING/PARTIAL core |
-| ACHIEVEMENTS | `AchievementsScreen.kt` | MISSING/BLOCKED |
-| Tab availability/labels | 3DS: PARTY/ITEMS/STATES only; unsupported: SETTINGS/ACHIEVEMENTS/MORE; ITEMS becomes CUBE/INVENTORY/POCKETS/PACK/ITEM/BAG, ACHIEVEMENTS becomes CHEEVOS | MISSING |
-| Companion SETTINGS pages | `CompanionSettingsScreen.kt` (HOME, TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS, PARTNERS, HELP) | LEGACY subset |
-| Quick Menu RING/GRID | `QuickMenu.kt`; RING circular wheel, GRID balanced rows; 55% scrim; 300/220 ms open/close; L3 | LEGACY pause list |
-| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | PARTIAL core/legacy |
-| HUD parts | PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE | LEGACY 320x240 core HUD |
-| HUD layouts/looks/sizes | CORNERS/CORNERS 2/RAILS/DOCK; GAME/GLASS/WHITE GLASS/WINDOW; SMALL/NORMAL/LARGE | LEGACY/partial |
-| Status bar/performance | `GameStatusBar.kt` (OFF/GAME/COMPANION), `PerformanceOverlay.kt` | MISSING |
-| Status bar/performance | `GameStatusBar.kt`, `PerformanceOverlay.kt` | MISSING |
-| Battle buttons/controls | `BattleButtons.kt`, `BattleControls*.kt` | MISSING |
-| Touch controls/editor | `TouchControls*.kt` | ANDROID-ONLY phone pad; UI pages still missing |
-| Item toast/tips/intros | `ItemToast.kt`, `FeatureTip.kt`, `BattleStyleIntro.kt`, `ExpandIntro.kt` | MISSING |
+| Companion shell/window | `CompanionScreen.kt`, `SidePanel.kt` | DONE: 879x634 / 1317x950 per SidePanel, real alpha, Android frame |
+| Tab bar | dynamic order `PARTY, DEX, MAP, ITEMS, BOXES, GUIDE, NUZLOCKE, CARD, STATES, ACHIEVEMENTS`; default `PARTY, DEX, MAP, ITEMS, GUIDE`; max 5 + MORE + SETTINGS; BATTLE takes a slot | DONE: configured bits, max 5, MORE, gear, L/R and HID; BATTLE inserted in battle |
+| MORE grid | `MoreScreen.kt` | DONE: 2-column Android-style list of the 10 long labels |
+| PARTY | `PartyScreen.kt`, `GbaPartySlot.kt` (6 slots, 3x2/2x3, long-press drag swap) | DONE native: 6 slots, summary (MOVES/STATS/LEARN/INFO), EXP, safe SWITCH |
+| DEX/details | `PokedexScreen.kt`, `DexDetailPages.kt` | PARTIAL: real `pd_ui` Dex content scaled into the shell |
+| MAP | `MapScreen.kt`, `AreaMapView.kt` | PARTIAL: real `pd_ui` map content/PLACES/FLY/TAKE OFF scaled into the shell |
+| ITEMS/BAG | `ItemsScreen.kt`, `SaveBagScreen.kt` | PARTIAL: real `pd_ui` bag/pockets/descriptions; USE/GIVE picks need the host action bridge |
+| BOXES/PC | `BoxesScreen.kt`, `PcBoxesScreen.kt` | PARTIAL: real `pd_ui` boxes content scaled into the shell |
+| GUIDE | `GuideScreen.kt` | PARTIAL: real `pd_ui` guide pages/scroll scaled into the shell |
+| NUZLOCKE | `NuzlockeScreen.kt` | PARTIAL: real `pd_ui` Nuzlocke content scaled into the shell |
+| CARD | `TrainerCardScreen.kt` | PARTIAL: real `pd_ui` trainer card/flip scaled into the shell |
+| STATES | `StatesScreen.kt` | PARTIAL: real `pd_ui` 10 slots/thumbs scaled into the shell |
+| ACHIEVEMENTS | `AchievementsScreen.kt` | BLOCKED: clean empty state (no rcheevos backend) |
+| Tab availability/labels | 3DS: PARTY/ITEMS/STATES only; unsupported: SETTINGS/ACHIEVEMENTS/MORE; ITEMS becomes CUBE/INVENTORY/POCKETS/PACK/ITEM/BAG, ACHIEVEMENTS becomes CHEEVOS | DONE for the Android labels; user-configurable bar |
+| Companion SETTINGS pages | `CompanionSettingsScreen.kt` (HOME, TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS, PARTNERS, HELP) | DONE structure: 15 pages; real `pd_settings` rows connected; blocked rows show N/A |
+| Quick Menu RING/GRID | `QuickMenu.kt`; RING circular wheel, GRID balanced rows; 55% scrim; 300/220 ms open/close; L3 | LEGACY pause list (next block) |
+| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | PARTIAL core/legacy (next block) |
+| HUD parts | PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE | LEGACY 320x240 core HUD (next block) |
+| HUD layouts/looks/sizes | CORNERS/CORNERS 2/RAILS/DOCK; GAME/GLASS/WHITE GLASS/WINDOW; SMALL/NORMAL/LARGE | LEGACY/partial (next block) |
+| Status bar/performance | `GameStatusBar.kt` (OFF/GAME/COMPANION), `PerformanceOverlay.kt` | MISSING (next block) |
+| Battle buttons/controls | `BattleButtons.kt`, `BattleControls*.kt` | PARTIAL: real `pd_ui` battle tab scaled into the shell |
+| Touch controls/editor | `TouchControls*.kt` | ANDROID-ONLY phone pad; 15-page rows present, editor blocked |
 
 ## 7. Feature/engine matrix
 

@@ -15,6 +15,7 @@
 #include <string.h>
 
 enum sid {
+  S_NONE = 0,
   S_PLACE, S_MONEY,
   S_FF, S_FF_SPEED, S_FF_MODE, S_GAME_SPEED, S_SCENE0, S_SCENE1, S_SCENE2, S_SCENE3, S_SCENE4, S_REWIND,
   S_VOLUME, S_MUTE,
@@ -24,8 +25,19 @@ enum sid {
   S_BATTLE_INFO, S_HINTS, S_BATTLE_VIEW, S_ONE_TAP, S_BATTLE_STYLE,
   S_FLY_STYLE, S_FLIGHT_AREA, S_FLY_ON,
   S_TAB_BAR, S_LANGUAGE, S_RESET,
-  S_COUNT
+  S_OPEN_PAGE = 200,
+  S_COUNT = 220
 };
+
+enum cpage {
+  CP_HOME, CP_TAB_BAR, CP_GAME_BUTTONS, CP_HOTKEYS, CP_SHADERS, CP_HUD, CP_QUICK_MENU, CP_TOUCH,
+  CP_SPEED, CP_DISPLAY, CP_CHEATS, CP_ADD_CODE, CP_TWEAKS, CP_PARTNERS, CP_HELP, CP_COUNT
+};
+static const char *const PAGE_NAMES[CP_COUNT] = {
+  "SETTINGS", "TAB BAR", "GAME BUTTONS", "HOTKEYS", "SHADERS", "HUD", "QUICK MENU", "TOUCH CONTROLS",
+  "SPEED OPTIONS", "DISPLAY OPTIONS", "CHEATS", "ADD CODE", "TWEAKS", "PARTNERS", "HELP"
+};
+static int page;
 
 struct row { int id; const char *group; const char *label; };
 static struct row rows[64];
@@ -96,58 +108,110 @@ static bool first_of_group(int i) {
   return i == 0 || strcmp(rows[i].group, rows[i - 1].group) != 0;
 }
 
+static void add_page(int cp) {
+  add_row(S_OPEN_PAGE + cp, "SETTINGS", PAGE_NAMES[cp]);
+}
+
 static void build_rows(void) {
   const struct pd_settings *s = pd_core_settings();
   const struct pd_host_info *h = pd_core_host_info();
-  const struct pd_snapshot *q = pd_core_snapshot();
   rowCount = 0;
-  add_row(S_PLACE, "GAME", "PLACE");
-  add_row(S_MONEY, "GAME", "MONEY");
-  add_row(S_FF, "FF / SPEED", "FF");
-  add_row(S_FF_SPEED, "FF / SPEED", "FF SPEED");
-  add_row(S_REWIND, "FF / SPEED", "REWIND");
-  add_row(S_VOLUME, "SOUND", "GAME VOLUME");
-  add_row(S_MUTE, "SOUND", "MUTE GAME");
-  if (h && h->wildSupported)
-    add_row(S_WILD, "GAMEPLAY", "WILD ENCOUNTERS");
-  add_row(S_AUTORUN, "GAMEPLAY", "AUTO-RUN");
-  add_row(S_RUNINDOORS, "GAMEPLAY", "RUN INDOORS");
-  if (h && h->hasExpand)
-    add_row(S_VIEW, "SCREEN", "VIEW");
-  if (h && h->hasExpand)
-    add_row(S_AUTO_ZOOM, "SCREEN", "AUTO ZOOM IN");
-  if (h && h->hasHud) {
-    add_row(S_HUD, "SCREEN", "HUD");
-    add_row(S_HUD_LAYOUT, "SCREEN", "HUD LAYOUT");
-    add_row(S_HUD_LOOK, "SCREEN", "HUD LOOK");
-    add_row(S_HUD_SIZE, "SCREEN", "HUD SIZE");
-    add_row(S_HUD_SHOW, "SCREEN", "HUD SHOW");
+  if (page == CP_HOME) {
+    add_row(S_PLACE, "GAME", "PLACE");
+    add_row(S_MONEY, "GAME", "MONEY");
+    add_page(CP_TAB_BAR);
+    add_page(CP_GAME_BUTTONS);
+    add_page(CP_HOTKEYS);
+    add_page(CP_SHADERS);
+    add_page(CP_HUD);
+    add_page(CP_QUICK_MENU);
+    add_page(CP_TOUCH);
+    add_page(CP_SPEED);
+    add_page(CP_DISPLAY);
+    add_page(CP_CHEATS);
+    add_page(CP_ADD_CODE);
+    add_page(CP_TWEAKS);
+    add_page(CP_PARTNERS);
+    add_page(CP_HELP);
+  } else if (page == CP_TAB_BAR) {
+    add_row(S_TAB_BAR, "TAB BAR", "TAB BAR");
+    add_row(S_LANGUAGE, "TAB BAR", "LANGUAGE");
+  } else if (page == CP_GAME_BUTTONS) {
+    static const char *const names[] = {"A", "B", "L", "R", "START", "SELECT", "D-PAD", "L2", "R2"};
+    for (int i = 0; i < 9; i++)
+      add_row(S_NONE, "GAME BUTTONS", names[i]);
+  } else if (page == CP_HOTKEYS) {
+    static const char *const names[] = {"SAVE STATE", "LOAD STATE", "UNDO SAVE", "UNDO LOAD", "SLOT NEXT", "SLOT PREV",
+      "FF HOLD", "FF TOGGLE", "SPEED CYCLE", "SLOWMO HOLD", "REWIND HOLD", "ZOOM", "SOFT RESET", "EXIT GAME",
+      "QUICK MENU", "COMPANION", "MUTE", "FREE FLIGHT"};
+    for (int i = 0; i < 18; i++)
+      add_row(S_NONE, "HOTKEYS", names[i]);
+  } else if (page == CP_SHADERS) {
+    add_row(S_FILTER, "SHADERS", "FILTER");
+    add_row(S_DARK, "SHADERS", "DARK MODE");
+  } else if (page == CP_HUD && h && h->hasHud) {
+    add_row(S_HUD, "HUD", "HUD");
+    add_row(S_HUD_LAYOUT, "HUD", "LAYOUT");
+    add_row(S_HUD_LOOK, "HUD", "LOOK");
+    add_row(S_HUD_SIZE, "HUD", "SIZE");
+    add_row(S_HUD_SHOW, "HUD", "SHOW");
+  } else if (page == CP_QUICK_MENU) {
+    if (h && h->hasQuickMenu)
+      add_row(S_QUICK_MENU, "QUICK MENU", "STYLE");
+    add_row(S_NONE, "QUICK MENU", "ACTIONS");
+  } else if (page == CP_TOUCH) {
+    static const char *const names[] = {"SHOW", "LAYOUT", "SIZE", "LOOK", "OPACITY", "HAPTICS", "EDIT LAYOUT"};
+    for (int i = 0; i < 7; i++)
+      add_row(S_NONE, "TOUCH CONTROLS", names[i]);
+  } else if (page == CP_SPEED) {
+    add_row(S_FF, "FF / SPEED", "FF");
+    add_row(S_FF_SPEED, "FF / SPEED", "FF SPEED");
+    add_row(S_FF_MODE, "FF / SPEED", "FF MODE");
+    add_row(S_REWIND, "FF / SPEED", "REWIND");
+    add_row(S_GAME_SPEED, "SPEED", "GAME SPEED");
+    add_row(S_SCENE0, "SCENE SPEEDS", "BATTLE");
+    add_row(S_SCENE1, "SCENE SPEEDS", "TEXT");
+    add_row(S_SCENE2, "SCENE SPEEDS", "MENU");
+    add_row(S_SCENE3, "SCENE SPEEDS", "BIKE");
+    add_row(S_SCENE4, "SCENE SPEEDS", "SURF");
+  } else if (page == CP_DISPLAY) {
+    if (h && h->hasExpand) add_row(S_VIEW, "SCREEN", "VIEW");
+    if (h && h->hasExpand) add_row(S_AUTO_ZOOM, "SCREEN", "AUTO ZOOM IN");
+    add_row(S_PERF, "SCREEN", "FPS / CPU");
+    if (h && h->hasDisplayFilter) add_row(S_FILTER, "SCREEN", "FILTER");
+    add_row(S_THEME, "SCREEN", "THEME");
+    add_row(S_DARK, "SCREEN", "DARK MODE");
+  } else if (page == CP_CHEATS) {
+    add_row(S_CHEATS, "CHEATS", "CHEATS");
+    add_row(S_NONE, "CHEATS", "IMPORT CODES");
+  } else if (page == CP_ADD_CODE) {
+    add_row(S_NONE, "ADD CODE", "TYPE");
+    add_row(S_NONE, "ADD CODE", "CODE");
+    add_row(S_NONE, "ADD CODE", "NAME");
+    add_row(S_NONE, "ADD CODE", "ADD CODE");
+    add_row(S_NONE, "ADD CODE", "CANCEL");
+  } else if (page == CP_TWEAKS) {
+    if (h && h->wildSupported) add_row(S_WILD, "GAMEPLAY", "WILD ENCOUNTERS");
+    add_row(S_AUTORUN, "GAMEPLAY", "AUTO-RUN");
+    add_row(S_RUNINDOORS, "GAMEPLAY", "RUN INDOORS");
+    add_row(S_REUSABLE_TMS, "GAMEPLAY", "REUSABLE TMS");
+    add_row(S_INSTANT_TEXT, "GAMEPLAY", "INSTANT TEXT");
+    add_row(S_TRADE_EVOS, "GAMEPLAY", "TRADE EVOS");
+    add_row(S_NUZLOCKE, "GAMEPLAY", "NUZLOCKE");
+    add_row(S_CHEATS, "GAMEPLAY", "CHEATS");
+  } else if (page == CP_PARTNERS) {
+    add_row(S_NONE, "PARTNERS", "PAIR");
+    add_row(S_NONE, "PARTNERS", "PARTNERS");
+    add_row(S_NONE, "PARTNERS", "RELAY");
+  } else if (page == CP_HELP) {
+    add_row(S_NONE, "HELP", "DOCSREADER");
+    add_row(S_NONE, "HELP", "CONTROLS");
   }
-  if (h && h->hasDisplayFilter)
-    add_row(S_FILTER, "SCREEN", "FILTER");
-  if (h && h->hasQuickMenu)
-    add_row(S_QUICK_MENU, "SCREEN", "QUICK MENU");
-  add_row(S_DARK, "SCREEN", "DARK MODE");
-  add_row(S_THEME, "SCREEN", "THEME");
-  add_row(S_BATTLE_INFO, "COMPANION", "BATTLE INFO");
-  add_row(S_HINTS, "COMPANION", "BATTLE HINTS");
-  add_row(S_BATTLE_VIEW, "COMPANION", "BATTLE VIEW");
-  add_row(S_ONE_TAP, "COMPANION", "ONE-TAP MOVES");
-  add_row(S_BATTLE_STYLE, "COMPANION", "BATTLE STYLE");
-  if (h && h->flightSupported) {
-    add_row(S_FLY_STYLE, "COMPANION", "FLY STYLE");
-    add_row(S_FLIGHT_AREA, "COMPANION", "FLIGHT AREA");
-    add_row(S_FLY_ON, "COMPANION", "FLY ON");
-  }
-  add_row(S_TAB_BAR, "APP", "TAB BAR");
-  add_row(S_LANGUAGE, "APP", "LANGUAGE");
-  add_row(S_RESET, "APP", "RESET SETTINGS");
-  (void)s;
-  (void)q;
   if (selected >= rowCount)
     selected = rowCount - 1;
   if (selected < 0)
     selected = 0;
+  (void)s;
 }
 
 static void value_of(int id, char *out, size_t n) {
@@ -156,6 +220,28 @@ static void value_of(int id, char *out, size_t n) {
   const struct pd_snapshot *q = pd_core_snapshot();
   const struct pd_game *g = pd_core_game();
   out[0] = 0;
+  if (id == S_NONE) {
+    snprintf(out, n, "N/A");
+    return;
+  }
+  if (id >= S_OPEN_PAGE && id < S_OPEN_PAGE + CP_COUNT) {
+    if (!s)
+      return;
+    switch (id - S_OPEN_PAGE) {
+    case CP_TAB_BAR: snprintf(out, n, "EDIT"); break;
+    case CP_GAME_BUTTONS: case CP_HOTKEYS: case CP_ADD_CODE: case CP_PARTNERS: case CP_HELP: break;
+    case CP_SHADERS: snprintf(out, n, "%s", switch_host_lcd() ? "LCD" : "OFF"); break;
+    case CP_HUD: snprintf(out, n, "%s", s->hud ? "ON" : "OFF"); break;
+    case CP_QUICK_MENU: snprintf(out, n, "%s", s->quickGrid ? "GRID" : "RING"); break;
+    case CP_TOUCH: snprintf(out, n, "AUTO"); break;
+    case CP_SPEED: snprintf(out, n, "%s", PD_GAME_SPEEDS[s->gameSpeed]); break;
+    case CP_DISPLAY: snprintf(out, n, "%s", pd_view_name(pd_view_of(s, h && h->expandGame))); break;
+    case CP_CHEATS: snprintf(out, n, "%s", s->cheats ? "ON" : "OFF"); break;
+    case CP_TWEAKS: snprintf(out, n, "%s", s->autoRun ? "ON" : "OFF"); break;
+    default: break;
+    }
+    return;
+  }
   if (!s)
     return;
   switch (id) {
@@ -378,6 +464,14 @@ static void activate(int id) {
   const struct pd_host_info *h = pd_core_host_info();
   if (!s)
     return;
+  if (id >= S_OPEN_PAGE && id < S_OPEN_PAGE + CP_COUNT) {
+    page = id - S_OPEN_PAGE;
+    selected = 0;
+    scroll = 0;
+    userScrolled = false;
+    build_rows();
+    return;
+  }
   if (id == S_FF) {
     pd_core_toggle_ff();
     return;
@@ -426,6 +520,7 @@ static void activate(int id) {
 }
 
 void companion_settings_open(void) {
+  page = CP_HOME;
   build_rows();
   selected = 0;
   scroll = 0;
@@ -498,8 +593,12 @@ void companion_settings_draw(struct ui_surface *c, int x, int y, int w, int h) {
   memset(rowHit, 0, sizeof rowHit);
   build_rows();
   const int u = ui_kit_scale();
-  const int rowH = 18 * u, headH = 16 * u;
-  const int visible = ch / rowH;
+  const int rowH = 18 * u, headH = 16 * u, titleH = 20 * u;
+  const int topY = cy + titleH;
+  ui_surface_text(c, cx + 2 * u, cy + 2 * u, PAGE_NAMES[page], 1, 12 * u, col_text(), col_shadow(), 0);
+  if (page != CP_HOME)
+    ui_surface_text(c, cx + cw - 2 * u, cy + 3 * u, "B BACK", 0, 8 * u, col_muted(), col_shadow(), 2);
+  const int visible = (ch - titleH) / rowH;
   if (!userScrolled) {
     if (selected < scroll)
       scroll = selected;
@@ -510,7 +609,7 @@ void companion_settings_draw(struct ui_surface *c, int x, int y, int w, int h) {
     scroll = 0;
   if (scroll >= rowCount && rowCount > 0)
     scroll = rowCount - 1;
-  int yy = cy;
+  int yy = topY;
   int drawn = 0;
   for (int i = scroll; i < rowCount; i++) {
     if (first_of_group(i)) {
@@ -538,14 +637,23 @@ void companion_settings_draw(struct ui_surface *c, int x, int y, int w, int h) {
       break;
   }
   if (rowCount == 0)
-    ui_surface_text(c, cx + 8 * u, cy + 8 * u, "No settings available", 0, 10 * u, col_muted(), col_shadow(), 0);
+    ui_surface_text(c, cx + 8 * u, topY + 8 * u, "No settings available", 0, 10 * u, col_muted(), col_shadow(), 0);
   draw_modal(c);
 }
 
 bool companion_settings_keys(int dx, int dy, bool accept, bool back) {
   if (modal == MODAL_NONE) {
-    if (back)
+    if (back) {
+      if (page != CP_HOME) {
+        page = CP_HOME;
+        selected = 0;
+        scroll = 0;
+        userScrolled = false;
+        build_rows();
+        return true;
+      }
       return false;
+    }
     if (dy) {
       selected += dy;
       if (selected < 0) selected = 0;
@@ -616,6 +724,14 @@ bool companion_settings_keys(int dx, int dy, bool accept, bool back) {
 bool companion_settings_pointer(int x, int y, bool click) {
   if (!click)
     return false;
+  if (modal == MODAL_NONE && page != CP_HOME && y < cy + 20 * ui_kit_scale()) {
+    page = CP_HOME;
+    selected = 0;
+    scroll = 0;
+    userScrolled = false;
+    build_rows();
+    return true;
+  }
   if (modal != MODAL_NONE) {
     // The modal is the centre 3/4 of the content; its rows follow the keyboard layout.
     const int u = ui_kit_scale();

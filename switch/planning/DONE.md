@@ -99,6 +99,27 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
 
 
 
+## Companion - Phase 5 (shell, 10 tabs, 15 settings pages)
+
+- [x] Android SidePanel window geometry: 879x634 at 720p, 1317x950 at 1080p,
+  real alpha, dim 0x8C, L/R chips, close, gear and dynamic bar.
+- [x] Dynamic tabs: PARTY, DEX, MAP, ITEMS, BOXES, GUIDE, NUZLOCKE, CARD,
+  STATES, ACHIEVEMENTS; max 5 configured tabs + MORE + gear; BATTLE takes a
+  slot while `snapshot->inBattle`; L/R and HID touch; MORE lists all 10.
+- [x] PARTY native: 6 slots, MOVES/STATS/LEARN/INFO summary, EXP bar and safe
+  SWITCH; SETTINGS native with the 15 Android pages.
+- [x] Other tabs render real `pd_ui`/`pd_snapshot` content (DEX, MAP, BAG,
+  BOXES, GUIDE, NUZLOCKE, CARD, STATES, BATTLE) inside the Android shell;
+  ACHIEVEMENTS shows the clean blocked state.
+- [x] Companion SETTINGS: HOME hub + TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS,
+  HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS,
+  PARTNERS, HELP; real `pd_settings` toggles/steps, N/A for unconnected rows.
+- [x] Build: `dist/PokeDaisy-NX-android-classic-4.nro`, 15,715,712 bytes,
+  SHA-256 `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C`,
+  0 undefined symbols. Protected NROs untouched (`classic-3` stays `1FBFA0D1...`).
+- [ ] Host action bridge for bag USE/GIVE, item toasts/tips/popups, Quick Menu
+  RING/GRID, HUD/status bar/touch editor and hardware validation.
+
 ## Port foundation
 
 - [x] Single NRO with the mGBA libretro core linked statically

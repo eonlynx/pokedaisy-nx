@@ -3,14 +3,13 @@
 This directory is the entry point for the Switch port. It does not replace the
 code or the area-specific documents.
 
-## Current block: Launcher Phase 4 SETTINGS (built)
+## Current block: Companion Phase 5 (built)
 
-This block completed the 28-screen Settings surface and the game menu's
-INFO/RENAME/COVER/RESTORE dialogs. It produced
-`dist/PokeDaisy-NX-android-classic-3.nro` (15,707,520 bytes, SHA-256
-`1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C`),
-0 undefined symbols. `classic-2` (`02161206...`), `classic-1` and every
-protected NRO are untouched.
+This block completed the Android in-game Companion shell and its 10 tabs.
+It produced `dist/PokeDaisy-NX-android-classic-4.nro` (15,715,712 bytes,
+SHA-256 `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C`),
+0 undefined symbols. `classic-3` (`1FBFA0D1...`), `classic-2`, `classic-1`
+and every protected NRO are untouched.
 
 - **Phase 2B:** `X` opens the one-screen `LauncherMediaPage`: cover/fanart
   backdrop with the Android gradient, box art, title window, 3:2 picture,
@@ -24,9 +23,11 @@ protected NRO are untouched.
   eight groups, ~60 rows, search, group tabs and AboutFooter; real FOLDERS/
   BACKUPS/HIDDEN/COVER data; HELP opens DocsReader; INFO/RENAME/COVER/RESTORE
   game dialogs.
-- **Open:** row backends for SPEED/DISPLAY/HOTKEYS/CONTROLS/SHADERS/HUD/QUICK
-  MENU/TOUCH/OVERLAYS/ScreenScraper/RA/CHEATS/CO-OP, TOOLS backends and
-  hardware validation.
+- **Phase 5:** Android Companion window (879x634 / 1317x950), dynamic 10-tab
+  bar (max 5 + MORE + gear, BATTLE in combat), PARTY native, the other tabs
+  through real `pd_ui`/`pd_snapshot` content, and 15 Companion settings pages.
+- **Open:** bag USE/GIVE host bridge, popups/tips, Quick Menu/HUD/touch editor,
+  achievements backend, TOOLS backends and hardware validation.
 
 Read the audit first:
 
@@ -79,10 +80,10 @@ the clean blocked/notice state. Recorded in `AUDIT_100.md` §1.
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Last code | `dea9c1fe` - Phase 4 SETTINGS + subdialogs |
-| Latest test NRO | `dist/PokeDaisy-NX-android-classic-3.nro` |
-| Latest test SHA-256 | `1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C` |
-| Previous NROs | `classic-2` `02161206...`, `classic-1` `6156C45A...`, `launcher-classic` `448F65CE...` (protected) |
+| Last code | Phase 5 Companion build (uncommitted at build time) |
+| Latest test NRO | `dist/PokeDaisy-NX-android-classic-4.nro` |
+| Latest test SHA-256 | `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C` |
+| Previous NROs | `classic-3` `1FBFA0D1...`, `classic-2` `02161206...`, `classic-1` `6156C45A...`, `launcher-classic` `448F65CE...` (protected) |
 | Undefined symbols | 0 |
 | Hardware | pending |
 | Audit | complete in `AUDIT_100.md` / `PARITY_GAPS.md` |
@@ -93,16 +94,16 @@ insensitive filtering, `ADD GAMES` menu, full 16-row game menu with generated
 icons (unsupported rows visible/muted/notice), one-screen X media page with
 facts and auto-scrolling story, offline DocsReader (real manual), all 28
 SETTINGS screens with HOME search/tabs/footer, real FOLDERS/BACKUPS/HIDDEN/
-COVER data, INFO/RENAME/COVER/RESTORE dialogs, cached TOOLS cards, 60 fps
-pacing, drag/fling/long-press, animated-safe backdrop cache, GB/GBC/GBA,
-saves/states/backups, FF/rewind, core HUD and pause/Companion
-(Switch-authored).
+COVER data, INFO/RENAME/COVER/RESTORE dialogs, cached TOOLS cards, Android
+Companion window with 10 tabs/ MORE/gear/15 settings pages and real
+`pd_ui`/`pd_snapshot` content, 60 fps pacing, drag/fling/long-press,
+animated-safe backdrop cache, GB/GBC/GBA, saves/states/backups, FF/rewind,
+core HUD and pause/Companion (Switch-authored).
 
-What is missing: full launcher visual parity and all secondary dialogs,
-docs reader, full SETTINGS pages, Android Companion tabs/QuickMenu/HUD/touch,
-DS, Link Play, co-op transport, cheats, save editor/trade/Pal Park/Transfer/
-Collection, achievements, shaders/overlays, themes/fonts/language, setup,
-media/network. See `PARITY_GAPS.md`.
+What is missing: bag USE/GIVE action bridge and Companion popups, Quick
+Menu/HUD/touch editor, DS, Link Play, co-op transport, cheats, save editor/
+trade/Pal Park/Transfer/Collection, achievements backend, shaders/overlays,
+themes/fonts/language, setup, media/network. See `PARITY_GAPS.md`.
 
 ## Next: 100% plan
 
@@ -120,8 +121,8 @@ The full plan is in [`PORT_PLAN_100.md`](PORT_PLAN_100.md). Summary:
 4. **Phase 4 - full SETTINGS (landed):** all 28 screens, HOME search/group
    tabs/footer, real folders/backups/hidden/covers and DocsReader. Open: row
    backends.
-5. **Phase 5 — Companion shell/tabs:** dynamic bar, MORE, PARTY/DEX/MAP/ITEMS/
-   BOXES/GUIDE/NUZLOCKE/CARD/STATES/ACHIEVEMENTS, all popups.
+5. **Phase 5 - Companion shell/tabs (landed):** dynamic bar, MORE, all ten
+   tabs through pd_ui, 15 settings pages. Open: action bridge/popups.
 6. **Phase 6 — Quick Menu/HUD/touch:** RING/GRID, all actions, HUD parts/layouts/
    looks/sizes, status bar, battle panels, touch editor.
 7. **Phase 7 — backends:** cheats, save tools, Link Play, achievements, DS,

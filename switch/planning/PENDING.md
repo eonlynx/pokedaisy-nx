@@ -16,7 +16,7 @@ Open spikes and unanswered questions are tracked in
 
 Sizes: **S** / **M** / **L** / **XL**.
 
-## 100% parity plan (current block: Phase 4 SETTINGS landed)
+## 100% parity plan (current block: Phase 5 Companion landed)
 
 The exhaustive audit is in [AUDIT_100.md](AUDIT_100.md),
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
@@ -29,10 +29,11 @@ pre-rendered TOOLS cards), Phase 2A (full header with ADD, ADD GAMES,
 fling), Phase 2B (one-screen media page on X) and the Phase 3 launcher pieces
 (SORT BY selector, Search dialog/strip with live accent-insensitive filtering,
 offline DocsReader, exact pills/focus, blocked notices) are built in
-`dist/PokeDaisy-NX-android-classic-3.nro` (SHA-256
-`1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C`).
-Phase 4 adds all 28 SETTINGS screens, HOME's search/tabs/footer and the
-INFO/RENAME/COVER/RESTORE game subdialogs.
+`dist/PokeDaisy-NX-android-classic-4.nro` (SHA-256
+`AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C`).
+Phase 5 adds the Android Companion shell, dynamic 10-tab bar + MORE + gear,
+the 10 tabs through `pd_ui`/`pd_snapshot`, and the 15 Companion settings
+pages.
 
 Order:
 
@@ -48,8 +49,9 @@ Order:
 4. **P1 full SETTINGS - Phase 4 landed**: all 28 screens/rows, HOME search and
    group tabs, footer, real FOLDERS/BACKUPS/HIDDEN/COVER data and DocsReader.
    Open: wiring the remaining row actions/backends.
-5. **P1 Companion**: dynamic tab bar/MORE, all 10 tabs, 15 settings pages,
-   popups.
+5. **P1 Companion - Phase 5 landed**: Android shell, dynamic tab bar/MORE,
+   all 10 tabs and 15 settings pages. Open: item action bridge, popups,
+   achievements backend and hardware validation.
 6. **P1 Quick Menu/HUD/touch**: RING/GRID, 15 actions, HUD parts/layouts/
    looks/sizes, status bar/battle panels, touch editor.
 7. **P2 backends**: cheats, save editor/trade/Pal Park/Transfer/Collection,

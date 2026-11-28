@@ -54,18 +54,17 @@ touch are equal.
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
 [PARITY_GAPS.md](PARITY_GAPS.md).
 
-## 0.2 Current implementation status (Phase 4)
+## 0.2 Current implementation status (Phase 5)
 
-Built in `dist/PokeDaisy-NX-android-classic-3.nro` (SHA-256
-`1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C`,
-0 undefined symbols): all 28 Android SETTINGS screens, HOME with its two look
-rows/eight groups/~60 rows/search/group tabs/AboutFooter, real FOLDERS/
-BACKUPS/HIDDEN/COVER data, DocsReader from HELP, and INFO/RENAME/COVER/
-RESTORE game dialogs. Earlier `android-classic-2.nro` (`02161206...`) and
-`android-classic-1.nro` (`6156C45A...`) remain as references. Rows whose
-backend is not linked show a clean notice; hardware validation and the
-remaining row/TOOLS backends are open.
-
+Built in `dist/PokeDaisy-NX-android-classic-4.nro` (SHA-256
+`AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C`,
+0 undefined symbols): the Android Companion shell (879x634 / 1317x950,
+real alpha), dynamic 10-tab bar with max 5 + MORE + gear, BATTLE in combat,
+PARTY native, the other tabs through real `pd_ui`/`pd_snapshot` content and
+15 Companion settings pages. ACHIEVEMENTS shows its blocked state; bag
+USE/GIVE, popups, Quick Menu/HUD/touch and the remaining backends are open.
+Earlier `classic-3` (`1FBFA0D1...`), `classic-2` (`02161206...`) and
+`classic-1` (`6156C45A...`) remain as references.
 ## 1. Module inventory and current incompatibilities
 
 | Module | Role today | Problem / risk |

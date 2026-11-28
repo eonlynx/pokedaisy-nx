@@ -3,15 +3,16 @@
 Checklist for the physical Switch. The goal is to turn "it builds" into "it
 works" and to keep a record of every failure.
 
-> Current NRO: dist/PokeDaisy-NX-android-classic-3.nro, SHA-256
-> 1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C. The
-> Phase 4 checks below are new; items marked pending still apply.
+> Current NRO: dist/PokeDaisy-NX-android-classic-4.nro, SHA-256
+> AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C. The
+> Phase 5 Companion checks below are new; items marked pending still apply.
 
 ## NROs
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-android-classic-3.nro` | Phase 4: 28 SETTINGS screens, HOME search/tabs/footer, game subdialogs | `1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C` |
+| `dist/PokeDaisy-NX-android-classic-4.nro` | Phase 5: Companion shell, 10 tabs, 15 settings pages | `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C` |
+| `dist/PokeDaisy-NX-android-classic-3.nro` | Phase 4: 28 SETTINGS screens, HOME search/tabs/footer, game subdialogs (protected) | `1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C` |
 | `dist/PokeDaisy-NX-android-classic-2.nro` | Phase 2B/3: media page, search, sort, DocsReader, pills/focus (protected) | `02161206952BEA0C080682123A5A332E69219279868428471129AC1D35E6818C` |
 | `dist/PokeDaisy-NX-android-classic-1.nro` | Phase 1/2A: atlas, panel/tool caches, full header/menu (protected) | `6156C45A41BB680E427F7B332DFD3388FD9EDF8F47360AD7829B53ED52A93787` |
 | `dist/PokeDaisy-NX-launcher-classic.nro` | Launcher literal translation: `library_android.c`, rail, TTF, HID | `448F65CE88415D19445095469781A588DB08CF3BC58D7DD48AA2B8AFEF13180B` |
@@ -120,6 +121,26 @@ sdmc:/switch/pokedaisy/pokedaisy.nro
 - [ ] RENAME opens `Swkbd` and renames; cancel keeps the name.
 - [ ] SET/REPLACE COVER opens the covers page; RESET COVER clears the manual
   cover; RESTORE BACKUP lists names and restores.
+
+## 1.3 Phase 5 Companion checks
+
+- [ ] Open the Companion in game. The window is 879x634 at 720p and 1317x950
+  at 1080p, centered, with real transparency and the Android L/R/close chrome.
+- [ ] Top bar shows the configured tabs (default PARTY, DEX, MAP, ITEMS,
+  GUIDE), MORE and the gear. L/R cycle; each chip and MORE respond to touch.
+- [ ] MORE lists all ten: PARTY, POKEDEX, MAP, ITEMS, BOXES, GUIDE, NUZLOCKE,
+  CARD, STATES, ACHIEVEMENTS. A opens one; B closes MORE.
+- [ ] BATTLE appears in the bar during a battle and leaves after it.
+- [ ] PARTY: six slots, summary MOVES/STATS/LEARN/INFO, EXP bar, SWITCH asks
+  and swaps safely; B closes the summary first.
+- [ ] DEX/MAP/ITEMS/BOXES/GUIDE/NUZLOCKE/CARD/STATES show the real save data
+  and accept D-pad, A/B and touch; ACHIEVEMENTS shows the clean blocked state.
+- [ ] Gear opens Companion SETTINGS: HOME hub plus TAB BAR, GAME BUTTONS,
+  HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS,
+  ADD CODE, TWEAKS, PARTNERS, HELP. B returns to HOME, then closes.
+- [ ] Real settings changed in those pages (DARK MODE, THEME, FILTER, HUD,
+  QUICK MENU, FF, CHEATS, TWEAKS) persist and apply after closing.
+- [ ] Touch drag scrolls each list; no accidental activation after a drag.
 
 ## 2. `Swkbd`
 

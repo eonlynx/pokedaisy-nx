@@ -189,6 +189,17 @@ the launcher/settings path.
 
 ## 6. Phase 5 - Companion shell and tabs
 
+**Status: Phase 5 shell/tab structure landed.** `switch/ui/companion_ui.c` now
+draws the Android SidePanel window (879x634 at 720p, 1317x950 at 1080p), the
+dynamic bar (configured tabs, max 5, MORE, gear SETTINGS, L/R and HID), and
+BATTLE in a slot while a battle runs. PARTY and SETTINGS are native; the other
+tabs render the already-ported `pd_ui`/`pd_snapshot` content (DEX, MAP, BAG,
+BOXES, GUIDE, NUZLOCKE, CARD, STATES, BATTLE) inside the shell; ACHIEVEMENTS
+shows its clean blocked state. `companion_settings.c` now has the 15 Android
+pages (HOME, TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH
+CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS, PARTNERS, HELP), with real
+`pd_settings` rows and N/A for unconnected backends.
+
 Tasks:
 
 - Dynamic tab bar: base order, default bar, max 5, MORE, SETTINGS, BATTLE

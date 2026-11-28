@@ -6,9 +6,9 @@ sessions), **L** (1-2 weeks), **XL** (several weeks/external dependency).
 
 This schedule follows the 100% audit in [`AUDIT_100.md`](AUDIT_100.md),
 [`PARITY_GAPS.md`](PARITY_GAPS.md) and [`PORT_PLAN_100.md`](PORT_PLAN_100.md).
-Current block: **Phase 4 SETTINGS + game subdialogs landed** in
-`dist/PokeDaisy-NX-android-classic-3.nro` (SHA-256
-`1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C`), 0
+Current block: **Phase 5 Companion landed** in
+`dist/PokeDaisy-NX-android-classic-4.nro` (SHA-256
+`AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C`), 0
 undefined symbols; hardware validation pending.
 
 ## Rules
@@ -32,7 +32,7 @@ undefined symbols; hardware validation pending.
 | 2 | **Classic GAMES parity** | L | 1 | Phase 2A+2B landed: classic frame + A/B/X/Y console adaptation, ADD header, 16-row menu, badges, touch/fling/long-press, one-screen media page. Screen-by-screen shadow audit open |
 | 3 | **Launcher secondary UI + TOOLS + HELP** | L | 2 | Phase 3 launcher pieces landed: SORT BY, Search dialog/strip + live filter, offline DocsReader, Add menu, blocked notices. Full subdialogs/TOOLS backends open |
 | 4 | **Full SETTINGS** | XL | 3 | Phase 4 landed: 28 screens, HOME search/tabs/footer, FOLDERS/BACKUPS/HIDDEN/COVER data, INFO/RENAME/COVER/RESTORE dialogs; remaining backends |
-| 5 | **Companion shell + tabs** | XL | 1 | Dynamic bar/MORE, PARTY/DEX/MAP/ITEMS/BOXES/GUIDE/NUZLOCKE/CARD/STATES/ACHIEVEMENTS, popups |
+| 5 | **Companion shell + tabs** | XL | 1 | Phase 5 landed: Android 879x634/1317x950 shell, dynamic 10-tab bar + MORE + gear, 10 tabs through pd_ui/pd_snapshot, 15 settings pages; action bridge/popups open |
 | 6 | **Quick Menu + HUD + touch** | XL | 5 | RING/GRID, 15 actions, HUD parts/layouts/looks/sizes, status/battle panels, touch editor |
 | 7 | **Cheats + save tools** | XL | 4,5 | `pk_cheats`, Gen 3 editor/trade, Pal Park/Transfer/Collection (PKSM-Core for 4/5) |
 | 8 | **Link Play + achievements** | XL | 5 | `pk_link` 2-4 GBA, rcheevos UI/backend |
