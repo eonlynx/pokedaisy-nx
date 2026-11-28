@@ -998,13 +998,17 @@ static void draw_legend(struct pd_canvas *c) {
     px = lx + ui_kit_text_width(labels[i], 1, main_px) + gap;
   }
 }static void draw_notice(struct pd_canvas *c) {
-  if (!notice[0] || SDL_GetTicks() >= noticeUntil)
+  Uint32 now = SDL_GetTicks();
+  const char *text = notice[0] && now < noticeUntil ? notice
+                     : now < library_native_notice_until() ? library_native_notice()
+                                                            : NULL;
+  if (!text || !text[0])
     return;
   const Look *p = look();
-  int w = ui_kit_text_width(notice, 1, small_px) + 16 * u, h = small_px + 8 * u;
+  int w = ui_kit_text_width(text, 1, small_px) + 16 * u, h = small_px + 8 * u;
   int x = (W - w) / 2, y = H - 40 * u;
   option_list_window(c, x, y, w, h, p->title_fill);
-  gba_text(c, x + 8 * u, y + (h - small_px) / 2, notice, small_px, small_sh, p->label, p->label_shadow);
+  gba_text(c, x + 8 * u, y + (h - small_px) / 2, text, small_px, small_sh, p->label, p->label_shadow);
 }
 
 /* ---- overlays ---- */

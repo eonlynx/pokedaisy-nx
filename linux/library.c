@@ -108,6 +108,7 @@ static int *bar_scroll(int which) { return which ? &settingsScroll : &scroll; }
 static const char *picked;
 static char notice[160];
 static unsigned noticeUntil;
+static bool refreshPending; // the header's Refresh: say what the reopened library found
 static SDL_Thread *worker;
 static SDL_atomic_t stopWorker, pauseWorker;
 // Where the games were drawn last frame (for library_covers) and the content's place.
@@ -1506,6 +1507,12 @@ void library_open(char *const *paths, int count, const char *data, const char *s
     SDL_AtomicSet(&g->coverState, g->coverPath[0] ? CS_PATH : CS_NONE);
   }
   relist();
+  if (refreshPending) {
+    // LibraryActivity.showRefreshToast(refreshResult(...)): one toast, with the library's size after the scan.
+    refreshPending = false;
+    snprintf(notice, sizeof notice, "Library refreshed: %d %s", gameCount, gameCount == 1 ? "game" : "games");
+    noticeUntil = SDL_GetTicks() + 2500;
+  }
   SDL_AtomicSet(&stopWorker, 0);
   SDL_AtomicSet(&pauseWorker, 0);
   if (!curlLock)
@@ -3261,7 +3268,10 @@ void library_native_settings_open(void) {
   settingsCursor = 0;
   settingsScroll = 0;
 }
-void library_native_refresh(void) { reloadWanted = true; }
+void library_native_refresh(void) {
+  reloadWanted = true;
+  refreshPending = true;
+}
 void library_native_toggle_favorite(int i) {
   if (i < 0 || i >= shownCount)
     return;
