@@ -207,6 +207,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `53d36880` | Launcher: `LibraryNav` rail frame/centring fix. |
 | `10244475` | Launcher: `LibrarySearchStrip` translation. |
 | `54b2b8e8` | Launcher: code-backed rail/pills/PLAYING/legend, input logs. |
 | `82e6adf5` | Launcher: literal C translation of `LibraryFrame`/`LibraryNav`/`OptionTitleWindow`/`OptionListWindow`/`QuickViewPills`/`LibraryRomRow/Tile`/`CategoryArt`/`ButtonLegend`/`DaisyBackdrop`/`GbaTextMetrics` in `linux/library_android.c`. |
