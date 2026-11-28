@@ -34,11 +34,13 @@ add_executable(pokedaisy-switch
   ../linux/library.c
   ../linux/cover_png.c
   ../3ds/desktop/pd_png.c
-  ui/launcher_ui.c)
+  ui/launcher_ui.c
+  ui/ui_kit.c)
 target_include_directories(pokedaisy-switch PRIVATE
   ../linux
   ../3ds/core
   ../3ds/desktop
+  ../libretro
   ui
   ../third_party/mgba/src/platform/libretro
   ../third_party/zlib/contrib/puff

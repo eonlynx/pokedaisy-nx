@@ -18,6 +18,7 @@
 #include "pd_binput.h"
 #include "polished_action_data.h"
 #include "hud.h"
+#include "pd_core_ui.h"
 #include "pd_env.h"
 #include "pd_guide.h"
 #include "pd_tr.h"
@@ -711,6 +712,9 @@ static char settingsPath[1100];
 static char pdDir[1050]; // <save dir>/pokedaisy: settings.ini and FLIGHT AREA's seen maps ("" = none)
 
 static bool companion, companionWas, haveGame;
+/* The host owns the picture (native pause / Companion): the core keeps emulating
+ * and updating the snapshot, but does not draw or consume its own overlay. */
+static bool nativeOverlay;
 static int frames;
 
 /* the HUD over the overworld (B2) */
@@ -1172,7 +1176,7 @@ static void choose_canvas(void) {
 
 /* Keep GBA Quick Menu on the selected gameplay canvas. Companion has its own layout. */
 static int want_canvas(void) {
-  if (companion || (quickOpen && !PD_BE_IS_GBA()))
+  if ((companion && !nativeOverlay) || (quickOpen && !PD_BE_IS_GBA()))
     return CANVAS_MENU;
   if (settings.aspect == PD_ASPECT_ORIGINAL)
     return PD_BE_IS_GBA() ? CANVAS_EXPAND : CANVAS_ZOOM;
@@ -1874,7 +1878,7 @@ RETRO_API void retro_run(void) {
   int quickN = 0;
   // Built only while it is on screen (or the key that opens it is pressed): FLASH reads the map, REPEL reads the bag
   // and the other rows read party/state. Doing that every frame with the panel closed was pure per-frame work.
-  if (quickOpen || quick_key()) {
+  if ((quickOpen || quick_key())) {
     char repelWhy[32] = "";
     const bool pcMenu = polishedActions && (quickOpen || quick_key());
     const char *pcFieldWhy = pcMenu ? pd_field_input_reason(game.sha1, pd_lr_read_memory, core) : NULL;
@@ -2079,7 +2083,7 @@ RETRO_API void retro_run(void) {
     }
   }
 
-  if (companion) {
+  if (companion && !nativeOverlay) {
     if (ui.tab != PD_TAB_BAG || ui.overlay != PD_OVERLAY_NONE)
       ui.bagTabs = false; // the pocket tab bar's cursor lives only on the bag
     // The finger over the companion, as the 3DS's stylus: down every frame it's held (drags scroll), then up.
@@ -2343,7 +2347,8 @@ RETRO_API void retro_run(void) {
     PD_BE_AUDIO(silence, 549);
   }
 
-  if (!snap.valid || (companion && !wasCompanion) || (!companion && frames % 30 == 0))
+  if (!snap.valid || (companion && !wasCompanion) || (nativeOverlay && frames % 10 == 0) ||
+      (!companion && !nativeOverlay && frames % 30 == 0))
     snapshot();
   companionWas = companion;
   frames++;
@@ -2529,7 +2534,7 @@ RETRO_API void retro_run(void) {
   }
   PF_T(td0);
   hudNativeOn = false; // the companion or the quick menu has the picture, not the HUD
-  if (companion) {
+  if (companion && !nativeOverlay) {
     pd_ui_update(&ui, &snap);
     ui.focusId = focusId;
     host.ffOn = false;
@@ -2631,3 +2636,20 @@ RETRO_API void retro_run(void) {
 #endif
   pf_frame();
 }
+
+/* ---- the Switch host's native UI bridge (pd_core_ui.h) ---- */
+struct pd_ui *pd_core_ui(void) { return &ui; }
+const struct pd_snapshot *pd_core_snapshot(void) { return &snap; }
+const struct pd_game *pd_core_game(void) { return &game; }
+struct pd_settings *pd_core_settings(void) { return &settings; }
+const struct pd_host_info *pd_core_host_info(void) { return &host; }
+
+void pd_core_native_overlay(bool on) {
+  nativeOverlay = on;
+  if (on) {
+    quickOpen = false;
+    flyList = repelList = false;
+    flyAsk = 0;
+  }
+}
+bool pd_core_native_overlay_active(void) { return nativeOverlay; }

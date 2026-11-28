@@ -620,6 +620,12 @@ int pd_ui_tab_menu_count(const struct pd_ui*);
 void pd_ui_tab_menu_focus(struct pd_ui*, int row);
 void pd_ui_tab_menu_choose(struct pd_ui*, int row);
 void pd_ui_next_tab(struct pd_ui* ui, int dir);
+/* The host's own tab chip / settings row: same reset as a tab change. */
+void pd_ui_set_tab(struct pd_ui* ui, enum pd_tab tab);
+/* Run a row / hit id through the same act() the touch and A button use. */
+void pd_ui_activate(struct pd_ui* ui, int id);
+/* Mark a settings change so the host saves it and re-applies the look. */
+void pd_ui_settings_changed(struct pd_ui* ui);
 void pd_ui_party_summary_control(struct pd_ui*, const struct pd_snapshot*, int dx, int dy, bool confirm, bool select);
 // The buttons on the companion (keyFocus): a direction (0 up, 1 down, 2 left, 3 right), A on what the cursor's on.
 void pd_ui_focus_move(struct pd_ui* ui, int direction);

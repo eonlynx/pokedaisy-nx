@@ -913,6 +913,22 @@ void pd_ui_next_tab(struct pd_ui* ui, int dir) {
     ui->moreOpened = false;
 }
 
+void pd_ui_set_tab(struct pd_ui* ui, enum pd_tab tab) {
+    if (!ui || tab < 0 || tab >= PD_TAB_COUNT) return;
+    ui->tab = tab;
+    ui->overlay = PD_OVERLAY_NONE;
+    ui->summarySlot = -1;
+    ui->moreOpened = false;
+}
+
+void pd_ui_activate(struct pd_ui* ui, int id) {
+    if (ui) act(ui, id);
+}
+
+void pd_ui_settings_changed(struct pd_ui* ui) {
+    if (ui) ui->action = PD_ACTION_SETTINGS_CHANGED;
+}
+
 void pd_ui_focus_move(struct pd_ui* ui, int direction) {
     int cur = focus_index(ui, ui->focusId);
     if (cur < 0) {

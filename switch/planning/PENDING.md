@@ -191,29 +191,22 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
 
 ### 4A - `ui_kit` + bridge
 
-- [ ] Extract from `switch/ui/launcher_ui.c` into `switch/ui/ui_kit.c/.h`:
-  `mix`, `blend`, `round_fill`, `round_stroke`, `glass_panel`, TTF cache,
-  `text_draw/text_fit`, palettes, flower, icons.
-- [ ] Refactor the launcher to use it without changing a pixel.
-- [ ] Create `libretro/pd_core_ui.h`:
-  - `pd_core_ui()`, `pd_core_snapshot()`, `pd_core_game()`,
-    `pd_core_settings()`, `pd_core_host_info()`.
-  - `pd_core_native_overlay(bool)`.
-  - `pd_core_quick_items()` / `pd_core_quick_activate()`.
-  - `pd_core_state_save/load/exists`, `pd_core_toggle_ff`,
-    `pd_core_leave_game`, `pd_core_restart_game`.
-- [ ] Add in `3ds/core/pd_ui.c/.h`:
-  - `pd_ui_activate(ui, id)` (wraps `act`).
-  - `pd_ui_set_tab(ui, tab)` (same reset as `pd_ui_next_tab`).
-  - `pd_ui_settings_changed(ui)`.
-- [ ] In `libretro/pd_libretro.c`:
-  - `nativeOverlay`; `want_canvas()` ignores it.
-  - Do not draw `pd_ui` when the host owns the overlay.
-  - Skip Companion input.
-  - Force snapshot refresh.
-  - Extract `build_quick_items()` and `quick_activate()`.
-- [ ] Acceptance: launcher identical; 0 undefined symbols; core behaves the
-  same.
+- [x] `switch/ui/ui_kit.c/.h`: `mix`, `blend`, `put`, rounded shapes,
+  circles/lines/triangles, TTF cache, `text_width/text_draw/text_fit`, dim and
+  Glass panel.
+- [x] The launcher uses `ui_kit` for those primitives without a visual change.
+- [ ] Optional: move the launcher-only `glass_panel`, palettes, flower and icon
+  set into `ui_kit` when the Companion needs them.
+- [x] `libretro/pd_core_ui.h`: state accessors, native overlay, quick items,
+  state/FF/leave helpers.
+- [x] `pd_ui_activate`, `pd_ui_set_tab`, `pd_ui_settings_changed`.
+- [x] `nativeOverlay` in `pd_libretro.c`; `want_canvas()` keeps the game canvas,
+  the core does not draw `pd_ui`, and Companion input is skipped.
+- [x] Snapshot refresh while the host overlay is open.
+- [x] `pd_core_quick_items` / `pd_core_quick_activate` implemented for the host
+  (the core's inline Quick Menu builder remains for other frontends).
+- [x] Acceptance: launcher unchanged, 0 undefined symbols, core behavior kept.
+- [ ] Hardware validation of the refactor is still pending.
 
 ### 4B - Native pause menu (`L3`)
 

@@ -11,6 +11,7 @@
 
 #include "library.h"
 #include "pd_canvas.h"
+#include "ui_kit.h"
 
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -49,9 +50,24 @@ static const char *const PILL_LABEL[8] = {"ALL", "FAVORITES", "RECENT", "GB", "G
 
 static int W, H, ui;
 static bool active, dirty;
-static TTF_Font *fontSmall, *fontTitle;
 static uint32_t *bg, *bgBlur, *frame;
 static int frameW, frameH;
+
+/* Shared primitives and TTF text live in ui_kit; these names keep the launcher's
+ * drawing code unchanged. */
+#define mix ui_kit_mix
+#define put ui_kit_put
+#define blend ui_kit_blend
+#define cov ui_kit_cov
+#define round_fill ui_kit_round_fill
+#define round_stroke ui_kit_round_stroke
+#define line ui_kit_line
+#define fill_circle ui_kit_fill_circle
+#define stroke_circle ui_kit_stroke_circle
+#define fill_tri ui_kit_fill_tri
+#define text_width ui_kit_text_width
+#define text_draw ui_kit_text_draw
+#define text_fit ui_kit_text_fit
 
 static int focus;      // 0 games, 1 pills, 2 header
 static int headerSel;  // 0 sort, 1 view, 2 add, 3 refresh, 4 help, 5 settings
@@ -79,178 +95,7 @@ static int lastView;
 static bool lastGrid;
 static unsigned lastSelected;
 
-/* ---- small drawing helpers (ARGB canvas: pd_canvas keeps 0xRRGGBB; alpha is blended here) ---- */
-static uint32_t mix(uint32_t a, uint32_t b, int k) {
-  int ar = a >> 16 & 255, ag = a >> 8 & 255, ab = a & 255;
-  int br = b >> 16 & 255, bgc = b >> 8 & 255, bb = b & 255;
-  int r = ar + (br - ar) * k / 255, g = ag + (bgc - ag) * k / 255, bl = ab + (bb - ab) * k / 255;
-  return (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)bl;
-}
-static void put(struct pd_canvas *c, int x, int y, uint32_t col) {
-  if (!c || !c->px || x < c->cx0 || x >= c->cx1 || y < c->cy0 || y >= c->cy1)
-    return;
-  c->px[y * c->w + x] = col & 0xFFFFFF;
-}
-static void blend(struct pd_canvas *c, int x, int y, uint32_t col, int a) {
-  if (a <= 0 || !c || !c->px || x < c->cx0 || x >= c->cx1 || y < c->cy0 || y >= c->cy1)
-    return;
-  if (a >= 255) {
-    c->px[y * c->w + x] = col & 0xFFFFFF;
-    return;
-  }
-  uint32_t d = c->px[y * c->w + x];
-  c->px[y * c->w + x] = mix(d, col, a);
-}
-static int cov(int x, int y, int w, int h, int r) {
-  if (x < 0 || y < 0 || x >= w || y >= h)
-    return 0;
-  int cx = x < r ? r : x >= w - r ? w - r - 1 : x;
-  int cy = y < r ? r : y >= h - r ? h - r - 1 : y;
-  float d = sqrtf((float)(x - cx) * (x - cx) + (float)(y - cy) * (y - cy));
-  float a = (float)r + 0.5f - d;
-  return a <= 0 ? 0 : a >= 1 ? 255 : (int)(a * 255);
-}
-static void round_fill(struct pd_canvas *c, int x, int y, int w, int h, int r, uint32_t col, int alpha) {
-  if (w <= 0 || h <= 0)
-    return;
-  for (int yy = 0; yy < h; yy++)
-    for (int xx = 0; xx < w; xx++) {
-      int a = cov(xx, yy, w, h, r);
-      if (a)
-        blend(c, x + xx, y + yy, col, a * alpha / 255);
-    }
-}
-static void round_stroke(struct pd_canvas *c, int x, int y, int w, int h, int r, int t, uint32_t col, int alpha) {
-  if (w <= 0 || h <= 0)
-    return;
-  for (int yy = 0; yy < h; yy++)
-    for (int xx = 0; xx < w; xx++) {
-      int a = cov(xx, yy, w, h, r);
-      int b = cov(xx - t, yy - t, w - 2 * t, h - 2 * t, r - t);
-      int ring = a - b;
-      if (ring > 0)
-        blend(c, x + xx, y + yy, col, ring * alpha / 255);
-    }
-}
-static void line(struct pd_canvas *c, int x0, int y0, int x1, int y1, int t, uint32_t col, int a) {
-  int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-  int dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1, err = dx + dy;
-  for (;;) {
-    for (int yy = -t / 2; yy <= t / 2; yy++)
-      for (int xx = -t / 2; xx <= t / 2; xx++)
-        blend(c, x0 + xx, y0 + yy, col, a);
-    if (x0 == x1 && y0 == y1)
-      break;
-    int e2 = 2 * err;
-    if (e2 >= dy)
-      err += dy, x0 += sx;
-    if (e2 <= dx)
-      err += dx, y0 += sy;
-  }
-}
-static void fill_circle(struct pd_canvas *c, int cx, int cy, int r, uint32_t col, int a) {
-  for (int y = -r; y <= r; y++)
-    for (int x = -r; x <= r; x++)
-      if (x * x + y * y <= r * r)
-        blend(c, cx + x, cy + y, col, a);
-}
-static void stroke_circle(struct pd_canvas *c, int cx, int cy, int r, int t, uint32_t col, int a) {
-  for (int y = -r - t; y <= r + t; y++)
-    for (int x = -r - t; x <= r + t; x++) {
-      int d2 = x * x + y * y;
-      if (d2 <= (r + t / 2) * (r + t / 2) && d2 >= (r - t / 2) * (r - t / 2))
-        blend(c, cx + x, cy + y, col, a);
-    }
-}
-static void fill_tri(struct pd_canvas *c, int x1, int y1, int x2, int y2, int x3, int y3, uint32_t col, int a) {
-  int minx = x1 < x2 ? x1 < x3 ? x1 : x3 : x2 < x3 ? x2 : x3;
-  int maxx = x1 > x2 ? x1 > x3 ? x1 : x3 : x2 > x3 ? x2 : x3;
-  int miny = y1 < y2 ? y1 < y3 ? y1 : y3 : y2 < y3 ? y2 : y3;
-  int maxy = y1 > y2 ? y1 > y3 ? y1 : y3 : y2 > y3 ? y2 : y3;
-  int d = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3);
-  if (!d)
-    return;
-  for (int y = miny; y <= maxy; y++)
-    for (int x = minx; x <= maxx; x++) {
-      int a1 = (y2 - y3) * (x - x3) + (x3 - x2) * (y - y3);
-      int b1 = (y3 - y1) * (x - x3) + (x1 - x3) * (y - y3);
-      int c1 = d - a1 - b1;
-      if ((a1 >= 0 && b1 >= 0 && c1 >= 0) || (a1 <= 0 && b1 <= 0 && c1 <= 0))
-        blend(c, x, y, col, a);
-    }
-}
-
-/* ---- TTF text cache ---- */
-#define TC_MAX 512
-typedef struct {
-  char text[192];
-  int font, px;
-  uint32_t color;
-  SDL_Surface *surf;
-  unsigned used;
-} TextCache;
-static TextCache tc[TC_MAX];
-static unsigned tcClock;
-
-static int font_for(const char *text, int font) {
-  if (font == 0 && text)
-    for (const unsigned char *p = (const unsigned char *)text; *p; p++)
-      if (*p >= 0x80)
-        return 1; // PixelSmall has Latin-1 gaps in places; PixelOperator keeps Pokémon/é whole
-  return font;
-}
-static SDL_Surface *tc_get(const char *text, int font, int px, uint32_t color) {
-  if (!text || !*text)
-    return NULL;
-  font = font_for(text, font);
-  for (int i = 0; i < TC_MAX; i++)
-    if (tc[i].surf && tc[i].font == font && tc[i].px == px && tc[i].color == color && !strcmp(tc[i].text, text)) {
-      tc[i].used = ++tcClock;
-      return tc[i].surf;
-    }
-  TTF_Font *f = font ? fontTitle : fontSmall;
-  if (!f || TTF_SetFontSize(f, px) < 0)
-    return NULL;
-  SDL_Color col = {(Uint8)(color >> 16), (Uint8)(color >> 8), (Uint8)color, 255};
-  SDL_Surface *raw = TTF_RenderUTF8_Blended(f, text, col);
-  if (!raw)
-    return NULL;
-  SDL_Surface *surf = SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_ARGB8888, 0);
-  SDL_FreeSurface(raw);
-  if (!surf)
-    return NULL;
-  int slot = -1;
-  unsigned oldest = ~0u;
-  for (int i = 0; i < TC_MAX; i++)
-    if (!tc[i].surf) {
-      slot = i;
-      break;
-    } else if (tc[i].used < oldest) {
-      oldest = tc[i].used;
-      slot = i;
-    }
-  if (tc[slot].surf) {
-    SDL_FreeSurface(tc[slot].surf);
-    tc[slot].surf = NULL;
-  }
-  snprintf(tc[slot].text, sizeof tc[slot].text, "%s", text);
-  tc[slot].font = font;
-  tc[slot].px = px;
-  tc[slot].color = color;
-  tc[slot].surf = surf;
-  tc[slot].used = ++tcClock;
-  return surf;
-}
-static int text_width(const char *text, int font, int px) {
-  if (!text || !*text)
-    return 0;
-  font = font_for(text, font);
-  TTF_Font *f = font ? fontTitle : fontSmall;
-  if (!f || TTF_SetFontSize(f, px) < 0)
-    return 0;
-  int w = 0, h = 0;
-  return TTF_SizeUTF8(f, text, &w, &h) == 0 ? w : 0;
-}
+/* ---- keyboard ---- */
 static bool keyboard_text(const char *guide, const char *initial, char *out, size_t outsz) {
   if (!out || outsz < 2)
     return false;
@@ -274,42 +119,6 @@ static bool keyboard_text(const char *guide, const char *initial, char *out, siz
   }
   return true;
 }
-static void text_blit(struct pd_canvas *c, SDL_Surface *s, int x, int y) {
-  if (!s)
-    return;
-  for (int yy = 0; yy < s->h; yy++)
-    for (int xx = 0; xx < s->w; xx++) {
-      uint32_t p = ((uint32_t *)s->pixels)[(yy * s->pitch + xx * 4) / 4];
-      int a = p >> 24;
-      if (a)
-        blend(c, x + xx, y + yy, p & 0xFFFFFF, a);
-    }
-}
-static void text_draw(struct pd_canvas *c, int x, int y, const char *text, int font, int px, uint32_t color,
-                      uint32_t shadow, int align) {
-  int w = text_width(text, font, px);
-  int dx = align == 1 ? x - w / 2 : align == 2 ? x - w : x;
-  if (shadow != 0xFFFFFFFFu) {
-    SDL_Surface *s = tc_get(text, font, px, shadow);
-    text_blit(c, s, dx + ui, y + ui);
-  }
-  SDL_Surface *s = tc_get(text, font, px, color);
-  text_blit(c, s, dx, y);
-}
-static void text_fit(struct pd_canvas *c, int x, int y, int maxw, const char *text, int font, int px, uint32_t color,
-                     uint32_t shadow) {
-  if (!text)
-    return;
-  char buf[192];
-  snprintf(buf, sizeof buf, "%s", text);
-  if (text_width(buf, font, px) > maxw) {
-    size_t n = strlen(buf);
-    while (n > 1 && text_width(buf, font, px) > maxw)
-      buf[--n] = 0;
-  }
-  text_draw(c, x, y, buf, font, px, color, shadow, 0);
-}
-
 /* ---- background and cached glass ---- */
 static void bg_blend(uint32_t *b, int x, int y, uint32_t col, int a) {
   if (a <= 0 || x < 0 || y < 0 || x >= W || y >= H)
@@ -1529,6 +1338,7 @@ void launcher_ui_resize(int width, int height) {
   ui = H / 360;
   if (ui < 1)
     ui = 1;
+  ui_kit_resize(W, H);
   free(frame);
   frame = malloc((size_t)W * H * 4);
   frameW = W;
@@ -1539,22 +1349,8 @@ void launcher_ui_resize(int width, int height) {
 bool launcher_ui_init(int width, int height) {
   if (active)
     return true;
-  if (R_FAILED(romfsInit()))
-    fprintf(stderr, "[launcher] romfsInit failed: fonts unavailable\n");
-  if (TTF_Init() != 0) {
-    fprintf(stderr, "[launcher] TTF_Init: %s\n", TTF_GetError());
-    return false;
-  }
-  fontSmall = TTF_OpenFont("romfs:/PixelSmall.ttf", 16);
-  fontTitle = TTF_OpenFont("romfs:/PixelOperator.ttf", 16);
-  if (!fontSmall || !fontTitle) {
-    fprintf(stderr, "[launcher] fonts: %s\n", TTF_GetError());
-    if (fontSmall)
-      TTF_CloseFont(fontSmall);
-    if (fontTitle)
-      TTF_CloseFont(fontTitle);
-    fontSmall = fontTitle = NULL;
-    TTF_Quit();
+  if (!ui_kit_init()) {
+    fprintf(stderr, "[launcher] UI kit unavailable: fonts missing\n");
     return false;
   }
   active = true;
@@ -1567,22 +1363,11 @@ void launcher_ui_shutdown(void) {
   if (!active)
     return;
   active = false;
-  for (int i = 0; i < TC_MAX; i++)
-    if (tc[i].surf) {
-      SDL_FreeSurface(tc[i].surf);
-      tc[i].surf = NULL;
-    }
-  if (fontSmall)
-    TTF_CloseFont(fontSmall);
-  if (fontTitle)
-    TTF_CloseFont(fontTitle);
-  fontSmall = fontTitle = NULL;
-  TTF_Quit();
   free(bg);
   free(bgBlur);
   free(frame);
   bg = bgBlur = frame = NULL;
-  romfsExit();
+  ui_kit_shutdown();
 }
 void launcher_ui_draw(struct pd_canvas *c) {
   if (!active || !c)

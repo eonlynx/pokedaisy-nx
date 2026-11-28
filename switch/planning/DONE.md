@@ -33,6 +33,17 @@ audited on the host; **it does not** mean tested on hardware.
   return re-applies 1785 MHz.
 - [ ] Hardware validation of the above is still pending.
 
+## Companion 4A - shared kit and bridge
+
+- [x] `switch/ui/ui_kit.c/.h` with the launcher's ARGB primitives, TTF cache,
+  text draw/fit, dim and Glass panel.
+- [x] The launcher uses `ui_kit` for those primitives without a visual change.
+- [x] `libretro/pd_core_ui.h` with the core state accessors, native overlay flag,
+  quick item bridge, state/FF/leave helpers.
+- [x] `pd_ui_activate`, `pd_ui_set_tab`, `pd_ui_settings_changed`.
+- [x] `nativeOverlay` in `pd_libretro.c`; the game keeps its native canvas.
+- [ ] Hardware validation of the refactor is still pending.
+
 ## Native launcher
 
 > The current launcher is a **functional subset** of the classic Android
