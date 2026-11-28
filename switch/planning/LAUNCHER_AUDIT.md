@@ -1,5 +1,13 @@
 # Android launcher 1:1 audit
 
+> **Superseded in part.** The exhaustive current audit is
+> [`AUDIT_100.md`](AUDIT_100.md), [`UI_BEHAVIOUR_SPEC.md`](UI_BEHAVIOUR_SPEC.md)
+> and [`PARITY_GAPS.md`](PARITY_GAPS.md). This page remains as the earlier
+> launcher-specific history; where it disagrees with the new audit, the new
+> audit wins. In particular: TOOLS is now shown visually, ADD stays in the UI
+> with a blocked state, and the classic `LibraryScreen` has no ButtonLegend
+> (the legend belongs to the dual-screen `LauncherList`).
+
 Scope: `app/src/main/kotlin/com/pokedaisy/app/` and the current Switch native
 launcher. This is the launcher-specific audit; the Companion audit is separate.
 

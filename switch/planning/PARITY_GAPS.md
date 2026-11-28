@@ -1,0 +1,353 @@
+# Android -> Switch parity matrix
+
+Status:
+
+- **DONE**: present and code-verified against `app/`.
+- **PARTIAL**: present but differs in layout, rows, icons, animation, focus,
+  touch or backend.
+- **MISSING**: no Switch implementation.
+- **BLOCKED**: Android control can be drawn, but its backend/picker has no
+  Switch implementation yet; show the Android blocked/notice state.
+- **ANDROID-ONLY**: approved platform difference, not Switch work.
+- **LEGACY**: current invented/old implementation to replace and delete.
+
+File/line ownership for Android is in [`AUDIT_100.md`](AUDIT_100.md); behaviour
+rules are in [`UI_BEHAVIOUR_SPEC.md`](UI_BEHAVIOUR_SPEC.md).
+
+## 1. Launcher
+
+| Android surface | Code | Switch now | Target |
+|---|---|---|---|
+| Classic `LibraryScreen` | `LibraryScreen.kt` | PARTIAL: rail, header, pills, list/grid, legend | Exact frames, metrics, colors, animation |
+| `LibraryFrame` backdrop | `DaisyBackdrop.kt` | PARTIAL: static blobs/petals | Animated backdrop, cached textures |
+| `LibraryNav` rail | `LibraryTools.kt` | PARTIAL: generated icons; widths/centering approximate | `NAV_RAIL_ITEM=76dp`, `NAV_ICON=36`, open block, NEW dot |
+| Header SORT | `LibraryScreen.kt:441-452` | PARTIAL: opens a 3-row selector | `SORT BY` OptionSelector |
+| Header SEARCH | `LibrarySearchDialog`/`SearchStrip` | PARTIAL: `Swkbd` only | Dialog + strip, filter, clear |
+| Header VIEW | `LibraryScreen.kt` | DONE | Exact pixel button |
+| Header ADD | `LibraryScreen.kt` | MISSING/BLOCKED (no Horizon picker) | Keep button; Android Add menu; blocked/dedicated-folder state |
+| Header REFRESH | `LibraryActivity.refreshLibrary` | PARTIAL: reload + notices | Result counts/empty/error states |
+| Header HELP | `SettingsActivity.HELP` / `DocsReader` | PARTIAL: controls page | Full manual reader |
+| SETTINGS header | `LibraryScreen.kt:438` sets `showHeader=false`; the rail opens `SettingsActivity` | MISMATCH: current SETTINGS page draws a page header | Remove header on SETTINGS; title/back per `AppPageTitle` |
+| Button legend | only `LauncherList` (`LibraryActivity.kt:1978-1992`); classic has none | MISMATCH: current classic GAMES draws A/B/Y legend | Classic: remove; LauncherList: exact legend |
+| B on a game | classic: no menu; menu from dots/long press. LauncherList: B opens menu | MISMATCH: current B opens menu | Follow chosen reference |
+| Last-played row | classic `selected = game.playing` white fill | PARTIAL/MISSING: only cursor white | Draw `PLAYING`/last-played row fill |
+| N3DS pill | `LibraryView` order includes N3DS; shown when count > 0 | MISSING (no 3DS backend; hidden when 0) | Add when/if N3DS games exist |
+| Classic D-pad | Compose focus, UP via `upTo` | PARTIAL: custom focus graph | Match classic focus or declare LauncherList target |
+| Classic search strip | only with non-blank query; hidden on TOOLS | PARTIAL | Exact |
+| Classic empty texts | exact strings in `LibraryScreen.kt:467-485` | PARTIAL | Exact |
+| LauncherList media | dual-screen only | ANDROID-ONLY/optional | Decision required |
+| QuickViewPills | `QuickViewPills.kt` | PARTIAL: colors/counts | Exact stripes, frame, focus, star/clock |
+| Rows | `LibraryRomRow` | PARTIAL | Exact 56dp cover, badges, path, menu dots |
+| Tiles | `LibraryRomTile` | PARTIAL | Exact cover frame, badges, adaptive 150dp |
+| Empty states | `LibraryScreen.kt:467-473` | PARTIAL | Exact empty/search text and window |
+| Loading cover | `GameLoadingCover` | MISSING | Dim + rocking ball |
+| Long press | `LibraryCard` | MISSING | Opens game menu |
+| Touch drag/fling | lazy grid/list | PARTIAL: 1:1 drag, no fling | Momentum, bounds, auto-scroll |
+| D-pad focus | Compose focus | PARTIAL | Exact header/rail/pill/card order |
+| L/R tabs | launcher keys/Compose | MISSING/PARTIAL | Android's tab/page behavior |
+| Sort BY | `LibraryNavigationDialogs.kt` | PARTIAL: functional | Exact OptionSelector visual |
+| Search dialog/strip | `LibraryActivity` | PARTIAL | Exact |
+| Add menu | `LibraryActivity.addMenu` | MISSING/BLOCKED | Exact menu; picker exception |
+| Help manual | `DocsReader` | PARTIAL | Exact docs UI |
+| Media/dual page | `LauncherScreen.kt` | ANDROID-ONLY (approved one-screen exception) | Optional one-screen media page if approved |
+| Setup/first run | `SetupScreen.kt`/`SetupFlow` | MISSING | Exact flow |
+| What's New/support/seasonal | `WhatsNewWindow`, `SupportWindow`, `SeasonalThemeWindow` | MISSING | Exact overlays |
+| CO-OP UI | `Coop*` | MISSING/BLOCKED | Exact pages; transport later |
+
+## 2. Game menu and its subdialogs
+
+`romMenuItems()` `LibraryActivity.kt:997-1057`; `LibraryGameMenu`
+`LibraryScreen.kt:317-367`.
+
+| Item | Android condition | Switch now | Backend |
+|---|---|---|---|
+| FAVORITE/UNFAVORITE | always | DONE (two-column/muted styling partial) | favorite store |
+| INFO | always | PARTIAL (`GameInfoDialog` is larger) | game facts/media |
+| RENAME | always | DONE (`Swkbd`) | file rename |
+| REPLACE COVER | always | BLOCKED/muted | CoverPicker/network |
+| SET COVER | always | BLOCKED/muted | image picker |
+| RESET COVER | manual cover only | MISSING | cover store |
+| LINK PLAY | not GB/GBC/NDS | BLOCKED/muted | `pk_link.c`/UI |
+| LOAD SAVE | always | BLOCKED/muted | save picker |
+| RESTORE BACKUP | always | DONE/partial picker | backups |
+| SAVE EDITOR | GBA/editable DS/Gen5 | BLOCKED/muted | save editor |
+| SAVE FOLDER | always | BLOCKED/muted | per-game folder |
+| DEFAULT SAVE FOLDER | custom folder | MISSING | per-game folder |
+| CHEATS | always | BLOCKED/muted | cheats UI |
+| ADD TO HOME | always (Android) | ANDROID-ONLY/optional forwarder; **not drawn** currently | NCA |
+| HIDE | always | DONE | hidden store |
+| DELETE | not linked | DONE with confirmation | file delete |
+
+Dialog specifics still missing/partial: two-column widths/row heights (partial),
+square surface/border (partial), DropdownMenu anchoring (done in latest code),
+icon set (generated, partial), danger colors, `opens` return-focus, and all
+blocked states.
+
+## 3. Library secondary dialogs
+
+| Dialog | Android code | Switch now |
+|---|---|---|
+| SORT BY | `LibraryNavigationDialogs.kt` | PARTIAL |
+| Search | `LibrarySearchDialog`/`SearchStrip` | PARTIAL |
+| Add games | `addMenu` | MISSING/BLOCKED |
+| HELP/docs | `DocsReader` | PARTIAL |
+| INFO | `GameInfo.kt` | PARTIAL |
+| RENAME | `RenameDialog` | PARTIAL |
+| DELETE confirmation | `LibraryActivity` | DONE/partial visual |
+| RESTORE BACKUP | `showBackups`/`BackupPick` | PARTIAL |
+| LOAD SAVE | `readPickedSave`/`LoadSaveConfirm` | MISSING/BLOCKED |
+| SET/REPLACE/RESET COVER | `CoverPicker.kt` | MISSING/BLOCKED |
+| PATCH A ROM | `RomPatchFlow.kt` | MISSING |
+| SPRITE PACK | `SpritePackFlow.kt` | MISSING |
+| Game loading | `GameLoadingCover` | MISSING |
+| Setup | `SetupScreen.kt` | MISSING |
+| What's New | `WhatsNewWindow.kt` | MISSING |
+| Support | `SupportWindow.kt` | MISSING |
+| Seasonal theme | `SeasonalThemeWindow.kt` | MISSING |
+| Toast/notice/error | `Toast`, `LibraryDialogs` | PARTIAL (native notice) |
+
+## 4. TOOLS
+
+`LibraryTools.kt` `ToolsPage`/`ToolCard`; 8 cards in `LibraryActivity` order:
+PATCH A ROM, LINK PLAY, SAVE EDITOR, TRADE SAVES, PAL PARK, POKé TRANSFER,
+COLLECTION, SPRITE PACK.
+
+Current Switch: DONE visual cards with generated icons/labels/blurbs, adaptive
+columns and focus; all actions are no-ops/blocked. Target: exact card
+geometry/shadows/blurbs; every card opens its page (or Android blocked state).
+Backends: PATCH (BPS engine), LINK (`pk_link` + UI), EDIT/TRADE/PALPARK/
+TRANSFER/COLLECTION (save engines/PKSM), SPRITES (asset tool, platform
+exception/blocked).
+
+## 5. SETTINGS
+
+Android `Screen` enum and current status:
+
+| Page | Android rows (source) | Switch now |
+|---|---|---|
+| HOME | look rows, FF/SPEED, SOUND, SCREEN, LIBRARY, ONLINE, CONTROLS, APP, footer | PARTIAL: one grouped page, subset |
+| SPEED | FF MODE, FF MUSIC | MISSING |
+| DISPLAY | STATUS BAR, SHADERS, OVERLAY, LIGHT COMPANION, upright | MISSING |
+| HOTKEYS | host hotkey rows | PARTIAL: legacy host page |
+| CONTROLS | GAME BUTTONS | MISSING |
+| SHADERS | filters/colors/grid/smoothing | MISSING |
+| FIELD_HUD | parts/layout/look/size | MISSING |
+| QUICK_MENU | style/actions | MISSING |
+| TOUCH | touch controls layout/look/skins | ANDROID-ONLY (phone pad) |
+| OVERLAYS | built-in/imported overlays | MISSING |
+| FOLDERS | ROMS/SAVES/STATES/BACKUPS | MISSING/BLOCKED |
+| ROMS_FOLDERS | folder list/add/remove | MISSING/BLOCKED |
+| SAVES_FOLDER | save folder picker | PARTIAL: legacy host page |
+| SAVE_SEARCH | extra save folders | MISSING |
+| STATES_FOLDER | state folder | MISSING |
+| BACKUPS | backup folder/list | PARTIAL |
+| COVER_ART | keys/sync | MISSING/BLOCKED |
+| SCREENSCRAPER | account/setup | ANDROID-ONLY/optional |
+| HIDDEN | hidden games list/show | PARTIAL |
+| ACHIEVEMENTS | RA account/list | MISSING/BLOCKED |
+| CHEATS | list/import/toggle | MISSING |
+| CHEAT_ADD | type/code/name | MISSING |
+| LICENSES | license list | MISSING |
+| HELP | docs reader | PARTIAL |
+| COOP_PAIR/JOIN/PARTNERS/RELAY | coop pages | MISSING/BLOCKED |
+
+Every row's order, value, subtitle, badge, enabled condition, picker and
+`opensPage` comes from `SettingsActivity.HomeScreen`/`SubRowsScreen` and
+`CompanionSettingsScreen`.
+
+### 5.1 HOME exact order (before the first group)
+
+1. `DESCRIPTIONS` `SHOWN/HIDDEN` (badge SETTINGS_LOOK, subtitle).
+2. `GROUP TABS` `SHOWN/HIDDEN` (badge SETTINGS_LOOK, subtitle).
+
+### 5.2 HOME groups and rows
+
+- `FF SPEED` picker (`INFINITE`, `1.5×`…`10×`); `REWIND`; `SPEED OPTIONS`
+  (opens SPEED).
+- **SOUND:** `GAME VOLUME` slider/popup; `MUTE GAME`; `AUDIO EFFECTS`.
+- **SCREEN:** `ASPECT` (WIDE carries BETA); `AUTO ZOOM IN` and `LOOK AROUND`
+  only WIDE; `DS CORE`, `DS RESOLUTION` (N/A without GLES3.2+melonDS),
+  `DS CPU BOOST` (N/A when unsupported), `DS TOUCH SCREEN` (second screen),
+  `DS LAYOUT` (single screen), `HUD`, `HIDE BATTLE MENU` (second screen),
+  `BATTLE BUTTONS` (single screen), `DISPLAY OPTIONS`, `COMPANION VIEW`
+  (single screen), `FOLD LAYOUT`/`TABLETOP CONTROLS` (fold seen), `COMPANION
+  BUTTON` (single screen), `SWAP SCREENS` (second screen), `SINGLE SCREEN`
+  (second screen), `THEME` (LIMITED badge), `COMPANION LOOK`, `DARK MODE`
+  OFF/ON/AUTO, `FONT` (PIXEL SMALL/PIXEL/SMOOTH/SMOOTH BOLD/SYSTEM),
+  `FPS / CPU`.
+- **LIBRARY:** `RESUME GAMES`; `GAME NAMES`; `SUPPORTED ONLY`;
+  `DUAL-SCREEN LAUNCHER` (second screen); `COVER ART`; `ScreenScraper`
+  (feature flag); `FOLDERS`; `HIDDEN GAMES`; `CHEATS`.
+- **ONLINE:** `RetroAchievements` (BETA trophy); co-op rows `PAIR`, `PARTNERS`,
+  `NEARBY RANGE`, `RELAY`, `RELAY ONLY`, `PLAY TOGETHER ONLY` (shown disabled),
+  only with the co-op flag.
+- **CONTROLS:** `GAME BUTTONS`; `HOTKEYS`; `QUICK MENU`; `TOUCH CONTROLS`.
+- **APP:** `VERSION` (tap checks updates); `BETA UPDATES`; `RUN SETUP`;
+  `CRASH REPORTS` (if available); `TIPS`; `LICENSES`; `LANGUAGE`; `DISCORD`;
+  `HELP`.
+- Footer (inside scroll): `POKéDAISY version · by Lidor Itzhari (@lidor30)`,
+  Buy Me a Coffee, Discord, pokedaisy.com.
+
+HOME has an always-visible search box; it filters all rows by every word
+(label/value/subtitle/keywords), reinserts group titles, and shows
+`NOTHING MATCHES "<query>"`. Group tabs are HOME-only, hidden while searching,
+and appear only with `SettingsLook.tabs`, ≥3 groups and ≥400dp landscape.
+
+### 5.3 Page rows
+
+- **SPEED:** `FF MODE` SMART/NORMAL; `FF MUSIC` STEADY/SPED-UP/OFF.
+- **DISPLAY:** `STATUS BAR` OFF/GAME/COMPANION; `SHADERS`; `OVERLAY`;
+  `LIGHT COMPANION` AUTO/ON/OFF; `COMPANION` AT BOTTOM/UNDER GAME (conditional).
+- **SHADERS:** FILTER (NONE/LCD/LCD PAPER/SCANLINES/CRT), GRID
+  (SOFT/MEDIUM/STRONG), SMOOTHING (OFF/xBRZ/xBR/SCALEFX, N/A without GLES3),
+  GBA COLORS, UNLIT SCREEN, ON COMPANION.
+- **HUD:** HUD ON/OFF; LAYOUT/LOOK/SIZE; group SHOW with one row per part
+  PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE; disabled when HUD off.
+- **TOUCH:** SHOW, LAYOUT, EDIT LAYOUT, POSITION, COMPANION, SIZE, LOOK,
+  COLORS, OPACITY, D-PAD 4/8-WAY, FADE WHEN IDLE, VIBRATION, STRENGTH,
+  RESET LAYOUT; SKINS (GBA, GAME BOY, IMPORT, DELETE); EXTRA BUTTONS rows;
+  X/Y row for GBA/GB.
+- **QUICK MENU:** BUTTON (opens HOTKEYS), STYLE RING/GRID, LABELS, SHOW rows
+  for all 15 QuickActions.
+- **OVERLAY:** built-in list, imported list (`NONE YET: IMPORT FILE BELOW`),
+  REMOVE mode, IMPORT FILE, REMOVE ALL, REMOVE/DONE; confirms.
+- **HOTKEYS:** master ON/OFF, one KeyBindRow per `Hotkeys.Action`, RESET TO
+  DEFAULTS, `KEY IN USE` clash confirm.
+- **GAME BUTTONS:** groups ALL GAMES/DS GAMES/GBA AND GAME BOY, one row per
+  `GbaControls.Btn` with subtitle/badge, RESET confirm.
+- **FOLDERS:** ROMS FOLDERS, GAME SAVES, ALSO LOOK IN, SAVE BACKUPS, SAVE
+  STATES.
+- **ROMS FOLDERS:** folder rows with short path/count/REMOVE; CHOOSE/ADD
+  FOLDER; RESCAN; scan progress; duplicate Toast.
+- **GAME SAVES:** folder summary/list with COPY PATH/CHANGE FOLDER/USE
+  DEFAULT; per-file delete confirm; `(EMPTY)`.
+- **ALSO LOOK IN:** explanation, extra folders/REMOVE, ADD FOLDER.
+- **SAVE STATES:** folder summary/list, COPY PATH, per-file delete.
+- **SAVE BACKUPS:** BACKUPS, KEEP PER GAME 1/3/5/10/20/50, folder/CHANGE
+  FOLDER/USE DEFAULT/COPY PATH.
+- **COVER ART:** RA key/GET KEY, SteamGridDB key/GET KEY, SAVE, CLEAR,
+  REPLACE ALL, CoverSyncPanel; manual covers warning.
+- **SCREENSCRAPER:** account panel, sign in/out, quota, DOWNLOAD VIDEOS,
+  FETCH MEDIA NOW, REPLACE ALL, CoverSyncPanel.
+- **ACHIEVEMENTS:** signed-out/signed-in panel, points/offline/TRY AGAIN,
+  SIGN OUT, NOTIFICATIONS ACHIEVEMENT/PROGRESS popups.
+- **CHEATS:** master, GAME picker, CODES list, empty/loading/no-cheats states,
+  ADD CODE, IMPORT FILE, REMOVE/DONE, remove confirm.
+- **ADD CODE:** shared CheatAddForm.
+- **HIDDEN:** hidden rows/SHOW, SHOW ALL, empty state.
+- **LICENSES:** `assets/licenses.txt` sections, fallback GPL text.
+- **HELP:** DocsReader (loading/cached/offline, contents, search, images,
+  PREVIOUS/NEXT, history).
+- **CO-OP PAIR/JOIN:** Emerald-only save list, room/join/nearby panes, QR,
+  copy/share, open rooms, IP, status windows, accept confirm.
+- **COOP_PARTNERS:** partner rows, UNPAIR confirm, empty.
+- **COOP_RELAY:** URL, SAVE, USE BUILT-IN, errors.
+
+Back targets: CHEAT_ADD→CHEATS; HELP history→contents; COOP pair/join→HOME;
+HOME tab→Library GAMES; CHEATS/ROMS_FOLDERS one-page→finish; folder pages→
+FOLDERS; SHADERS/OVERLAYS→DISPLAY; all others→HOME.
+
+### 5.4 Settings secondary UI
+
+Setup (5 steps), What's New, Support, Seasonal, Game Info, Cover Picker,
+Aspect Picker, DS Layout Picker, Patch A ROM, Sprite Pack, Save Editor/Trade/
+Pal Park/Transfer/Collection, Link Play, DocsReader. Their exact rows,
+empty/error states and dismissal rules are in
+[`UI_BEHAVIOUR_SPEC.md`](UI_BEHAVIOUR_SPEC.md); the Switch currently has only
+the launcher-side info/rename/delete/backup/help subsets.
+
+## 6. Companion, Quick Menu and HUD
+
+| Surface | Android | Switch now |
+|---|---|---|
+| Companion shell/window | `CompanionScreen.kt`, `SidePanel.kt` | LEGACY invented shell |
+| Tab bar | dynamic base order `PARTY, DEX, MAP, ITEMS, BOXES, GUIDE, NUZLOCKE, CARD, STATES, ACHIEVEMENTS`; default `PARTY, DEX, MAP, ITEMS, GUIDE`; max 5 + MORE + SETTINGS; BATTLE takes a slot | PARTIAL: two tabs only |
+| MORE grid | `MoreScreen.kt` (64u tiles, max 4 columns, 6u gaps, TabIcons) | MISSING |
+| PARTY | `PartyScreen.kt`, `GbaPartySlot.kt` (6 slots, 3×2/2×3, long-press drag swap) | LEGACY invented |
+| DEX/details | `PokedexScreen.kt`, `DexDetailPages.kt` | MISSING |
+| MAP | `MapScreen.kt`, `AreaMapView.kt` | MISSING |
+| ITEMS/BAG | `ItemsScreen.kt`, `SaveBagScreen.kt` | MISSING |
+| BOXES/PC | `BoxesScreen.kt`, `PcBoxesScreen.kt` | MISSING |
+| GUIDE | `GuideScreen.kt` | MISSING |
+| NUZLOCKE | `NuzlockeScreen.kt` | MISSING |
+| CARD | `TrainerCardScreen.kt` | MISSING |
+| STATES | `StatesScreen.kt` | MISSING/PARTIAL core |
+| ACHIEVEMENTS | `AchievementsScreen.kt` | MISSING/BLOCKED |
+| Tab availability/labels | 3DS: PARTY/ITEMS/STATES only; unsupported: SETTINGS/ACHIEVEMENTS/MORE; ITEMS becomes CUBE/INVENTORY/POCKETS/PACK/ITEM/BAG, ACHIEVEMENTS becomes CHEEVOS | MISSING |
+| Companion SETTINGS pages | `CompanionSettingsScreen.kt` (HOME, TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS, PARTNERS, HELP) | LEGACY subset |
+| Quick Menu RING/GRID | `QuickMenu.kt`; RING circular wheel, GRID balanced rows; 55% scrim; 300/220 ms open/close; L3 | LEGACY pause list |
+| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | PARTIAL core/legacy |
+| HUD parts | PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE | LEGACY 320x240 core HUD |
+| HUD layouts/looks/sizes | CORNERS/CORNERS 2/RAILS/DOCK; GAME/GLASS/WHITE GLASS/WINDOW; SMALL/NORMAL/LARGE | LEGACY/partial |
+| Status bar/performance | `GameStatusBar.kt` (OFF/GAME/COMPANION), `PerformanceOverlay.kt` | MISSING |
+| Status bar/performance | `GameStatusBar.kt`, `PerformanceOverlay.kt` | MISSING |
+| Battle buttons/controls | `BattleButtons.kt`, `BattleControls*.kt` | MISSING |
+| Touch controls/editor | `TouchControls*.kt` | ANDROID-ONLY phone pad; UI pages still missing |
+| Item toast/tips/intros | `ItemToast.kt`, `FeatureTip.kt`, `BattleStyleIntro.kt`, `ExpandIntro.kt` | MISSING |
+
+## 7. Feature/engine matrix
+
+| Feature group | Android | Switch now | Port class |
+|---|---|---|---|
+| GB/GBC/GBA emulation | mGBA `pk_session`/libretro | DONE via libretro core | portable C |
+| DS emulation (melonDS/DSperate/BananaDS) | yes | MISSING | C++ cores + Android host; not linked |
+| 3DS emulation (Azahar, optional `n3ds` flag) | `n3ds/` Kotlin + `libpk_n3ds.so` | MISSING/ANDROID-ONLY optional | external core; N3DS pill hidden with no games |
+| Save files/backups | yes | DONE/PARTIAL | portable C/Kotlin paths |
+| Save states/slots/undo | yes | DONE/PARTIAL | portable C |
+| Save editor/trade/Pal Park/Transfer/Collection | Gen3-5 | MISSING | mostly pure Kotlin + save readers; needs C port |
+| Link Play (2-4 GBA) | `pk_link.c` | MISSING | portable C, not linked |
+| Online co-op | Emerald bridge + network | MISSING/ANDROID-ONLY transport | C bridge portable; transport Kotlin/Android |
+| Cheats (GBA/DS) | `pk_cheats`/AR | ENGINE PRESENT, UI/loader missing | portable C / DS-specific |
+| RetroAchievements | rcheevos + HTTP | MISSING | rcheevos C portable; host HTTP/JNI missing |
+| Fast-forward/rewind/slowmo/game speed/FF music | yes | PARTIAL | host logic; rewind threaded |
+| Widescreen/EXPAND/wide camera | `pk_wide*` | PARTIAL (core linked) | portable C |
+| Field actions (PC/heal/fly/flight/flash/repel/bike/rod/wild) | yes | PARTIAL | portable C + Kotlin policy |
+| TM/HM teaching, EXP share, running shoes, level cap, HM-free, instant text, reusable TMs, quiet patches | yes | MISSING/PARTIAL | ROM patches/calls, portable |
+| Day/night, makeover/player look, ride/follower | yes | MISSING/PARTIAL | C renderer + Kotlin art |
+| Shaders/filters/LCD/grid/smoothing/overlays | yes | PARTIAL (LCD only) | Android GLES-specific; native renderer needed |
+| Touch controls/skins/editor | yes | ANDROID-ONLY phone pad | Compose/Android overlay; UI portable |
+| Media/covers/ScreenScraper/SteamGridDB | yes | LOCAL COVERS only | Android network; native HTTP needed |
+| ROM import/patch/archives | BPS/SAF/zip/7z | MISSING/BLOCKED | BPS/archive logic pure; SAF replaced |
+| Theme/font/language/seasonal | yes | PARTIAL (dark/theme only) | Kotlin UI + prefs |
+| Setup/What's New/support | yes | MISSING | Compose UI + prefs |
+| Updater/home shortcuts | yes | ANDROID-ONLY/optional | Android services |
+| Status bar/battery/performance | yes | MISSING/PARTIAL | host data + Compose UI |
+| Second screen/DS bottom/GLES | yes | ANDROID-ONLY/one-screen | Android display/GLES |
+| Crash reports/telemetry | yes | MISSING/ANDROID-ONLY | Firebase/Android |
+| Audio effects/FF music/volume/mute | yes | PARTIAL | Android audio host + portable call core |
+
+### 7.1 Engine portability (what the Switch can reuse)
+
+- **Already linked in the Switch libretro core:** `pk_call.c`, `pk_flight.c`,
+  `pk_wide.c`, `pk_wide_gb.c`, `pk_gb_field.c`, `linux/fly.c`,
+  `linux/flight.c`, `linux/flash.c`, `linux/field_items.c`, `linux/wild.c`,
+  `linux/gb_field.c`, `linux/polished_field.c`.
+- **Portable C but not linked:** `pk_cheats.c`, `pk_rewind.c`, `pk_link.c`,
+  `pk_coop*.c`, `pk_state.c`, `pk_savevf.c`, `pk_host.c`.
+- **Portable logic that is Kotlin-only today:** Gen 3/4/5 save reads/edits,
+  trade, Pal Park, Poké Transfer, Collection, BPS, archives, cheat
+  parsing/store, field-item policy, scenic flight planning, day/night policy,
+  game-option policy. These need a C/C++ port or a rewritten host; they cannot
+  be linked from Kotlin.
+- **Android/JNI-only:** `pokedaisy_jni.c`, `pk_link_jni.c`,
+  `pk_coop_lock_jni.c`, `pokedaisy_ra.c`, SAF/URI, `Presentation`, GLES,
+  AudioTrack, Firebase, `ShortcutManager`, updater.
+- **DS:** melonDS/DSperate are C++ cores with GLES/window/helper-thread
+  dependencies; BananaDS is an Android `.so`. Switch needs a separate DS build
+  and its own platform layer; DS state formats do not cross cores.
+
+## 8. Legacy
+
+Every `LEGACY` row above maps to [`LEGACY_REMOVAL.md`](LEGACY_REMOVAL.md):
+old `library.c` drawing/input, old `main.c` `pd_menu` pages, invented
+`switch/ui/companion_*` and `pause_ui`, core `quick_menu.c` drawing, core
+`pd_ui_*`/`pd_library*` drawing, and non-built 3DS/macOS/Windows leftovers.
+
+## 9. Audit confidence
+
+This matrix is based on reading the handwritten UI/logic sources and the
+C/C++ sources, and on the generated class/composable inventory. The generated
+data tables (`*Gen.kt`, species/text/map tables) were inventoried as data; they
+do not define UI behaviour. Rows marked **PARTIAL** without a detailed page
+inventory are being completed from the line-by-line audits and will be expanded
+in `PORT_PLAN_100.md` phase tasks.

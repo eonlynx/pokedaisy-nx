@@ -1,5 +1,10 @@
 # Native Switch audit
 
+> The 100% Android/Switch audit is in [`AUDIT_100.md`](AUDIT_100.md),
+> [`PARITY_GAPS.md`](PARITY_GAPS.md) and
+> [`PORT_PLAN_100.md`](PORT_PLAN_100.md). This page remains the native-call
+> reference.
+
 Comparison of PokeDaisy's native calls with the neighbouring ports that already
 use them:
 

@@ -1,5 +1,9 @@
 # Research: done and still open
 
+> The 100% source audit is in [`AUDIT_100.md`](AUDIT_100.md),
+> [`PARITY_GAPS.md`](PARITY_GAPS.md) and [`PORT_PLAN_100.md`](PORT_PLAN_100.md).
+> Where an old open question conflicts with those documents, the audit wins.
+
 This page separates what has already been investigated from what still needs a
 spike, a build, or hardware. It exists because several conclusions in the plan
 are research results, not proven code.

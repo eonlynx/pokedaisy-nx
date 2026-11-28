@@ -1,5 +1,12 @@
 # Launcher UI: what Android is and what Switch is missing
 
+> **Current source audit:** [`AUDIT_100.md`](AUDIT_100.md),
+> [`UI_BEHAVIOUR_SPEC.md`](UI_BEHAVIOUR_SPEC.md),
+> [`PARITY_GAPS.md`](PARITY_GAPS.md). This page remains the visual-direction
+> history; the new audit wins where they disagree. The single-screen classic
+> `LibraryScreen` is the Switch baseline; `LauncherScreen.kt`/media is the
+> Android dual-screen path.
+
 Visual decision document. It comes from auditing `app/` and comparing it with
 the `mac-launcher` merge. Its conclusion changes the launcher direction:
 

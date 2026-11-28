@@ -1,108 +1,76 @@
 # Work schedule
 
 No dates: availability and hardware testing decide. The order matters: each
-block assumes the previous one.
+block assumes the previous one. Sizes: **S** (one session), **M** (2-4
+sessions), **L** (1-2 weeks), **XL** (several weeks/external dependency).
 
-Sizes: **S** (one session), **M** (2–4 sessions), **L** (1–2 weeks), **XL**
-(several weeks / external dependency).
+This schedule follows the 100% audit in [`AUDIT_100.md`](AUDIT_100.md),
+[`PARITY_GAPS.md`](PARITY_GAPS.md) and [`PORT_PLAN_100.md`](PORT_PLAN_100.md).
+Current block: **read-only audit; 0 builds, 0 C/C++ changes**.
 
-Project rules now include: **100% Android fidelity**, **reuse desktop C/C++
-when it matches Android**, **HID touch on every Android-touch surface**, **one
-renderer/input/path/data architecture**, and **at most one build per turn**
-(zero when no C/C++ changed). See
-[`STANDARDIZATION.md`](STANDARDIZATION.md).
+## Rules
 
-Current position: **1 (native hardening)**, **3 (Companion 4A)**,
-**4 (Companion 4B)**, **5 (Companion 4C base)**, **5a (standardization +
-touch)** and **5c (classic launcher correction)** are implemented. Hardware
-test of 0/1/2b/3/4/5/5a/5c is pending.
-Next code block: **5b (4C.1 Android Quick Menu)**.
+- Android `app/` is the only truth; screenshots are diagnostics.
+- UI first, backend second; missing engines show the Android blocked/notice
+  state, never an omitted/cropped control.
+- Nothing hand-drawn; generated assets or ported composables.
+- One renderer, input/focus/touch, path/save and data model.
+- HID touch on every Android-touch surface.
+- At most one successful build per turn; zero when no C/C++ changed.
+- Update `DONE.md`, `PENDING.md`, `HARDWARE_TEST.md` and the audit docs after
+  every block.
 
-## Recommended order
+## Order
 
 | # | Block | Size | Depends on | Result |
 |---|---|---|---|---|
-| 0 | Test the current NRO on hardware | S | — | A list of real failures, not guesses |
-| 0b | Pre-4C audit, cleanup, and parity rule | M | 0 | Dead code removed; Android ledger and rail correction documented |
-| 0c | Standardization and reuse audit | M | 0b | One renderer/input/path/data standard; regression and reuse report |
-| 1 | Harden native Switch | M | 0 | Correct `Swkbd`, tabletop touch, exit/focus |
-| 2 | SET COVER + RESET COVER | M | 1 | User PNG/JPG covers in `covers/` |
-| 2b | Launcher 1B: Android landscape rail, visual parity, media page | L | 0, 0b, 1 | Rail, PixelSmall, exact frames, animated backdrop, badges, media page |
-| 3 | Companion 4A: `ui_kit` + `pd_core_ui` bridge | M | 0 | Shared base, no visual change |
-| 4 | Companion 4B: native pause menu | M | 3 | `L3` opens a real TTF/Glass menu (interim; Android Quick Menu in 4C.1) |
-| 5 | Companion 4C: shell + PARTY + SETTINGS | L | 4 | Floating window operational; 5A standardization applied |
-| 5a | 4C revision: renderer/input/touch standardization | M | 5, 0c | Alpha presenter, pointer/drag router, safe swap, unified volume/mute, PARTY INFO/EXP |
-| 5c | Launcher correction: reuse `library.c` | M | 5a | Remove `launcher_ui`; classic renderer, Android icons, 6 header actions, touch drag |
-| 5b | Companion 4C.1: Android Quick Menu RING/GRID | M | 5a | `L3` becomes Android's Quick Menu |
-| 6 | Companion 4D: BAG, DEX, MAP, GUIDE | L | 5 | Main tabs complete |
-| 7 | Companion 4E: BATTLE, STATES, BOXES, CARD, NUZLOCKE | L | 6 | Parity with `pd_ui` |
-| 8 | Companion 4F: native HUD and polish | M | 7 | No pixel UI left in-game; GAME look, MOVE ADVICE, status bar, shaders, overlays |
-| 9 | CHEATS | M | 3 | `pk_cheats` + list + native UI |
-| 10 | Native Gen 3 SAVE EDITOR | L | 3 | `pd_save.c` with PokeDaisy UI |
-| 11 | Gen 3 TRADE SAVES | M | 10 | `pd_trade` with native UI |
-| 12 | PKSM-Core Hub: TRADE SAVES, PAL PARK, POKÉ TRANSFER | XL | 9, 11 | Gen 3–7 with real rules |
-| 13 | Gen 4/5 SAVE EDITOR with PKSM-Core | XL | 12 | Optional DS editor |
-| 14 | Local LINK PLAY | XL | 3 | `pk_link.c`, 2–4 games |
-| 15 | melonDS DS | XL | 0 | `.nds` in the NRO |
-| 16 | ADD TO HOME (forwarders) | L | 0 | HOME Menu icons |
-| 17 | Optional: RA, cloud, media, themes | XL | — | Backlog |
+| 0 | **100% audit (this block)** | M | - | Complete inventory, behaviour spec, gap matrix, plan, legacy ledger; no build |
+| 1 | **Renderer/asset foundation** | L | 0 | Texture atlas, 9-slice windows, cached page/card surfaces, glyph/string cache, dirty-rect upload, 60fps |
+| 2 | **Classic GAMES parity** | L | 1 | Exact frame/header/rail/pills/cards/badges/empty/loading/backdrop; resolve classic vs LauncherList hybrid; touch/fling/long-press/focus |
+| 3 | **Launcher secondary UI + TOOLS + HELP** | L | 2 | SORT BY, Search dialog/strip, Add menu, DocsReader, full game menu/dialogs, TOOLS pages, blocked states |
+| 4 | **Full SETTINGS** | XL | 3 | All 28 screens/rows, selectors/search/group tabs/back rules |
+| 5 | **Companion shell + tabs** | XL | 1 | Dynamic bar/MORE, PARTY/DEX/MAP/ITEMS/BOXES/GUIDE/NUZLOCKE/CARD/STATES/ACHIEVEMENTS, popups |
+| 6 | **Quick Menu + HUD + touch** | XL | 5 | RING/GRID, 15 actions, HUD parts/layouts/looks/sizes, status/battle panels, touch editor |
+| 7 | **Cheats + save tools** | XL | 4,5 | `pk_cheats`, Gen 3 editor/trade, Pal Park/Transfer/Collection (PKSM-Core for 4/5) |
+| 8 | **Link Play + achievements** | XL | 5 | `pk_link` 2-4 GBA, rcheevos UI/backend |
+| 9 | **DS** | XL | 1,5 | melonDS/DSperate/BananaDS, DS wide/touch/battle |
+| 10 | **Co-op transport** | XL | 5 | Native network/pairing/relay; C bridge already portable |
+| 11 | **ROM patch/import, shaders/overlays, themes/fonts/language, setup, media/network** | XL | 4 | Remaining Android features |
+| 12 | **Legacy removal** | M | 2-6 | Old `library.c` UI, old `main.c` pages, `companion_*`, `pause_ui`, core `quick_menu` drawing, 3DS drawing; keep backends |
+| 13 | **Hardware performance/regression** | M | each milestone | 720p/1080p, handheld/tabletop/dock, 60fps, all inputs |
 
 ## Milestones
 
-### Milestone A - "Reliable launcher"
-- 0, 0b, 1, 2, and 2b.
-- The current launcher is tested, the keyboard is visible, tabletop works,
-  covers can be changed without a PC, and the native shell reaches Android's
-  landscape rail, classic visual parity, and the media page.
-- Does not touch the Companion.
+- **A — Reliable classic launcher:** 1-3. Exact visual/interaction parity, all
+  menus/dialogs/TOOLS/HELP, blocked states, pre-rendered performance.
+- **B — Full Android Companion:** 5-6. Every tab, Quick Menu, HUD, touch.
+- **C — Tools and saves:** 7. Cheats, editor/trade/Pal Park/Transfer/Collection.
+- **D — Multiplayer/DS:** 8-10. Link Play, achievements, DS, co-op.
+- **E — Remaining features and cleanup:** 11-12.
+- **F — Hardware sign-off:** 13.
 
-### Milestone B - "Native Companion"
-- 3, 4, 5, 5a, 5b, 6, 7, and 8.
-- The in-game experience stops being scaled 320x240 and becomes TTF/Glass at
-  the real resolution, with Android's Quick Menu and Companion structure.
-- Keeps `pd_ui` as the state machine.
+## Parallel work
 
-### Milestone C - "Tools"
-- 9, 10, 11, and 12.
-- Cheats, Gen 3 editor, Gen 3 trade, and the Gen 3–7 Hub.
-- PKSM-Core enters here (C++20, GPL-3.0).
-
-### Milestone D - "Multiplayer and DS"
-- 14 and 15.
-- Local link and melonDS.
-- Online co-op stays out until a Switch transport exists.
-
-### Milestone E - "Extras"
-- 13, 16, 17.
-- Full DS editor, forwarders, RA/cloud/media.
-
-## What can run in parallel
-
-- SET COVER (2) can go before or after 3–4; it does not depend on the
-  Companion.
-- CHEATS (9) can run in parallel with 5–7 if it touches different files.
 - Documentation and hardware tests do not block code.
+- Phase 7 save tools can parallel Phase 6 HUD if files are disjoint.
+- Phase 11 features can parallel Phase 9 DS only when they do not touch the
+  same renderer/input state.
+- Legacy deletion starts only after the replacement is code-complete.
 
 ## What not to start yet
 
-- **Online CO-OP**: the Kotlin transport is not on Switch. Fulldex's
-  `hub_link.cpp` is a reference, not playable co-op.
-- **ADD TO HOME**: needs NCA forwarders, assets, and sigpatches; it blocks
-  nothing.
-- **ACHIEVEMENTS screens**: there is no rcheevos backend in the current NRO.
-- **LOAD SAVE / SAVE FOLDER screens**: there is no system file picker; they need
-  a dedicated folder and a custom picker.
-- **PAL PARK / POKÉ TRANSFER**: better on PKSM-Core than rewriting the Kotlin
-  logic.
+- Codex UI work before Phase 1 textures/9-slice: it would be redone.
+- Backend work before the Android UI/blocked state exists.
+- Co-op network/DS before the single-screen UI and renderer foundation.
+- Any screenshot-derived design or hand-drawn asset.
 
 ## Definition of done
 
-A block is done when:
-
-1. it builds with no undefined symbols;
-2. it does not break GB/GBC/GBA;
-3. it has controller and touch navigation;
-4. it shows no action without a backend;
-5. it is tested on hardware or explicitly marked "hardware test pending";
-6. the resulting NRO and its hash are recorded in `HARDWARE_TEST.md` or
-   `DONE.md`.
+1. Builds with no undefined symbols.
+2. GB/GBC/GBA still work; saves/states/FF/rewind intact.
+3. Every phase item is present per `PARITY_GAPS.md`, not a subset.
+4. Touch and controller work; no invisible cursor or dead control.
+5. Visual/perf target met (60fps; no per-frame procedural assets).
+6. Legacy gate passed; no second renderer/UI stack.
+7. Hardware tested or explicitly marked pending.
+8. NRO hash/size and commits recorded; protected NROs untouched.

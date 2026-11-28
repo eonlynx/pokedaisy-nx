@@ -15,7 +15,31 @@ touched.
 4. **At most one build per turn.** Zero builds when no C/C++ changed.
 
 The full audit, incompatibilities and the adjusted 4C proposal are in
-[`STANDARDIZATION.md`](STANDARDIZATION.md).
+[`STANDARDIZATION.md`](STANDARDIZATION.md). The 100% source audit is in
+[`AUDIT_100.md`](AUDIT_100.md) and [`PARITY_GAPS.md`](PARITY_GAPS.md).
+
+## 100% audit reuse map
+
+| Piece | Reuse | Not reuse |
+|---|---|---|
+| Android `app/` Compose | Structure, geometry, strings, behaviour, assets as specification | Kotlin/JVM runtime on Horizon |
+| Portable C `pk_call`, `pk_flight`, `pk_wide`, `pk_wide_gb`, `pk_gb_field`, `fly`, `flight`, `flash`, `field_items`, `wild`, `gb_field`, `polished_field` | Already in the Switch libretro core | — |
+| Portable C `pk_state`, `pk_savevf`, `pk_host`, `pk_rewind`, `pk_cheats`, `pk_link`, `pk_coop*` | Link into the Switch host after thread/ABI validation | JNI wrappers |
+| 3DS `pd_ui.c/h` | State model/actions until the native Companion owns state | 320×240 drawing, 3DS hit maps |
+| 3DS `pd_save.c`, `pd_snapshot.c`, `pd_settings.c`, `pd_style.h` | Engines/data | Pixel windows |
+| `linux/quick_menu.c` | Action list, RING/GRID geometry reference | 320×240 drawing |
+| `linux/hud.c` | Part/layout/state and hit model | Pixel drawing, once native HUD exists |
+| `linux/library.c` | Scan/covers/saves/titles/backups/`library_native_*` | Old 640×360 UI/menus |
+| `linux/main.c` | SDL/libretro host, HID, pacing, paths | Old `pd_menu` pages |
+| `linux/cover_png.c`, `pd_png.c` | PNG decode/write | — |
+| `switch/ui/ui_kit.c` | Low-level canvas/TTF/present until the texture renderer replaces it | Invented layouts |
+| Kotlin save/trade/Pal Park/Transfer/Collection/BPS/archive/cheat logic | Logic to port to C or a native host | Kotlin runtime |
+| Android network/media/accounts | Protocol reference only | Android HTTP/SAF/Presentation/GLES/AudioTrack/Firebase |
+
+Generated assets must come from `gen_icons.py`, `gen_tool_icons.py`,
+`gen_library_icons.py` or a new `gen_ui_atlas.py`. Do not reuse old pixel
+drawings that are not the Android asset. Legacy deletion is in
+[`LEGACY_REMOVAL.md`](LEGACY_REMOVAL.md).
 
 ## General rule
 
