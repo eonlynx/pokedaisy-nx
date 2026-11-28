@@ -1862,7 +1862,58 @@ static void show_in_folder(const char *path) { (void)path; }
 static void open_folder(const char *dir) { (void)dir; }
 static void cover_search_online(const struct game *g) { (void)g; }
 static void cover_choose(struct game *g) { (void)g; }
-static bool cover_set_from_file(struct game *g, const char *path) { (void)g; (void)path; return false; }
+/* Horizon has no cp(1): copy the picked PNG, validate it with the same decoder the library uses, then keep it
+ * as DATA/covers/<file>.box.png. */
+static bool cover_set_from_file(struct game *g, const char *path) {
+  if (!g || !path || !*path)
+    return false;
+  char plain[PATH_MAX + 8], box[PATH_MAX + 8], tmp[PATH_MAX + 16], none[PATH_MAX + 8];
+  const char *dot = strrchr(g->file, '.');
+  int stem = dot ? (int)(dot - g->file) : (int)strlen(g->file);
+  snprintf(plain, sizeof plain, "%s/covers/%.*s.png", dataDir, stem, g->file);
+  snprintf(box, sizeof box, "%s/covers/%.*s.box.png", dataDir, stem, g->file);
+  snprintf(none, sizeof none, "%s/covers/%.*s.none", dataDir, stem, g->file);
+  snprintf(tmp, sizeof tmp, "%s.tmp", box);
+  FILE *in = fopen(path, "rb");
+  if (!in)
+    return false;
+  FILE *out = fopen(tmp, "wb");
+  if (!out) {
+    fclose(in);
+    return false;
+  }
+  char buf[64 * 1024];
+  size_t n;
+  bool ok = true;
+  while ((n = fread(buf, 1, sizeof buf, in)) > 0)
+    if (fwrite(buf, 1, n, out) != n) {
+      ok = false;
+      break;
+    }
+  fclose(in);
+  if (fclose(out) != 0)
+    ok = false;
+  uint32_t *px = ok ? malloc((size_t)COVER * COVER * 4) : NULL;
+  remove(box);
+  if (!px || !cover_png_square(tmp, COVER, px, true) || rename(tmp, box)) {
+    free(px);
+    remove(tmp);
+    say("That image can't be a cover");
+    return false;
+  }
+  remove(plain);
+  remove(none);
+  uint32_t *old = g->coverPx;
+  snprintf(g->coverFile, sizeof g->coverFile, "%s", box);
+  snprintf(g->coverPath, sizeof g->coverPath, "%s", box);
+  g->coverFit = true;
+  g->coverPx = px;
+  g->serial++;
+  SDL_MemoryBarrierRelease();
+  SDL_AtomicSet(&g->coverState, CS_READY);
+  free(old);
+  return true;
+}
 static void clip_start(int game) { (void)game; }
 static void clip_stop(void) {}
 static void clip_apply(void) {}
@@ -3503,6 +3554,70 @@ void library_native_show_hidden(void) {
   state_save();
   relist();
 }
+int library_native_hidden_name(int idx, char *out, int out_len) {
+  int n = 0;
+  if (out && out_len > 0)
+    out[0] = 0;
+  for (int i = 0; i < gameCount; i++)
+    if (games[i].hidden) {
+      if (n == idx) {
+        if (out)
+          snprintf(out, (size_t)out_len, "%s", games[i].title[0] ? games[i].title : games[i].file);
+        return i;
+      }
+      n++;
+    }
+  return -1;
+}
+bool library_native_unhide(int idx) {
+  int n = 0;
+  for (int i = 0; i < gameCount; i++)
+    if (games[i].hidden) {
+      if (n == idx) {
+        games[i].hidden = false;
+        state_save();
+        relist();
+        return true;
+      }
+      n++;
+    }
+  return false;
+}
+bool library_native_set_cover(int i, const char *path) {
+  if (i < 0 || i >= shownCount || !games)
+    return false;
+  return cover_set_from_file(&games[shown[i]], path);
+}
+bool library_native_reset_cover(int i) {
+  if (i < 0 || i >= shownCount || !games)
+    return false;
+  struct game *g = &games[shown[i]];
+  const char *dot = strrchr(g->file, '.');
+  int stem = dot ? (int)(dot - g->file) : (int)strlen(g->file);
+  char path[PATH_MAX + 8];
+  snprintf(path, sizeof path, "%s/covers/%.*s.box.png", dataDir, stem, g->file);
+  remove(path);
+  snprintf(path, sizeof path, "%s/covers/%.*s.png", dataDir, stem, g->file);
+  remove(path);
+  free(g->coverPx);
+  g->coverPx = NULL;
+  g->coverFile[0] = 0;
+  g->coverPath[0] = 0;
+  g->coverFit = false;
+  g->serial++;
+  SDL_MemoryBarrierRelease();
+  SDL_AtomicSet(&g->coverState, CS_NONE);
+  return true;
+}
+const char *library_native_theme_name(void) {
+  for (int i = 0; i < pd_theme_count; i++)
+    if (pd_themes[i].id == settings.theme)
+      return pd_themes[i].label;
+  return "";
+}
+void library_native_theme_step(int dir) { setting_step(SET_THEME, dir); }
+const char *library_native_aspect_name(void) { return pd_aspect_name(settings.aspect); }
+void library_native_aspect_step(int dir) { setting_step(SET_ASPECT, dir); }
 const char *library_native_notice(void) { return notice; }
 unsigned library_native_notice_until(void) { return noticeUntil; }
 int library_native_setting_count(void) { return settings_rows(); }

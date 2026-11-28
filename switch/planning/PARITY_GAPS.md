@@ -121,35 +121,43 @@ exception/blocked).
 
 ## 5. SETTINGS
 
+**Phase 4 status:** all 28 Android `Screen` values are present in
+`library_android.c`. HOME uses the Android row labels/order in eight groups,
+with the DESCRIPTIONS/GROUP TABS rows, live search (tabs hidden while
+filtering), group tabs and AboutFooter. BACKUPS/HIDDEN/COVER_ART/FOLDERS use
+the real Switch data; HELP opens DocsReader. Other pages draw their rows and
+show a clean blocked notice where the Android backend is not linked. The
+remaining work is wiring those row actions, not the navigation or surface.
+
 Android `Screen` enum and current status:
 
 | Page | Android rows (source) | Switch now |
 |---|---|---|
-| HOME | look rows, FF/SPEED, SOUND, SCREEN, LIBRARY, ONLINE, CONTROLS, APP, footer | PARTIAL: one grouped page, subset |
-| SPEED | FF MODE, FF MUSIC | MISSING |
-| DISPLAY | STATUS BAR, SHADERS, OVERLAY, LIGHT COMPANION, upright | MISSING |
-| HOTKEYS | host hotkey rows | PARTIAL: legacy host page |
-| CONTROLS | GAME BUTTONS | MISSING |
-| SHADERS | filters/colors/grid/smoothing | MISSING |
-| FIELD_HUD | parts/layout/look/size | MISSING |
-| QUICK_MENU | style/actions | MISSING |
-| TOUCH | touch controls layout/look/skins | ANDROID-ONLY (phone pad) |
-| OVERLAYS | built-in/imported overlays | MISSING |
-| FOLDERS | ROMS/SAVES/STATES/BACKUPS | MISSING/BLOCKED |
-| ROMS_FOLDERS | folder list/add/remove | MISSING/BLOCKED |
-| SAVES_FOLDER | save folder picker | PARTIAL: legacy host page |
-| SAVE_SEARCH | extra save folders | MISSING |
-| STATES_FOLDER | state folder | MISSING |
-| BACKUPS | backup folder/list | PARTIAL |
-| COVER_ART | keys/sync | MISSING/BLOCKED |
-| SCREENSCRAPER | account/setup | ANDROID-ONLY/optional |
-| HIDDEN | hidden games list/show | PARTIAL |
-| ACHIEVEMENTS | RA account/list | MISSING/BLOCKED |
-| CHEATS | list/import/toggle | MISSING |
-| CHEAT_ADD | type/code/name | MISSING |
-| LICENSES | license list | MISSING |
-| HELP | docs reader | PARTIAL |
-| COOP_PAIR/JOIN/PARTNERS/RELAY | coop pages | MISSING/BLOCKED |
+| HOME | look rows, FF/SPEED, SOUND, SCREEN, LIBRARY, ONLINE, CONTROLS, APP, footer | DONE structure: 8 groups, ~60 rows, search, tabs, footer; backends blocked show notice |
+| SPEED | FF MODE, FF MUSIC | PARTIAL: exact rows; values default, actions blocked |
+| DISPLAY | STATUS BAR, SHADERS, OVERLAY, LIGHT COMPANION, upright | PARTIAL: rows + page links; backend blocked |
+| HOTKEYS | host hotkey rows | PARTIAL: full action list, UNBOUND; capture backend blocked |
+| CONTROLS | GAME BUTTONS | PARTIAL: button list; remap backend blocked |
+| SHADERS | filters/colors/grid/smoothing | PARTIAL: rows; shader backend blocked |
+| FIELD_HUD | parts/layout/look/size | PARTIAL: rows; HUD settings backend blocked |
+| QUICK_MENU | style/actions | PARTIAL: style/action rows; backend blocked |
+| TOUCH | touch controls layout/look/skins | PARTIAL: rows; editor/skins backend blocked |
+| OVERLAYS | built-in/imported overlays | PARTIAL: built-in rows; import blocked |
+| FOLDERS | ROMS/SAVES/STATES/BACKUPS | DONE paths + page links |
+| ROMS_FOLDERS | folder list/add/remove | PARTIAL: current folder, RESCAN, add blocked |
+| SAVES_FOLDER | save folder picker | PARTIAL: current path, picker blocked |
+| SAVE_SEARCH | extra save folders | PARTIAL: rows, picker blocked |
+| STATES_FOLDER | state folder | PARTIAL: current path, picker blocked |
+| BACKUPS | backup folder/list | DONE: real backup names + restore |
+| COVER_ART | keys/sync | PARTIAL: local covers list/apply; sync blocked |
+| SCREENSCRAPER | account/setup | BLOCKED rows, clean notice |
+| HIDDEN | hidden games list/show | DONE: list, SHOW, SHOW ALL |
+| ACHIEVEMENTS | RA account/list | BLOCKED rows |
+| CHEATS | list/import/toggle | BLOCKED rows |
+| CHEAT_ADD | type/code/name | BLOCKED rows |
+| LICENSES | license list | DONE: component/license list |
+| HELP | docs reader | DONE: opens DocsReader |
+| COOP_PAIR/JOIN/PARTNERS/RELAY | coop pages | BLOCKED rows, clean notice |
 
 Every row's order, value, subtitle, badge, enabled condition, picker and
 `opensPage` comes from `SettingsActivity.HomeScreen`/`SubRowsScreen` and

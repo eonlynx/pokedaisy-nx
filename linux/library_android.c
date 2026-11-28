@@ -27,6 +27,7 @@
 
 #include <math.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -86,9 +87,32 @@ static Uint32 bgTick;
 static int bgLook = -1;
 static bool active, dirty;
 static int sel, scroll, focus, headerSel, railSel;
-static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen, restoreOpen, addOpen;
+static bool settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen, restoreOpen, addOpen;
+static bool menuOpen;
 static bool mediaOpen, searchOpen;
 static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel, restoreSel, addSel, searchSel;
+static int settingsScreen, settingsGroup;
+static char settingsQuery[64];
+static bool settingsDescriptions = true, settingsTabs = true, helpReturnSettings;
+#define SETTINGS_ROWS_MAX 160
+struct settings_row {
+  char group[32], label[72], value[80], sub[160];
+  int action, target, enabled;
+};
+static struct settings_row settingsRows[SETTINGS_ROWS_MAX];
+static int settingsRowN;
+enum {
+  SS_HOME, SS_SPEED, SS_DISPLAY, SS_HOTKEYS, SS_CONTROLS, SS_SHADERS, SS_FIELD_HUD, SS_QUICK_MENU, SS_TOUCH,
+  SS_OVERLAYS, SS_FOLDERS, SS_ROMS_FOLDERS, SS_SAVES_FOLDER, SS_SAVE_SEARCH, SS_STATES_FOLDER, SS_BACKUPS,
+  SS_COVER_ART, SS_SCREENSCRAPER, SS_HIDDEN, SS_ACHIEVEMENTS, SS_CHEATS, SS_CHEAT_ADD, SS_LICENSES, SS_HELP,
+  SS_COOP_PAIR, SS_COOP_JOIN, SS_COOP_PARTNERS, SS_COOP_RELAY, SS_COUNT
+};
+enum {
+  SA_NONE, SA_OPEN, SA_DARK, SA_THEME, SA_ASPECT, SA_DESC, SA_TABS, SA_HIDDEN_ALL, SA_HELP, SA_RESTORE,
+  SA_UNHIDE, SA_COVER, SA_NOTICE
+};
+static int hitSetting[64][2], hitGroupTab[9][4], hitSettingsSearch[4], hitSettingBack[4], hitFooter[4];
+static int hitSettingN;
 static int gmAction[20], gmEnabled[20], gmCount; // the game menu's rows, rebuilt for the selected game
 static int hitGameMenu[20][4], hitGameMenuItemN;
 static int hitRestore[20][4], hitRestoreN, restoreFirst;
@@ -100,7 +124,6 @@ static int hitDocsPrev[4], hitDocsNext[4];
 enum { GM_FAVORITE, GM_INFO, GM_RENAME, GM_REPLACE, GM_SET_COVER, GM_RESET_COVER, GM_LINK, GM_LOAD, GM_RESTORE,
        GM_EDITOR, GM_FOLDER, GM_DEFAULT_SAVE, GM_CHEATS, GM_ADD_HOME, GM_HIDE, GM_DELETE };
 static int settingsScroll, toolsScroll, helpScroll;
-static int hitHelpBack[4];
 static int pendingGame = -1, pendingMove; // a card pressed: its action waits for release, so a drag is not a tap
 static bool pendingMenu;
 static Uint32 pendingSince;
@@ -109,8 +132,8 @@ static bool dragHeld;
 static char notice[160];
 static Uint32 noticeUntil;
 static int hitHeader[6][4], hitPill[8][4], hitCard[1024][2], hitMenu[1024][2], hitRail[3][4], hitLegend[4][4];
-static int hitSetting[64][2], hitTool[TOOL_DEF_COUNT][4];
-static int hitHeaderN, hitPillN, hitCardN, hitRailN, hitSettingN;
+static int hitTool[TOOL_DEF_COUNT][4];
+static int hitHeaderN, hitPillN, hitCardN, hitRailN;
 
 /* The media page (LauncherMediaPage): its backdrop, its facts and its story scroll. */
 static uint32_t *mediaBg;
@@ -1605,9 +1628,9 @@ static void menu_build(void) {
   GM_ADD(GM_FAVORITE, true);
   GM_ADD(GM_INFO, true);
   GM_ADD(GM_RENAME, true);
-  GM_ADD(GM_REPLACE, false);
-  GM_ADD(GM_SET_COVER, false);
-  GM_ADD(GM_RESET_COVER, false);
+  GM_ADD(GM_REPLACE, true);
+  GM_ADD(GM_SET_COVER, true);
+  GM_ADD(GM_RESET_COVER, true);
   if (g->category == 2 || g->category == 4) GM_ADD(GM_LINK, false); // GBA / a GBA hack
   GM_ADD(GM_LOAD, false);
   GM_ADD(GM_RESTORE, true);
@@ -1821,8 +1844,612 @@ static void draw_settings(struct pd_canvas *c) {
   pd_unclip(c);
 }
 
-/* TOOLS: ToolsPage's cards (TOOL_CARD_MIN = 300.dp, 8 GBA-pixel gaps), as many
- * columns as fit, every card as tall as the tallest, a generated ToolIcon each. */
+/* ---- Android SettingsActivity: the 28 screens ------------------------------------------------ */
+static void say(const char *s);
+static void sayf(const char *fmt, const char *arg);
+static void doc_lines_free(void);
+static const char *const SET_GROUPS[9] = {"", "FF / SPEED", "SOUND", "SCREEN", "LIBRARY", "ONLINE", "CO-OP", "CONTROLS", "APP"};
+static const char *const SET_GROUP_TABS[9] = {"ALL", "SPEED", "SOUND", "SCREEN", "LIBRARY", "ONLINE", "CO-OP", "CONTROLS", "APP"};
+static char settingsCoverPath[32][PATH_MAX];
+static char settingsCoverName[32][128];
+static int settingsCoverN;
+static bool settingsCoverLoaded;
+
+static void srow_add(const char *group, const char *label, const char *value, const char *sub, int action, int target,
+                     int enabled) {
+  if (settingsRowN >= SETTINGS_ROWS_MAX)
+    return;
+  struct settings_row *r = &settingsRows[settingsRowN++];
+  snprintf(r->group, sizeof r->group, "%s", group ? group : "");
+  snprintf(r->label, sizeof r->label, "%s", label ? label : "");
+  snprintf(r->value, sizeof r->value, "%s", value ? value : "");
+  snprintf(r->sub, sizeof r->sub, "%s", sub ? sub : "");
+  r->action = action;
+  r->target = target;
+  r->enabled = enabled;
+}
+
+static const char *settings_screen_title(int screen) {
+  switch (screen) {
+  case SS_SPEED: return "SPEED OPTIONS";
+  case SS_DISPLAY: return "DISPLAY OPTIONS";
+  case SS_HOTKEYS: return "HOTKEYS";
+  case SS_CONTROLS: return "GAME BUTTONS";
+  case SS_SHADERS: return "SHADERS";
+  case SS_FIELD_HUD: return "HUD";
+  case SS_QUICK_MENU: return "QUICK MENU";
+  case SS_TOUCH: return "TOUCH CONTROLS";
+  case SS_OVERLAYS: return "OVERLAY";
+  case SS_FOLDERS: return "FOLDERS";
+  case SS_ROMS_FOLDERS: return "ROMS FOLDERS";
+  case SS_SAVES_FOLDER: return "GAME SAVES";
+  case SS_SAVE_SEARCH: return "ALSO LOOK IN";
+  case SS_STATES_FOLDER: return "SAVE STATES";
+  case SS_BACKUPS: return "SAVE BACKUPS";
+  case SS_COVER_ART: return "COVER ART";
+  case SS_SCREENSCRAPER: return "ScreenScraper";
+  case SS_HIDDEN: return "HIDDEN GAMES";
+  case SS_ACHIEVEMENTS: return "RetroAchievements";
+  case SS_CHEATS: return "CHEATS";
+  case SS_CHEAT_ADD: return "ADD CODE";
+  case SS_LICENSES: return "LICENSES";
+  case SS_HELP: return "HELP";
+  case SS_COOP_PAIR:
+  case SS_COOP_JOIN: return "PAIR";
+  case SS_COOP_PARTNERS: return "PARTNERS";
+  case SS_COOP_RELAY: return "RELAY";
+  default: return "SETTINGS";
+  }
+}
+
+static int settings_group_id(const char *name) {
+  for (int i = 1; i < 9; i++)
+    if (!strcmp(SET_GROUPS[i], name))
+      return i;
+  return 0;
+}
+
+static void settings_cover_scan(void) {
+  if (settingsCoverLoaded)
+    return;
+  settingsCoverLoaded = true;
+  settingsCoverN = 0;
+  char dir[PATH_MAX];
+  snprintf(dir, sizeof dir, "%s/covers", library_native_data_dir());
+  DIR *d = opendir(dir);
+  if (!d)
+    return;
+  struct dirent *e;
+  while ((e = readdir(d)) && settingsCoverN < 32) {
+    size_t n = strlen(e->d_name);
+    if (n < 5 || strcasecmp(e->d_name + n - 4, ".png"))
+      continue;
+    snprintf(settingsCoverName[settingsCoverN], sizeof settingsCoverName[0], "%s", e->d_name);
+    snprintf(settingsCoverPath[settingsCoverN], sizeof settingsCoverPath[0], "%s/%s", dir, e->d_name);
+    settingsCoverN++;
+  }
+  closedir(d);
+}
+
+static void settings_enter(int screen) {
+  settingsScreen = screen;
+  settingsSel = 0;
+  settingsScroll = 0;
+  settingsCoverLoaded = false;
+  dirty = true;
+}
+
+static void settings_build(void) {
+  settingsRowN = 0;
+  char v[96];
+  int screen = settingsScreen;
+  if (screen == SS_HOME) {
+    srow_add("", "DESCRIPTIONS", settingsDescriptions ? "SHOWN" : "HIDDEN", "The grey line under each setting", SA_DESC, 0, 1);
+    srow_add("", "GROUP TABS", settingsTabs ? "SHOWN" : "HIDDEN", "The group buttons beside this list", SA_TABS, 0, 1);
+    srow_add("FF / SPEED", "FF SPEED", "4x", NULL, SA_NOTICE, 0, 1);
+    srow_add("FF / SPEED", "REWIND", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("FF / SPEED", "SPEED OPTIONS", NULL, "FF mode and FF music", SA_OPEN, SS_SPEED, 1);
+    srow_add("SOUND", "GAME VOLUME", "100%", NULL, SA_NOTICE, 0, 1);
+    srow_add("SOUND", "MUTE GAME", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("SOUND", "AUDIO EFFECTS", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "ASPECT", library_native_aspect_name(), "Original shape, stretched, or more of the map", SA_ASPECT, 0, 1);
+    srow_add("SCREEN", "AUTO ZOOM IN", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "LOOK AROUND", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "DS CORE", "N/A", "No DS core in this NRO", SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "DS RESOLUTION", "N/A", NULL, SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "DS CPU BOOST", "N/A", NULL, SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "DS TOUCH SCREEN", "N/A", NULL, SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "DS LAYOUT", "N/A", NULL, SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "HUD", "ON", "Party, minimap and bag over the game", SA_OPEN, SS_FIELD_HUD, 1);
+    srow_add("SCREEN", "HIDE BATTLE MENU", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "BATTLE BUTTONS", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "DISPLAY OPTIONS", NULL, "Status bar, shaders, overlay", SA_OPEN, SS_DISPLAY, 1);
+    srow_add("SCREEN", "COMPANION VIEW", "SIDE PANEL", NULL, SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "FOLD LAYOUT", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "TABLETOP CONTROLS", "BOTTOM", NULL, SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "COMPANION BUTTON", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "SWAP SCREENS", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "SINGLE SCREEN", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("SCREEN", "THEME", library_native_theme_name(), NULL, SA_THEME, 0, 1);
+    srow_add("SCREEN", "COMPANION LOOK", "CLASSIC", NULL, SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "DARK MODE", library_native_dark() ? "ON" : "OFF", NULL, SA_DARK, 0, 1);
+    srow_add("SCREEN", "FONT", "PIXEL", "Pixel letters or smooth ones", SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "FPS / CPU", "OFF", "Speed and CPU use in the game's corner", SA_NOTICE, 0, 1);
+    srow_add("LIBRARY", "RESUME GAMES", "ON", "Open a game right where you left it", SA_NOTICE, 0, 1);
+    srow_add("LIBRARY", "GAME NAMES", "GAME TITLE", "How the library names your games", SA_NOTICE, 0, 1);
+    srow_add("LIBRARY", "SUPPORTED ONLY", "OFF", "Hide games the companion can't read", SA_NOTICE, 0, 1);
+    srow_add("LIBRARY", "DUAL-SCREEN LAUNCHER", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("LIBRARY", "COVER ART", "ON", "Box art from RetroAchievements and SteamGridDB", SA_OPEN, SS_COVER_ART, 1);
+    srow_add("LIBRARY", "ScreenScraper", "OFF", NULL, SA_OPEN, SS_SCREENSCRAPER, 1);
+    srow_add("LIBRARY", "FOLDERS", NULL, "Where ROMs, saves and states live", SA_OPEN, SS_FOLDERS, 1);
+    snprintf(v, sizeof v, "%d", library_native_hidden_count());
+    srow_add("LIBRARY", "HIDDEN GAMES", library_native_hidden_count() ? v : "NONE", NULL, SA_OPEN, SS_HIDDEN, 1);
+    srow_add("LIBRARY", "CHEATS", "OFF", NULL, SA_OPEN, SS_CHEATS, 1);
+    srow_add("ONLINE", "RetroAchievements", "OFF", NULL, SA_OPEN, SS_ACHIEVEMENTS, 1);
+    srow_add("CO-OP", "PAIR", NULL, "Link one of your Emerald saves with a friend's", SA_OPEN, SS_COOP_PAIR, 1);
+    srow_add("CO-OP", "PARTNERS", "NONE", NULL, SA_OPEN, SS_COOP_PARTNERS, 1);
+    srow_add("CO-OP", "NEARBY RANGE", "STANDARD", NULL, SA_NOTICE, 0, 0);
+    srow_add("CO-OP", "RELAY", "DEFAULT", NULL, SA_OPEN, SS_COOP_RELAY, 1);
+    srow_add("CO-OP", "RELAY ONLY", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("CO-OP", "PLAY TOGETHER ONLY", "NOT CONNECTED", NULL, SA_NOTICE, 0, 0);
+    srow_add("CONTROLS", "GAME BUTTONS", NULL, "Key bindings: which button presses A, B, START...", SA_OPEN, SS_CONTROLS, 1);
+    srow_add("CONTROLS", "HOTKEYS", "ON", "Button combos for states, FF and more", SA_OPEN, SS_HOTKEYS, 1);
+    srow_add("CONTROLS", "QUICK MENU", NULL, "Actions on a held button", SA_OPEN, SS_QUICK_MENU, 1);
+    srow_add("CONTROLS", "TOUCH CONTROLS", "AUTO", "The on-screen buttons: layout, look, skins", SA_OPEN, SS_TOUCH, 1);
+    srow_add("APP", "VERSION", "1.6.2.2", NULL, SA_NOTICE, 0, 0);
+    srow_add("APP", "BETA UPDATES", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("APP", "RUN SETUP", NULL, "First-time setup again: folders, buttons, art", SA_NOTICE, 0, 0);
+    srow_add("APP", "CRASH REPORTS", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("APP", "TIPS", "ON", "Now and then, a feature you haven't tried yet", SA_NOTICE, 0, 1);
+    srow_add("APP", "LICENSES", NULL, NULL, SA_OPEN, SS_LICENSES, 1);
+    srow_add("APP", "LANGUAGE", "AUTO", NULL, SA_NOTICE, 0, 1);
+    srow_add("APP", "DISCORD", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("APP", "HELP", NULL, NULL, SA_HELP, 0, 1);
+    return;
+  }
+  if (screen == SS_SPEED) {
+    srow_add("", "FF MODE", "SMART", "SMART slows down for menus and the map", SA_NOTICE, 0, 1);
+    srow_add("", "FF MUSIC", "STEADY", "What you hear while fast-forwarding", SA_NOTICE, 0, 1);
+  } else if (screen == SS_DISPLAY) {
+    srow_add("", "STATUS BAR", "OFF", "Place, money, clock and battery", SA_NOTICE, 0, 1);
+    srow_add("", "SHADERS", "LCD", "LCD, CRT and scanline looks, smoothing", SA_OPEN, SS_SHADERS, 1);
+    srow_add("", "OVERLAY", "NONE", "A frame around the game", SA_OPEN, SS_OVERLAYS, 1);
+    srow_add("", "LIGHT COMPANION", "AUTO", "For slow devices: fewer redraws, no animations", SA_NOTICE, 0, 1);
+    srow_add("", "UPRIGHT COMPANION", "BOTTOM", NULL, SA_NOTICE, 0, 1);
+  } else if (screen == SS_HOTKEYS) {
+    static const char *const acts[] = {"SAVE STATE", "LOAD STATE", "UNDO SAVE", "UNDO LOAD", "SLOT NEXT", "SLOT PREV",
+      "FF HOLD", "FF TOGGLE", "SPEED CYCLE", "SLOWMO HOLD", "REWIND HOLD", "ZOOM", "SOFT RESET", "EXIT GAME",
+      "RESTART GAME", "CLOSE APP", "QUICK MENU", "COMPANION", "MUTE", "FREE FLIGHT", "TOUCH SCREEN", "DS LAYOUT"};
+    for (int i = 0; i < (int)(sizeof acts / sizeof *acts); i++)
+      srow_add("HOTKEYS", acts[i], "UNBOUND", NULL, SA_NOTICE, 0, 1);
+  } else if (screen == SS_CONTROLS) {
+    static const char *const btns[] = {"A", "B", "L", "R", "START", "SELECT", "D-PAD", "L2", "R2", "ANALOG STICK"};
+    for (int i = 0; i < (int)(sizeof btns / sizeof *btns); i++)
+      srow_add("GAME BUTTONS", btns[i], "DEFAULT", NULL, SA_NOTICE, 0, 1);
+  } else if (screen == SS_SHADERS) {
+    srow_add("", "FILTER", "NONE", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "GRID", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "SMOOTHING", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "GBA COLORS", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "UNLIT SCREEN", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "ON COMPANION", "OFF", NULL, SA_NOTICE, 0, 1);
+  } else if (screen == SS_FIELD_HUD) {
+    srow_add("", "HUD", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "LAYOUT", "TOP LEFT", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "LOOK", "CLASSIC", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "SIZE", "MEDIUM", NULL, SA_NOTICE, 0, 1);
+    srow_add("PARTS", "PARTY", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("PARTS", "MINIMAP", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("PARTS", "BAG", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("PARTS", "BALLS", "ON", NULL, SA_NOTICE, 0, 1);
+  } else if (screen == SS_QUICK_MENU) {
+    srow_add("", "STYLE", "RING", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "LABELS", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "HOTKEY", "L3", NULL, SA_NOTICE, 0, 1);
+    static const char *const acts[] = {"SAVE STATE", "LOAD STATE", "REWIND", "FLY", "REPEL", "HEAL", "BIKE", "ROD",
+      "PC", "BAG", "MAP", "DEX", "PARTY", "STATES", "SETTINGS"};
+    for (int i = 0; i < (int)(sizeof acts / sizeof *acts); i++)
+      srow_add("ACTIONS", acts[i], "ON", NULL, SA_NOTICE, 0, 1);
+  } else if (screen == SS_TOUCH) {
+    srow_add("", "SHOW", "AUTO", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "LAYOUT", "STANDARD", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "SIZE", "100%", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "LOOK", "CLASSIC", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "OPACITY", "60%", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "HAPTICS", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "EDIT LAYOUT", NULL, "Move and resize the on-screen buttons", SA_NOTICE, 0, 0);
+  } else if (screen == SS_OVERLAYS) {
+    srow_add("BUILT-IN", "NONE", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("BUILT-IN", "DAISY", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("BUILT-IN", "BEZEL", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("IMPORTED", "NONE YET: IMPORT FILE BELOW", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "IMPORT FILE", NULL, "A RetroArch overlay or a PNG", SA_NOTICE, 0, 0);
+    srow_add("", "REMOVE", NULL, NULL, SA_NOTICE, 0, 0);
+  } else if (screen == SS_FOLDERS) {
+    snprintf(v, sizeof v, "%s/roms", library_native_data_dir());
+    srow_add("", "ROMS FOLDERS", v, NULL, SA_OPEN, SS_ROMS_FOLDERS, 1);
+    snprintf(v, sizeof v, "%s/saves", library_native_data_dir());
+    srow_add("", "GAME SAVES", v, NULL, SA_OPEN, SS_SAVES_FOLDER, 1);
+    snprintf(v, sizeof v, "%s/states", library_native_data_dir());
+    srow_add("", "SAVE STATES", v, NULL, SA_OPEN, SS_STATES_FOLDER, 1);
+    snprintf(v, sizeof v, "%s/backups", library_native_data_dir());
+    srow_add("", "SAVE BACKUPS", v, NULL, SA_OPEN, SS_BACKUPS, 1);
+    srow_add("", "ALSO LOOK IN", "NONE", NULL, SA_OPEN, SS_SAVE_SEARCH, 1);
+  } else if (screen == SS_ROMS_FOLDERS) {
+    snprintf(v, sizeof v, "%s/roms", library_native_data_dir());
+    srow_add("LINKED", v, "RESCANNED", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "ADD A ROMS FOLDER", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "RESCAN", NULL, NULL, SA_NOTICE, 0, 1);
+    srow_add("", "REMOVE", NULL, NULL, SA_NOTICE, 0, 0);
+  } else if (screen == SS_SAVES_FOLDER) {
+    snprintf(v, sizeof v, "%s/saves", library_native_data_dir());
+    srow_add("", "CURRENT FOLDER", v, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "SAME AS THE ROM", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "PICK A FOLDER", NULL, NULL, SA_NOTICE, 0, 0);
+  } else if (screen == SS_SAVE_SEARCH) {
+    srow_add("", "NONE", NULL, "No extra save folders", SA_NOTICE, 0, 0);
+    srow_add("", "ADD A FOLDER", NULL, NULL, SA_NOTICE, 0, 0);
+  } else if (screen == SS_STATES_FOLDER) {
+    snprintf(v, sizeof v, "%s/states", library_native_data_dir());
+    srow_add("", "CURRENT FOLDER", v, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "SAME AS GAME SAVES", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "PICK A FOLDER", NULL, NULL, SA_NOTICE, 0, 0);
+  } else if (screen == SS_BACKUPS) {
+    snprintf(v, sizeof v, "%s/backups", library_native_data_dir());
+    srow_add("", "FOLDER", v, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "AUTO BACKUP", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "KEEP", "10", NULL, SA_NOTICE, 0, 1);
+    int n = library_native_backup_count(sel);
+    if (!n)
+      srow_add("BACKUPS", "NO BACKUPS YET", NULL, NULL, SA_NOTICE, 0, 0);
+    for (int i = 0; i < n && i < 12; i++)
+      srow_add("BACKUPS", library_native_backup_name(sel, i), "RESTORE", NULL, SA_RESTORE, i, 1);
+  } else if (screen == SS_COVER_ART) {
+    srow_add("", "STEAMGRIDDB", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "RETROACHIEVEMENTS", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "SYNC COVERS", NULL, NULL, SA_NOTICE, 0, 0);
+    snprintf(v, sizeof v, "%s/covers", library_native_data_dir());
+    srow_add("", "COVERS FOLDER", v, NULL, SA_NOTICE, 0, 0);
+    settings_cover_scan();
+    if (!settingsCoverN)
+      srow_add("COVERS", "NO PNG FILES IN THE COVERS FOLDER", NULL, NULL, SA_NOTICE, 0, 0);
+    for (int i = 0; i < settingsCoverN && i < 20; i++)
+      srow_add("COVERS", settingsCoverName[i], "SET COVER", NULL, SA_COVER, i, 1);
+  } else if (screen == SS_SCREENSCRAPER) {
+    srow_add("", "ACCOUNT", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "DOWNLOAD VIDEOS", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "SYNC MEDIA", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "SIGN IN", NULL, NULL, SA_NOTICE, 0, 0);
+  } else if (screen == SS_HIDDEN) {
+    int n = library_native_hidden_count();
+    if (!n)
+      srow_add("", "NONE", NULL, "No hidden games", SA_NOTICE, 0, 0);
+    for (int i = 0; i < n && i < 40; i++) {
+      char name[96];
+      library_native_hidden_name(i, name, sizeof name);
+      srow_add("HIDDEN", name, "SHOW", NULL, SA_UNHIDE, i, 1);
+    }
+    srow_add("", "SHOW ALL", NULL, NULL, SA_HIDDEN_ALL, 0, n > 0);
+  } else if (screen == SS_ACHIEVEMENTS) {
+    srow_add("", "SIGNED IN AS", "OFF", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "SIGN IN", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("NOTIFICATIONS", "ACHIEVEMENT POPUPS", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("NOTIFICATIONS", "PROGRESS POPUPS", "ON", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "HARDCORE", "OFF", NULL, SA_NOTICE, 0, 1);
+  } else if (screen == SS_CHEATS) {
+    srow_add("", "CHEATS", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "ADD CODE", NULL, NULL, SA_OPEN, SS_CHEAT_ADD, 1);
+    srow_add("", "IMPORT CODES", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("CODES", "NO CODES YET", NULL, NULL, SA_NOTICE, 0, 0);
+  } else if (screen == SS_CHEAT_ADD) {
+    const struct library_native_game *g = library_native_at(sel);
+    srow_add("", "GAME", g ? g->title : "NONE", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "CODE", "", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "NAME", "", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "ADD CODE", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "CANCEL", NULL, NULL, SA_OPEN, SS_CHEATS, 1);
+  } else if (screen == SS_LICENSES) {
+    srow_add("", "POKEDAISY", "GPL-3.0", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "mGBA", "MPL-2.0", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "SDL2 / SDL2_ttf", "Zlib", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "libnx", "ISC", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "zlib / puff", "Zlib", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "Pixel Operator / PixelSmall", "CC0", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "Atkinson Hyperlegible", "OFL-1.1", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "Full texts", "romfs:/FONT-LICENSES.txt", NULL, SA_NOTICE, 0, 0);
+  } else if (screen == SS_HELP) {
+    srow_add("", "OPEN THE MANUAL", "DOCSREADER", NULL, SA_HELP, 0, 1);
+  } else if (screen == SS_COOP_PAIR || screen == SS_COOP_JOIN) {
+    srow_add("", "PAIR CODE", "NONE", NULL, SA_NOTICE, 0, 0);
+    srow_add("", "CREATE INVITE", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "JOIN WITH CODE", NULL, NULL, SA_OPEN, SS_COOP_JOIN, 1);
+    srow_add("", "CANCEL", NULL, NULL, SA_OPEN, SS_HOME, 1);
+  } else if (screen == SS_COOP_PARTNERS) {
+    srow_add("", "NONE", NULL, "No partners paired", SA_NOTICE, 0, 0);
+    srow_add("", "PAIR", NULL, NULL, SA_OPEN, SS_COOP_PAIR, 1);
+  } else if (screen == SS_COOP_RELAY) {
+    srow_add("", "RELAY", "DEFAULT", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "RELAY ONLY", "OFF", NULL, SA_NOTICE, 0, 1);
+    srow_add("", "URL", "pokedaisy.com", NULL, SA_NOTICE, 0, 0);
+  }
+}
+
+static int settings_row_h_for(int idx) {
+  int h = main_px + 10 * u;
+  if (settingsDescriptions && settingsRows[idx].sub[0])
+    h += small_px + 2 * u;
+  return h;
+}
+static int settings_group_h(void) { return main_px + 8 * u; }
+static int settings_row_y_of(int wanted) {
+  int y = 0;
+  const char *last = "";
+  for (int i = 0; i < settingsRowN; i++) {
+    if (strcmp(last, settingsRows[i].group)) {
+      if (settingsRows[i].group[0])
+        y += settings_group_h();
+      last = settingsRows[i].group;
+    }
+    if (i == wanted)
+      return y;
+    y += settings_row_h_for(i);
+  }
+  return y;
+}
+static int settings_list_total_height(void) {
+  int y = 0;
+  const char *last = "";
+  for (int i = 0; i < settingsRowN; i++) {
+    if (strcmp(last, settingsRows[i].group)) {
+      if (settingsRows[i].group[0])
+        y += settings_group_h();
+      last = settingsRows[i].group;
+    }
+    y += settings_row_h_for(i);
+  }
+  return y;
+}
+static bool settings_visible(int idx) {
+  if (settingsGroup && settings_group_id(settingsRows[idx].group) != settingsGroup)
+    return false;
+  if (!settingsQuery[0])
+    return true;
+  char hay[320], q[64];
+  snprintf(hay, sizeof hay, "%s %s %s", settingsRows[idx].label, settingsRows[idx].value, settingsRows[idx].sub);
+  snprintf(q, sizeof q, "%s", settingsQuery);
+  for (char *p = q; *p; p++) *p = (char)tolower((unsigned char)*p);
+  for (char *p = hay; *p; p++) *p = (char)tolower((unsigned char)*p);
+  char *save = NULL;
+  for (char *w = strtok_r(q, " ", &save); w; w = strtok_r(NULL, " ", &save))
+    if (!strstr(hay, w))
+      return false;
+  return true;
+}
+
+static void settings_search_keyboard(void) {
+#ifdef __SWITCH__
+  char q[64];
+  SwkbdConfig kbd;
+  if (R_SUCCEEDED(swkbdCreate(&kbd, 0))) {
+    swkbdConfigMakePresetDefault(&kbd);
+    swkbdConfigSetType(&kbd, SwkbdType_Normal);
+    swkbdConfigSetGuideText(&kbd, "SEARCH SETTINGS");
+    swkbdConfigSetInitialText(&kbd, settingsQuery);
+    swkbdConfigSetStringLenMax(&kbd, sizeof q - 1);
+    if (R_SUCCEEDED(swkbdShow(&kbd, q, sizeof q))) {
+      snprintf(settingsQuery, sizeof settingsQuery, "%s", q);
+      settingsSel = 0;
+      settingsScroll = 0;
+    }
+    swkbdClose(&kbd);
+  }
+#endif
+}
+
+static void settings_activate(int idx) {
+  if (idx < 0 || idx >= settingsRowN)
+    return;
+  struct settings_row *r = &settingsRows[idx];
+  if (!r->enabled) {
+    sayf("%s is not available on Switch yet", r->label);
+    return;
+  }
+  switch (r->action) {
+  case SA_OPEN:
+    settings_enter(r->target);
+    break;
+  case SA_HELP:
+    settingsOpen = false;
+    helpOpen = true;
+    helpReturnSettings = true;
+    docPage = -1;
+    docSel = 2;
+    docHistN = 0;
+    docScroll = docBodyScroll = 0;
+    doc_lines_free();
+    break;
+  case SA_DARK:
+    library_native_toggle_dark();
+    break;
+  case SA_THEME:
+    library_native_theme_step(1);
+    break;
+  case SA_ASPECT:
+    library_native_aspect_step(1);
+    break;
+  case SA_DESC:
+    settingsDescriptions = !settingsDescriptions;
+    break;
+  case SA_TABS:
+    settingsTabs = !settingsTabs;
+    break;
+  case SA_HIDDEN_ALL:
+    library_native_show_hidden();
+    say("Hidden games are back");
+    break;
+  case SA_RESTORE:
+    if (library_native_restore_backup(sel, r->target))
+      say("Save restored");
+    else
+      say("Backup not restored");
+    break;
+  case SA_UNHIDE:
+    if (library_native_unhide(r->target))
+      say("Game is back in the library");
+    break;
+  case SA_COVER:
+    if (r->target >= 0 && r->target < settingsCoverN && library_native_set_cover(sel, settingsCoverPath[r->target]))
+      say("Cover set");
+    else
+      say("That image can't be a cover");
+    break;
+  default:
+    sayf("%s is not connected on Switch yet", r->label);
+    break;
+  }
+  dirty = true;
+}
+
+static void draw_settings_screens(struct pd_canvas *c) {
+  const Look *p = look();
+  settings_build();
+  if (settingsSel >= settingsRowN || !settings_visible(settingsSel)) {
+    settingsSel = 0;
+    while (settingsSel < settingsRowN && !settings_visible(settingsSel))
+      settingsSel++;
+    if (settingsSel >= settingsRowN)
+      settingsSel = 0;
+  }
+  draw_page_title(c, settings_screen_title(settingsScreen));
+  int top = page_y;
+  hitSettingsSearch[2] = 0;
+  if (settingsScreen == SS_HOME) {
+    int sh = main_px + 8 * u;
+    layered_box(c, content_x, top, content_w, sh, 3 * u, p->title_layers, p->title_widths, 2, p->title_fill);
+    icon_path(c, ICON_SEARCH, content_x + 10 * u + main_px / 2, top + sh / 2, main_px, p->muted);
+    gba_text_w(c, content_x + 10 * u + main_px + 4 * u, top + (sh - main_px) / 2,
+               settingsQuery[0] ? settingsQuery : "SEARCH SETTINGS (e.g. KEY BINDINGS)", main_px, main_sh,
+               settingsQuery[0] ? p->label : p->muted, settingsQuery[0] ? p->label_shadow : p->muted_shadow, 0,
+               content_w - 24 * u - main_px);
+    if (settingsQuery[0])
+      gba_text_w(c, content_x + content_w - 10 * u, top + (sh - main_px) / 2, "CLEAR", small_px, small_sh, p->value,
+                 p->value_shadow, 2, 16 * u);
+    hitSettingsSearch[0] = content_x;
+    hitSettingsSearch[1] = top;
+    hitSettingsSearch[2] = content_w;
+    hitSettingsSearch[3] = sh;
+    top += sh + 4 * u;
+    if (settingsTabs && !settingsQuery[0]) {
+      int tw = 0;
+      for (int i = 0; i < 9; i++)
+        tw += ui_kit_text_width(SET_GROUP_TABS[i], 1, small_px) + 8 * u + 3 * u;
+      int bw = maxi(40 * u, tw / 9);
+      for (int i = 0; i < 9 && i < 9; i++) {
+        int x = content_x + i * (bw + 3 * u);
+        bool on = settingsGroup == i;
+        pixel_round_fill(c, x, top, bw, small_px + 6 * u, 2 * u, on ? p->row_selected : p->title_fill, 255);
+        if (on)
+          focus_ring(c, x, top, bw, small_px + 6 * u, 2 * u);
+        gba_text_w(c, x + bw / 2, top + 3 * u, SET_GROUP_TABS[i], small_px, small_sh,
+                   on ? p->value : p->label, on ? p->value_shadow : p->label_shadow, 1, bw - 4 * u);
+        hitGroupTab[i][0] = x;
+        hitGroupTab[i][1] = top;
+        hitGroupTab[i][2] = bw;
+        hitGroupTab[i][3] = small_px + 6 * u;
+      }
+      top += small_px + 6 * u + 4 * u;
+    }
+  }
+  int footer_h = settingsScreen == SS_HOME ? small_px * 2 + 10 * u : 0;
+  int list_bottom = page_y + page_h - footer_h;
+  int list_h = list_bottom - top;
+  if (list_h < main_px)
+    list_h = main_px;
+  option_list_window(c, content_x, top, content_w, list_h, p->list_fill);
+  int row_x = content_x + 8 * u, row_w = content_w - 16 * u;
+  int back_h = 0;
+  if (settingsScreen != SS_HOME) {
+    back_h = small_px + 8 * u;
+    pixel_round_fill(c, row_x, top + 4 * u, row_w, back_h - 2 * u, 2 * u, p->row_selected, 255);
+    gba_text(c, row_x + 6 * u, top + 4 * u + (back_h - 2 * u - small_px) / 2, "B  BACK", small_px, small_sh, p->label,
+             p->label_shadow);
+    hitSettingBack[0] = row_x;
+    hitSettingBack[1] = top + 4 * u;
+    hitSettingBack[2] = row_w;
+    hitSettingBack[3] = back_h - 2 * u;
+  } else
+    memset(hitSettingBack, 0, sizeof hitSettingBack);
+  int content_top = top + back_h + (back_h ? 4 * u : 6 * u);
+  int content_h = list_h - back_h - (back_h ? 8 * u : 12 * u);
+  int total = settings_list_total_height();
+  int maxScroll = maxi(0, total - content_h);
+  if (settingsScroll < 0) settingsScroll = 0;
+  if (settingsScroll > maxScroll) settingsScroll = maxScroll;
+  // keep the selected row in view
+  int sy = settings_row_y_of(settingsSel);
+  if (sy < settingsScroll) settingsScroll = sy;
+  if (sy + settings_row_h_for(settingsSel) > settingsScroll + content_h)
+    settingsScroll = sy + settings_row_h_for(settingsSel) - content_h;
+  if (settingsScroll < 0) settingsScroll = 0;
+  if (settingsScroll > maxScroll) settingsScroll = maxScroll;
+  pd_clip(c, row_x, content_top, row_w, content_h);
+  int y = content_top - settingsScroll;
+  const char *last = "";
+  hitSettingN = 0;
+  for (int i = 0; i < settingsRowN; i++) {
+    if (!settings_visible(i))
+      continue;
+    if (strcmp(last, settingsRows[i].group)) {
+      if (settingsRows[i].group[0]) {
+        gba_text(c, row_x + 4 * u, y + 2 * u, settingsRows[i].group, main_px, main_sh, p->value, p->value_shadow);
+        y += settings_group_h();
+      }
+      last = settingsRows[i].group;
+    }
+    int rh = settings_row_h_for(i);
+    bool lit = i == settingsSel;
+    if (lit)
+      pixel_round_fill(c, row_x + 2 * u, y, row_w - 4 * u, rh - 2 * u, 2 * u, p->row_selected, 255);
+    gba_text_w(c, row_x + 8 * u, y + 4 * u, settingsRows[i].label, main_px, main_sh,
+               settingsRows[i].enabled ? p->label : p->muted,
+               settingsRows[i].enabled ? p->label_shadow : p->muted_shadow, 0, row_w * 58 / 100 - 8 * u);
+    if (settingsRows[i].value[0])
+      gba_text_w(c, row_x + row_w * 60 / 100, y + 4 * u, settingsRows[i].value, small_px, small_sh,
+                 settingsRows[i].enabled ? p->value : p->muted,
+                 settingsRows[i].enabled ? p->value_shadow : p->muted_shadow, 0, row_w * 38 / 100 - 8 * u);
+    if (settingsDescriptions && settingsRows[i].sub[0])
+      gba_text_w(c, row_x + 8 * u, y + 4 * u + main_px + 2 * u, settingsRows[i].sub, small_px, small_sh, p->muted,
+                 p->muted_shadow, 0, row_w - 24 * u);
+    if (settingsRows[i].action == SA_OPEN || settingsRows[i].action == SA_HELP) {
+      int cx = row_x + row_w - 8 * u, cy = y + rh / 2;
+      ui_kit_fill_tri(c, cx, cy - 3 * u, cx, cy + 3 * u, cx + 4 * u, cy, p->value, 255);
+    }
+    if (y + rh >= content_top && y < content_top + content_h && hitSettingN < 64) {
+      hitSetting[hitSettingN][0] = i;
+      hitSetting[hitSettingN][1] = y;
+      hitSettingN++;
+    }
+    y += rh;
+  }
+  pd_unclip(c);
+  if (settingsScreen == SS_HOME && footer_h) {
+    int fy = page_y + page_h - footer_h + 2 * u;
+    option_list_window(c, content_x, fy, content_w, footer_h - 2 * u, p->list_fill);
+    char ver[96];
+    snprintf(ver, sizeof ver, "POKEDAISY %s  -  by Lidor Itzhari (@lidor30)", "1.6.2.2");
+    gba_text_w(c, content_x + 8 * u, fy + 3 * u, ver, small_px, small_sh, p->label, p->label_shadow, 0,
+               content_w - 16 * u);
+    gba_text_w(c, content_x + 8 * u, fy + 3 * u + small_px + 2 * u, "Buy me a coffee   Discord   pokedaisy.com",
+               small_px, small_sh, p->value, p->value_shadow, 0, content_w - 16 * u);
+    hitFooter[0] = content_x;
+    hitFooter[1] = fy;
+    hitFooter[2] = content_w;
+    hitFooter[3] = footer_h;
+  } else
+    memset(hitFooter, 0, sizeof hitFooter);
+}
+
+
 static int tools_cols(void) {
   int gap = 8 * u;
   int cols = (content_w + gap) / (dpix(300) + gap);
@@ -2293,6 +2920,13 @@ static void doc_back(void) {
     dirty = true;
   } else {
     helpOpen = false;
+    if (helpReturnSettings) {
+      helpReturnSettings = false;
+      settingsOpen = true;
+      settings_enter(SS_HOME);
+      railSel = 2;
+      focus = 4;
+    }
     dirty = true;
   }
 }
@@ -2445,17 +3079,45 @@ static void draw_docs(struct pd_canvas *c) {
     memset(hitDocsNext, 0, sizeof hitDocsNext);
 }
 
+static void draw_info_row(struct pd_canvas *c, int x, int y, int w, const char *label, const char *value) {
+  const Look *p = look();
+  gba_text(c, x + 8 * u, y, label, small_px, small_sh, p->muted, p->muted_shadow);
+  gba_text_w(c, x + w * 38 / 100, y, value, small_px, small_sh, p->label, p->label_shadow, 0, w * 58 / 100);
+}
 static void draw_info(struct pd_canvas *c) {
   const struct library_native_game *g = library_native_at(sel);
   if (!g)
     return;
-  int w = 520 * u, h = main_px + 12 * u + 4 * (small_px + 6 * u) + 12 * u;
+  media_info_load(g);
+  static const char *const fmt[5] = {"GAME BOY", "GAME BOY COLOR", "GAME BOY ADVANCE", "NINTENDO DS", "ROM HACK"};
+  char played[32];
+  format_played(g->played, played, sizeof played);
+  const char *sup = g->support == 3 ? "BLOCKED" : g->support == 2 ? "NOT SUPPORTED" : g->support == 1 ? "PARTIALLY SUPPORTED" : "FULL";
+  int w = mini(dpix(620), W - 32 * u);
+  int rows = 6 + (mediaReleased[0] ? 1 : 0) + (mediaDeveloper[0] ? 1 : 0) + (mediaPublisher[0] ? 1 : 0) +
+             (mediaGenre[0] ? 1 : 0) + (mediaPlayers[0] ? 1 : 0) + (mediaRating[0] ? 1 : 0) + 1;
+  int rh = small_px + 6 * u;
+  int h = main_px + 12 * u + rows * rh + 14 * u;
   overlay_window(c, w, h, "GAME INFO");
   int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
-  gba_text(c, x + 8 * u, y, g->title, main_px, main_sh, look()->label, look()->label_shadow);
-  gba_text(c, x + 8 * u, y + main_px + 4 * u, g->path, small_px, small_sh, look()->muted, look()->muted_shadow);
-  gba_text(c, x + 8 * u, y + main_px + small_px + 8 * u, g->favorite ? "FAVORITE" : "", small_px, small_sh,
-           look()->favorite, look()->value_shadow);
+  const Look *p = look();
+  gba_text_w(c, x + 8 * u, y, g->title, main_px, main_sh, p->label, p->label_shadow, 0, w - 16 * u);
+  y += main_px + 6 * u;
+  int n = 0;
+  draw_info_row(c, x, y + (n++) * rh, w, "FILE", g->file);
+  draw_info_row(c, x, y + (n++) * rh, w, "FORMAT", fmt[g->category >= 0 && g->category < 5 ? g->category : 0]);
+  draw_info_row(c, x, y + (n++) * rh, w, "SUPPORT", sup);
+  draw_info_row(c, x, y + (n++) * rh, w, "LAST PLAYED", played[0] ? played : "NEVER");
+  draw_info_row(c, x, y + (n++) * rh, w, "SAVE", g->hasSave ? "YES" : "NONE");
+  draw_info_row(c, x, y + (n++) * rh, w, "FAVORITE", g->favorite ? "YES" : "NO");
+  if (mediaReleased[0]) draw_info_row(c, x, y + (n++) * rh, w, "RELEASED", mediaReleased);
+  if (mediaDeveloper[0]) draw_info_row(c, x, y + (n++) * rh, w, "DEVELOPER", mediaDeveloper);
+  if (mediaPublisher[0]) draw_info_row(c, x, y + (n++) * rh, w, "PUBLISHER", mediaPublisher);
+  if (mediaGenre[0]) draw_info_row(c, x, y + (n++) * rh, w, "GENRE", mediaGenre);
+  if (mediaPlayers[0]) draw_info_row(c, x, y + (n++) * rh, w, "PLAYERS", mediaPlayers);
+  if (mediaRating[0]) draw_info_row(c, x, y + (n++) * rh, w, "RATING", mediaRating);
+  draw_info_row(c, x, y + (n++) * rh, w, "PATH", g->path);
+  (void)p;
 }
 
 /* ---- draw ---- */
@@ -2487,8 +3149,7 @@ static void draw_frame(struct pd_canvas *c) {
     hitPillN = hitCardN = 0;
     memset(hitLegend, 0, sizeof hitLegend);
   } else if (settingsOpen) {
-    draw_page_title(c, "SETTINGS");
-    draw_settings(c);
+    draw_settings_screens(c);
     hitPillN = hitCardN = 0;
     memset(hitLegend, 0, sizeof hitLegend);
   } else if (toolsOpen) {
@@ -2575,6 +3236,7 @@ static void header_action(int i) {
   else if (i == 4) { library_native_refresh(); say("Refreshing library."); }
   else {
     helpOpen = true;
+    helpReturnSettings = false;
     docPage = -1;
     docHistN = 0;
     docSel = 2;
@@ -2595,6 +3257,19 @@ static void menu_action(void) {
     break;
   case GM_INFO:
     infoOpen = true;
+    break;
+  case GM_REPLACE:
+  case GM_SET_COVER:
+    menuOpen = false;
+    settingsOpen = true;
+    toolsOpen = false;
+    settings_enter(SS_COVER_ART);
+    focus = 4;
+    railSel = 2;
+    dirty = true;
+    return;
+  case GM_RESET_COVER:
+    say(library_native_reset_cover(sel) ? "Cover reset" : "No cover to reset");
     break;
   case GM_RENAME:
 #ifdef __SWITCH__
@@ -2650,7 +3325,7 @@ void library_android_keys(unsigned down) {
       toolsOpen = false;
       railSel = 2;
       focus = 4;
-      settingsSel = settings_first();
+      settings_enter(SS_HOME);
       dirty = true;
     } else if (down & (LIB_LEFT | LIB_RIGHT)) {
       int n = library_native_count();
@@ -2765,22 +3440,37 @@ void library_android_keys(unsigned down) {
   }
   if (settingsOpen) {
     focus = 4;
+    settings_build();
+    if (settingsSel < 0 || settingsSel >= settingsRowN)
+      settingsSel = 0;
     if (down & LIB_B) {
-      settingsOpen = false;
-      railSel = 0;
-      focus = 3;
-    } else if (down & LIB_UP) {
-      int first = settings_first();
-      if (settingsSel == first) { focus = 3; railSel = 2; }
-      else settingsSel = settings_move(settingsSel, -1);
-    } else if (down & LIB_DOWN) {
-      settingsSel = settings_move(settingsSel, 1);
+      if (settingsScreen != SS_HOME) {
+        settings_enter(SS_HOME);
+      } else {
+        settingsOpen = false;
+        railSel = 0;
+        focus = 3;
+      }
+    } else if (down & (LIB_UP | LIB_DOWN)) {
+      int dir = (down & LIB_UP) ? -1 : 1;
+      int at = settingsSel;
+      for (int i = 0; i < settingsRowN; i++) {
+        at += dir;
+        if (at < 0) at = settingsRowN - 1;
+        if (at >= settingsRowN) at = 0;
+        if (settings_visible(at)) {
+          settingsSel = at;
+          break;
+        }
+      }
     } else if (down & LIB_LEFT) {
-      if (library_native_setting_steppable(settingsSel)) library_native_setting_step(settingsSel, -1);
+      if (settingsRows[settingsSel].action == SA_ASPECT) library_native_aspect_step(-1);
+      else if (settingsRows[settingsSel].action == SA_THEME) library_native_theme_step(-1);
     } else if (down & LIB_RIGHT) {
-      if (library_native_setting_steppable(settingsSel)) library_native_setting_step(settingsSel, 1);
+      if (settingsRows[settingsSel].action == SA_ASPECT) library_native_aspect_step(1);
+      else if (settingsRows[settingsSel].action == SA_THEME) library_native_theme_step(1);
     } else if (down & LIB_A) {
-      if (library_native_setting_steppable(settingsSel)) library_native_setting_step(settingsSel, 1);
+      settings_activate(settingsSel);
     }
     dirty = true;
     return;
@@ -2811,7 +3501,7 @@ void library_android_keys(unsigned down) {
     toolsOpen = false;
     railSel = 2;
     focus = 4;
-    settingsSel = settings_first();
+    settings_enter(SS_HOME);
     dirty = true;
     return;
   }
@@ -2841,7 +3531,7 @@ void library_android_keys(unsigned down) {
         settingsOpen = true;
         toolsOpen = false;
         focus = 4;
-        settingsSel = settings_first();
+        settings_enter(SS_HOME);
         settingsScroll = 0;
       }
       dirty = true;
@@ -3016,7 +3706,7 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
         settingsOpen = true;
         toolsOpen = false;
         focus = 4;
-        settingsSel = settings_first();
+        settings_enter(SS_HOME);
         settingsScroll = 0;
       }
       dirty = true;
@@ -3036,18 +3726,39 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     return;
   }
   if (settingsOpen) {
-    if (x < content_x || x >= content_x + content_w || y < page_y + 4 * u || y >= page_y + page_h - 4 * u)
+    settings_build();
+    if (settingsScreen == SS_HOME && hitSettingsSearch[2] && in_rect(x, y, hitSettingsSearch)) {
+      if (x >= hitSettingsSearch[0] + hitSettingsSearch[2] - 20 * u && settingsQuery[0]) {
+        settingsQuery[0] = 0;
+        settingsSel = 0;
+        settingsScroll = 0;
+      } else
+        settings_search_keyboard();
+      dirty = true;
       return;
+    }
+    if (settingsScreen == SS_HOME && settingsTabs && !settingsQuery[0]) {
+      for (int i = 0; i < 9; i++)
+        if (in_rect(x, y, hitGroupTab[i])) {
+          settingsGroup = i;
+          settingsSel = 0;
+          settingsScroll = 0;
+          dirty = true;
+          return;
+        }
+    }
+    if (hitSettingBack[2] && in_rect(x, y, hitSettingBack)) {
+      settings_enter(SS_HOME);
+      return;
+    }
     for (int k = 0; k < hitSettingN; k++)
-      if (y >= hitSetting[k][1] && y < hitSetting[k][1] + setting_row_h) {
-        int row = hitSetting[k][0];
-        settingsSel = row;
-        focus = 4;
-        if (library_native_setting_steppable(row))
-          library_native_setting_step(row, 1);
-        dirty = true;
+      if (y >= hitSetting[k][1] && y < hitSetting[k][1] + settings_row_h_for(hitSetting[k][0])) {
+        settingsSel = hitSetting[k][0];
+        settings_activate(settingsSel);
         return;
       }
+    if (hitFooter[2] && in_rect(x, y, hitFooter))
+      say("pokedaisy.com / Discord / Buy me a coffee");
     return;
   }
   if (restoreOpen) {
@@ -3121,7 +3832,7 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
         toolsOpen = false;
         railSel = 2;
         focus = 4;
-        settingsSel = settings_first();
+        settings_enter(SS_HOME);
         settingsScroll = 0;
         dirty = true;
         return;

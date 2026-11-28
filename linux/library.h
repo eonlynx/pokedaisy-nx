@@ -136,6 +136,14 @@ const char *library_native_backup_name(int i, int idx);
 bool library_native_restore_backup(int i, int idx);
 int library_native_hidden_count(void);
 void library_native_show_hidden(void);
+int library_native_hidden_name(int idx, char *out, int out_len);
+bool library_native_unhide(int idx);
+bool library_native_set_cover(int i, const char *path);
+bool library_native_reset_cover(int i);
+const char *library_native_theme_name(void);
+void library_native_theme_step(int dir);
+const char *library_native_aspect_name(void);
+void library_native_aspect_step(int dir);
 const char *library_native_notice(void);
 unsigned library_native_notice_until(void);
 

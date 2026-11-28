@@ -151,6 +151,22 @@ interactive; blocked actions show a clean Android/neutral notice.
 
 ## 5. Phase 4 - full SETTINGS visual parity
 
+**Status: Phase 4 launcher settings landed.** `library_android.c` now has the
+28 Android `Screen` values and the explicit Android return path: HOME, SPEED,
+DISPLAY, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS,
+FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, BACKUPS,
+COVER_ART, SCREENSCRAPER, HIDDEN, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES,
+HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS and COOP_RELAY. HOME has the two
+look rows, the eight Android groups, ~60 labelled rows, its own search field
+(the group tabs hide while filtering), group tabs and the AboutFooter.
+BACKUPS lists real files and restores, HIDDEN lists/unhides, COVER ART reads
+`covers/*.png` and applies/reset covers, FOLDERS shows the real paths, and HELP
+opens the DocsReader. SPEED, DISPLAY, HOTKEYS, CONTROLS, SHADERS, HUD, QUICK
+MENU, TOUCH, OVERLAYS, ScreenScraper, RetroAchievements, CHEATS and CO-OP draw
+their Android rows; values whose engine is not linked show the clean blocked
+notice. The game menu now also opens INFO, RENAME (`Swkbd`), SET/REPLACE COVER
+and RESTORE BACKUP.
+
 Tasks:
 
 - HOME: look rows, FF/SPEED, SOUND, SCREEN, LIBRARY, ONLINE, CONTROLS, APP,
