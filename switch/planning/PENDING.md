@@ -16,7 +16,7 @@ Open spikes and unanswered questions are tracked in
 
 Sizes: **S** / **M** / **L** / **XL**.
 
-## 100% parity plan (current block: Phase 5 Companion landed)
+## 100% parity plan (current block: Phase 6 Quick Menu/HUD landed)
 
 The exhaustive audit is in [AUDIT_100.md](AUDIT_100.md),
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
@@ -29,11 +29,10 @@ pre-rendered TOOLS cards), Phase 2A (full header with ADD, ADD GAMES,
 fling), Phase 2B (one-screen media page on X) and the Phase 3 launcher pieces
 (SORT BY selector, Search dialog/strip with live accent-insensitive filtering,
 offline DocsReader, exact pills/focus, blocked notices) are built in
-`dist/PokeDaisy-NX-android-classic-4.nro` (SHA-256
-`AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C`).
-Phase 5 adds the Android Companion shell, dynamic 10-tab bar + MORE + gear,
-the 10 tabs through `pd_ui`/`pd_snapshot`, and the 15 Companion settings
-pages.
+`dist/PokeDaisy-NX-android-classic-5.nro` (SHA-256
+`B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E`).
+Phase 6 adds the native RING/GRID Quick Menu with the 15 actions, the
+window-resolution HUD/status bar and the basic touch pad.
 
 Order:
 
@@ -52,8 +51,9 @@ Order:
 5. **P1 Companion - Phase 5 landed**: Android shell, dynamic tab bar/MORE,
    all 10 tabs and 15 settings pages. Open: item action bridge, popups,
    achievements backend and hardware validation.
-6. **P1 Quick Menu/HUD/touch**: RING/GRID, 15 actions, HUD parts/layouts/
-   looks/sizes, status bar/battle panels, touch editor.
+6. **P1 Quick Menu/HUD/touch - Phase 6 landed**: RING/GRID + 15 actions,
+   native HUD/status bar and D-pad/A/B touch pad. Open: MOVE_ADVICE/battle
+   panels, OFF/GAME/COMPANION status selector, touch presets/editor.
 7. **P2 backends**: cheats, save editor/trade/Pal Park/Transfer/Collection,
    Link Play, achievements, DS, co-op, ROM patch/import, shaders/overlays,
    themes/fonts/language, setup, media/network.

@@ -219,6 +219,17 @@ D-pad, touch, drag, long-press and back match Android.
 
 ## 7. Phase 6 - Quick Menu, HUD and touch
 
+**Status: Phase 6 native layer landed.** `pause_ui.c` is now the Android
+Quick Menu geometry: RING and GRID from `settings.quickGrid`, the 15
+`QuickMenu.kt` actions in order (core-backed actions run through
+`pd_core_quick_activate`; HEAL/ROD/TURBO/TOUCH and the FLY/REPEL submenus show
+clean blocked states), touch tiles/outside-close and D-pad/A/B. `hud_ui.c`
+draws a native window-resolution overlay (no 256x192/320x240 upscale) with the
+8 parts, 4 layouts, 4 looks and 3 sizes, touch targets/popups and the status
+bar (game/place/money/clock and the Switch battery). The touch pad overlays a
+D-pad/A/B and injects those keys into the core input. The full Android
+MOVE_ADVICE/battle panels and the touch-controls editor remain open.
+
 - QuickMenu RING/GRID, 15 actions, blocked reasons, fly/repel/heal submenus,
   open/close animation, L3 hotkey, touch.
 - HUD: 8 parts, 4 layouts, 4 looks, 3 sizes, status bar, performance overlay,

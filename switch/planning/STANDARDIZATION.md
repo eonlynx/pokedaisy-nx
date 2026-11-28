@@ -54,17 +54,16 @@ touch are equal.
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
 [PARITY_GAPS.md](PARITY_GAPS.md).
 
-## 0.2 Current implementation status (Phase 5)
+## 0.2 Current implementation status (Phase 6)
 
-Built in `dist/PokeDaisy-NX-android-classic-4.nro` (SHA-256
-`AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C`,
-0 undefined symbols): the Android Companion shell (879x634 / 1317x950,
-real alpha), dynamic 10-tab bar with max 5 + MORE + gear, BATTLE in combat,
-PARTY native, the other tabs through real `pd_ui`/`pd_snapshot` content and
-15 Companion settings pages. ACHIEVEMENTS shows its blocked state; bag
-USE/GIVE, popups, Quick Menu/HUD/touch and the remaining backends are open.
-Earlier `classic-3` (`1FBFA0D1...`), `classic-2` (`02161206...`) and
-`classic-1` (`6156C45A...`) remain as references.
+Built in `dist/PokeDaisy-NX-android-classic-5.nro` (SHA-256
+`B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E`,
+0 undefined symbols): native Quick Menu RING/GRID with the 15 Android actions
+and submenus, a window-resolution HUD/status bar with real Switch battery, and
+a D-pad/A/B touch pad that injects joypad bits. Earlier `classic-4`
+(`AD9F2456...`), `classic-3` (`1FBFA0D1...`), `classic-2` (`02161206...`) and
+`classic-1` (`6156C45A...`) remain as references. MOVE_ADVICE/battle panels,
+status-bar OFF/GAME/COMPANION and the touch editor are open.
 ## 1. Module inventory and current incompatibilities
 
 | Module | Role today | Problem / risk |

@@ -121,6 +121,24 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
 - [ ] Host action bridge for bag USE/GIVE, item toasts/tips/popups, Quick Menu
   RING/GRID, HUD/status bar/touch editor and hardware validation.
 
+## In-game - Phase 6 (Quick Menu, HUD, status bar, touch pad)
+
+- [x] Quick Menu replaces the provisional pause list: RING/GRID, 55% dim,
+  the 15 Android actions in `QuickMenu.kt` order, blocked reasons, FLY/REPEL/
+  HEAL submenus, touch tiles/outside-close, D-pad/A/B.
+- [x] Native HUD overlay at window resolution (`hud_ui.c`, no 256x192
+  upscale): 8 parts, 4 layouts, 4 looks, 3 sizes, map/bag/wild/summary popups
+  and touch targets.
+- [x] Native status bar: game/place/money/clock and real Switch battery via
+  `psmGetBatteryChargePercentage`.
+- [x] Native touch pad (D-pad/A/B) over the game, injecting RETRO joypad bits
+  into the core input; no more duplicate core HUD while the native HUD is on.
+- [x] Build: `dist/PokeDaisy-NX-android-classic-5.nro`, 15,728,000 bytes,
+  SHA-256 `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E`,
+  0 undefined symbols. Protected NROs untouched (`classic-4` stays `AD9F2456...`).
+- [ ] Full MOVE_ADVICE/battle HUD panels, status-bar OFF/GAME/COMPANION,
+  performance overlay and touch-controls preset/editor; hardware validation.
+
 ## Port foundation
 
 - [x] Single NRO with the mGBA libretro core linked statically

@@ -40,6 +40,7 @@ add_executable(pokedaisy-switch
   ui/companion_ui.c
   ui/companion_party.c
   ui/companion_settings.c
+  ui/hud_ui.c
   ui/input.c)
 target_include_directories(pokedaisy-switch PRIVATE
   ../linux

@@ -43,6 +43,7 @@
 #include "library_android.h"
 #include "pause_ui.h"
 #include "companion_ui.h"
+#include "hud_ui.h"
 #include "input.h"
 #include "pd_core_ui.h"
 #include "switch_host.h"
@@ -1769,7 +1770,7 @@ static void present_game(const struct pd_menu *menu) {
   }
   // The core's field HUD, from its own 256 x 192 picture: the frame's canvas is scaled to the window, and at a ZOOM step a
   // HUD blended into the canvas would be resampled with the picture. Drawn here it keeps the window's pixels at every step.
-  if (hudActive && hudMsg.pixels && hudMsg.src_w > 0 && hudMsg.src_h > 0 && frameW > 0 && frameH > 0) {
+  if (!hud_ui_available() && hudActive && hudMsg.pixels && hudMsg.src_w > 0 && hudMsg.src_h > 0 && frameW > 0 && frameH > 0) {
     if (!hudTexture || hudTexW != hudMsg.src_w || hudTexH != hudMsg.src_h) {
       if (hudTexture)
         SDL_DestroyTexture(hudTexture);
@@ -1831,6 +1832,8 @@ static void present_game(const struct pd_menu *menu) {
     companion_ui_present(renderer, ow, oh);
   else if (pause_ui_active())
     pause_ui_present(renderer, ow, oh);
+  else if (!menu)
+    hud_ui_present(renderer, ow, oh, frameRect);
 #endif
   SDL_RenderPresent(renderer);
   presentMs += (double)(SDL_GetPerformanceCounter() - t) * 1000.0 / SDL_GetPerformanceFrequency();
@@ -3099,11 +3102,22 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
     ffSpeedNow = runs;
     rewindingNow = rewinding;
     audioKeepEvery = (unsigned)runs;
+    // The native HUD/status bar: a tap on a target is the HUD's, not the game's/DS stylus.
+    if (click && !menuOpen && !pause_ui_active() && !companion_ui_active() &&
+        hud_ui_pointer(mouseWindowX, mouseWindowY, true)) {
+      ui_input_claim();
+      pointerHeld = false;
+      pointerPulse = 0;
+    }
     // The mouse as the app's touch screen: a press lasts a frame at least, so a quick click still taps.
     pointerDown = pointerHeld || pointerPulse > 0;
     if (pointerPulse > 0)
       pointerPulse--;
     gameKeys = joypad((held & ~hotkeyMask & ~((1u << MENU) | (1u << FFKEY) | (1u << RWKEY))) | modifierPulse);
+#ifdef POCKET_NATIVE_UI
+    if (!pause_ui_active() && !companion_ui_active())
+      gameKeys |= hud_ui_virtual_keys();
+#endif
 #ifdef POCKET_NATIVE_UI
     if (pause_ui_active() || pauseWasActive || companion_ui_active() || companionWasActive) {
       gameKeys = 0;

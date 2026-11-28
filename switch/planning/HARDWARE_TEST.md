@@ -3,15 +3,16 @@
 Checklist for the physical Switch. The goal is to turn "it builds" into "it
 works" and to keep a record of every failure.
 
-> Current NRO: dist/PokeDaisy-NX-android-classic-4.nro, SHA-256
-> AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C. The
-> Phase 5 Companion checks below are new; items marked pending still apply.
+> Current NRO: dist/PokeDaisy-NX-android-classic-5.nro, SHA-256
+> B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E. The
+> Phase 6 Quick Menu/HUD checks below are new; items marked pending still apply.
 
 ## NROs
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-android-classic-4.nro` | Phase 5: Companion shell, 10 tabs, 15 settings pages | `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C` |
+| `dist/PokeDaisy-NX-android-classic-5.nro` | Phase 6: native Quick Menu, HUD/status bar, touch pad | `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E` |
+| `dist/PokeDaisy-NX-android-classic-4.nro` | Phase 5: Companion shell, 10 tabs, 15 settings pages (protected) | `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C` |
 | `dist/PokeDaisy-NX-android-classic-3.nro` | Phase 4: 28 SETTINGS screens, HOME search/tabs/footer, game subdialogs (protected) | `1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C` |
 | `dist/PokeDaisy-NX-android-classic-2.nro` | Phase 2B/3: media page, search, sort, DocsReader, pills/focus (protected) | `02161206952BEA0C080682123A5A332E69219279868428471129AC1D35E6818C` |
 | `dist/PokeDaisy-NX-android-classic-1.nro` | Phase 1/2A: atlas, panel/tool caches, full header/menu (protected) | `6156C45A41BB680E427F7B332DFD3388FD9EDF8F47360AD7829B53ED52A93787` |
@@ -141,6 +142,25 @@ sdmc:/switch/pokedaisy/pokedaisy.nro
 - [ ] Real settings changed in those pages (DARK MODE, THEME, FILTER, HUD,
   QUICK MENU, FF, CHEATS, TWEAKS) persist and apply after closing.
 - [ ] Touch drag scrolls each list; no accidental activation after a drag.
+
+## 1.4 Phase 6 Quick Menu/HUD checks
+
+- [ ] L3 opens the Quick Menu at the window's resolution; outside tap closes.
+- [ ] `QUICK MENU > STYLE` selects RING and GRID; each layout shows the 15
+  actions (PC, HEAL, FLY, TAKE OFF, FLASH, REPEL, BIKE, ROD, WILD, SAVE STATE,
+  LOAD STATE, FF, TURBO A, TOUCH SCREEN, COMPANION).
+- [ ] D-pad/A/B and touch work; blocked tiles are dimmed and show their reason.
+- [ ] FLY/REPEL/HEAL open their submenu; B backs out; unavailable destinations
+  show a clean notice.
+- [ ] HUD appears over the game without a 256x192/320x240 upscale: PARTY, MAP,
+  BALLS, REPEL, PC, BAG, WILD; test all four layouts and four looks and three
+  sizes from Companion SETTINGS.
+- [ ] Tap MAP/BAG/WILD/party slot opens the native popup; tap outside closes.
+- [ ] Status bar shows game/place/money/clock and the Switch battery; unplug
+  and replug the charger to see the value change.
+- [ ] Touch pad D-pad/A/B over the game drives the core; no double tap and no
+  stuck button.
+- [ ] GB/GBC/GBA still boot and play with the native HUD on.
 
 ## 2. `Swkbd`
 

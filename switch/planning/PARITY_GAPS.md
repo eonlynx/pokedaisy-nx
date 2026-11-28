@@ -283,13 +283,13 @@ the launcher-side info/rename/delete/backup/help subsets.
 | ACHIEVEMENTS | `AchievementsScreen.kt` | BLOCKED: clean empty state (no rcheevos backend) |
 | Tab availability/labels | 3DS: PARTY/ITEMS/STATES only; unsupported: SETTINGS/ACHIEVEMENTS/MORE; ITEMS becomes CUBE/INVENTORY/POCKETS/PACK/ITEM/BAG, ACHIEVEMENTS becomes CHEEVOS | DONE for the Android labels; user-configurable bar |
 | Companion SETTINGS pages | `CompanionSettingsScreen.kt` (HOME, TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS, PARTNERS, HELP) | DONE structure: 15 pages; real `pd_settings` rows connected; blocked rows show N/A |
-| Quick Menu RING/GRID | `QuickMenu.kt`; RING circular wheel, GRID balanced rows; 55% scrim; 300/220 ms open/close; L3 | LEGACY pause list (next block) |
-| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | PARTIAL core/legacy (next block) |
-| HUD parts | PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE | LEGACY 320x240 core HUD (next block) |
-| HUD layouts/looks/sizes | CORNERS/CORNERS 2/RAILS/DOCK; GAME/GLASS/WHITE GLASS/WINDOW; SMALL/NORMAL/LARGE | LEGACY/partial (next block) |
-| Status bar/performance | `GameStatusBar.kt` (OFF/GAME/COMPANION), `PerformanceOverlay.kt` | MISSING (next block) |
+| Quick Menu RING/GRID | `QuickMenu.kt`; RING circular wheel, GRID balanced rows; 55% scrim; 300/220 ms open/close; L3 | DONE native geometry: RING/GRID, 55% scrim, 15 tiles, touch/outside-close and D-pad/A/B |
+| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | DONE 15 rows; core actions execute; HEAL/ROD/TURBO/TOUCH and FLY/REPEL submenus show clean blocked states |
+| HUD parts | PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE | PARTIAL native: PARTY/MAP/BALLS/REPEL/PC/BAG/WILD; MOVE_ADVICE placeholder |
+| HUD layouts/looks/sizes | CORNERS/CORNERS 2/RAILS/DOCK; GAME/GLASS/WHITE GLASS/WINDOW; SMALL/NORMAL/LARGE | DONE layout/look/size selection at window resolution; MOVE_ADVICE/battle panels partial |
+| Status bar/performance | `GameStatusBar.kt` (OFF/GAME/COMPANION), `PerformanceOverlay.kt` | PARTIAL: native game/place/money/clock/battery bar; OFF/GAME/COMPANION selector and performance overlay open |
 | Battle buttons/controls | `BattleButtons.kt`, `BattleControls*.kt` | PARTIAL: real `pd_ui` battle tab scaled into the shell |
-| Touch controls/editor | `TouchControls*.kt` | ANDROID-ONLY phone pad; 15-page rows present, editor blocked |
+| Touch controls/editor | `TouchControls*.kt` | PARTIAL: native D-pad/A/B overlay injects keys; presets/looks/editor blocked |
 
 ## 7. Feature/engine matrix
 
