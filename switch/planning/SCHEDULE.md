@@ -6,9 +6,10 @@ block assumes the previous one.
 Sizes: **S** (one session), **M** (2–4 sessions), **L** (1–2 weeks), **XL**
 (several weeks / external dependency).
 
-Current position: **1 (native hardening)**, **3 (Companion 4A)**, and
-**4 (Companion 4B)** are implemented, and the **pre-4C audit** is complete.
-Hardware test of 0/1/2b/3/4 is pending. Next code block: **5 (Companion 4C)**.
+Current position: **1 (native hardening)**, **3 (Companion 4A)**,
+**4 (Companion 4B)**, and **5 (Companion 4C)** are implemented, and the
+**pre-4C audit** is complete. Hardware test of 0/1/2b/3/4/5 is pending.
+Next code block: **5b (Companion 4C.1, Android Quick Menu)**.
 
 ## Recommended order
 

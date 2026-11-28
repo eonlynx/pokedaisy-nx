@@ -139,12 +139,12 @@ Android reference: `CompanionScreen.kt`, `SidePanel.kt`, `QuickMenu.kt`,
 
 | Android feature | Switch now | Target |
 |---|---|---|
-| Floating Companion window over the game, dimmed backdrop, X/close | Core 320x240 Companion scaled; native pause opens it as a bridge | 4C |
-| Side panel alternative (`companionWindow = false`) | Not implemented | Optional after 4C; floating window is the approved 4C target |
-| Tabs: PARTY, BAG, MAP, GUIDE, DEX, BATTLE, SETTINGS, CARD, STATES, BOXES, NUZLOCKE, ACHIEVEMENTS | Core has the tabs; native presentation only starts in 4C | 4C-4E |
-| Max 5 tabs + gear, MORE, L/R | Core has tab bar logic; native UI pending | 4C |
-| Transitions, shoulder hints, toasts | Pending | 4F |
-| Touch and controller | Native pause supports both; Companion native pending | 4C |
+| Floating Companion window over the game, dimmed backdrop, X/close | **Done in 4C**: `switch/ui/companion_ui.c` at 720p/1080p | Keep |
+| Side panel alternative (`companionWindow = false`) | Not implemented | Optional later; floating window is the 4C target |
+| Tabs: PARTY, BAG, MAP, GUIDE, DEX, BATTLE, SETTINGS, CARD, STATES, BOXES, NUZLOCKE, ACHIEVEMENTS | **PARTY and SETTINGS native in 4C**; other tabs still core-only | 4D-4E |
+| Max 5 tabs + gear, MORE, L/R | 4C shows PARTY + SETTINGS and L/R; MORE hidden until more native tabs exist | 4D-4E |
+| Transitions, shoulder hints, toasts | L/R hints in 4C; transitions pending | 4F |
+| Touch and controller | Done in 4C: D-pad/stick, A/B, L/R, HID touch, B/X/outside close | Keep |
 
 ### 4.2 Quick Menu
 
@@ -152,11 +152,11 @@ Android reference: `QuickMenu.kt`, `QuickMenuSettings.kt`.
 
 | Android feature | Switch now | Target |
 |---|---|---|
-| QUICK MENU on a held button (L3 default) | Native `L3` pause list, not Android's Quick Menu | 4C/4F: replace or wrap in Android RING/GRID |
-| RING layout, left stick aims | Missing; native list uses D-pad | 4C/4F |
-| GRID layout, D-pad steps | Native list is grid-like but not Android's tile grid | 4C/4F |
-| Style choice persisted (`quickGrid`) | Core setting exists, native UI not exposed | 4C |
-| Configurable action list and order | Core order fixed; Android persists choices | 4C |
+| QUICK MENU on a held button (L3 default) | Native `L3` pause list, not Android's Quick Menu | 4C.1: replace with Android RING/GRID |
+| RING layout, left stick aims | Missing; native list uses D-pad | 4C.1 |
+| GRID layout, D-pad steps | Native list is grid-like but not Android's tile grid | 4C.1 |
+| Style choice persisted (`quickGrid`) | Exposed in 4C SETTINGS; the native Quick Menu still uses the list | 4C.1 |
+| Configurable action list and order | Core order fixed; Android persists choices | 4C.1 |
 | PC | Done in native pause | Keep |
 | HEAL (Pokémon Center, whole party, jingle) | Missing; only item-based `PD_FIELD_HEAL` exists | Field-actions pass |
 | FLY (classic) | Done in native pause | Keep |
@@ -202,9 +202,9 @@ Android reference: `QuickMenu.kt`, `QuickMenuSettings.kt`.
 
 | Android feature | Switch now | Target |
 |---|---|---|
-| PARTY 2x3 slots, icon, nickname, level, HP, status, item | Core `pd_ui_party*` | 4C |
-| Summary MOVES / STATS / LEARN / INFO | Core `pd_ui_party*` | 4C |
-| SWITCH / EVOLVE / TAKE item | Core actions | 4C |
+| PARTY 2x3 slots, icon, nickname, level, HP, status, item | **Done in 4C** (`companion_party.c`) | Keep |
+| Summary MOVES / STATS / LEARN / INFO | **MOVES/STATS/LEARN done in 4C**; INFO follows the dex pass | 4C/4D |
+| SWITCH / EVOLVE / TAKE item | **SWITCH done in 4C** (live party record swap); EVOLVE and TAKE hidden until their libretro backends exist | Later |
 | BAG pockets, rows, description, USE/GIVE, favourites | Core `pd_ui_bag*` | 4D |
 | DEX filters, list, card, types, evolutions, areas, moves | Core `pd_ui_dex*` | 4D |
 | MAP, cursor, PLACES, FLY / TAKE OFF | Core `pd_ui_map*` | 4D |
@@ -228,6 +228,15 @@ LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY`.
 
 Switch target: the native Companion `SETTINGS` tab, with Android's groups and
 rows. Do not duplicate Android settings in the launcher.
+
+**4C status:** the native SETTINGS page is implemented for the groups and rows
+with a working Switch backend: GAME (PLACE/MONEY), FF/SPEED (FF, FF SPEED,
+REWIND), SOUND (GAME VOLUME, MUTE), GAMEPLAY (WILD, AUTO-RUN, RUN INDOORS),
+SCREEN (VIEW, AUTO ZOOM, HUD + layout/look/size/show, FILTER, QUICK MENU, DARK
+MODE, THEME), COMPANION (BATTLE INFO/HINTS/VIEW/ONE-TAP/STYLE, FLY
+STYLE/AREA/ON), APP (TAB BAR, LANGUAGE, RESET). Rows whose libretro backend is
+not yet applied are hidden, not dead: FF MODE, GAME SPEED, SCENE SPEEDS, game
+patches, NUZLOCKE and CHEATS.
 
 | Android setting | Switch backend | Target |
 |---|---|---|
@@ -356,7 +365,7 @@ user-visible function until its replacement lands.
 |---|---|
 | Android horizontal fidelity | **New rule; docs reconciled, launcher rail correction queued** |
 | No Android-only omissions passed as "not available" | Audited; inventory above |
-| Native 720p/1080p, no 320x240 scaling | Launcher and native pause use real output size; core Companion still 320x240 until 4C |
+| Native 720p/1080p, no 320x240 scaling | Launcher, native pause and 4C Companion window use real output size; the remaining Companion tabs are still core 320x240 until 4D-4E |
 | Touch in handheld and tabletop, including GBA/GB/GBC | Implemented in `switch_touch_poll`; hardware test pending |
 | `.gb`, `.gbc`, `.gba` supported | Intact; `.gb/.gbc/.gba` filters and mGBA core |
 | `M_CORE_GB` and `M_CORE_GBA` enabled | Verified in `build.ninja` and symbols |
@@ -373,6 +382,10 @@ user-visible function until its replacement lands.
 
 ## 9. Audit result
 
+- **4C implemented:** native floating Companion (879x634 / 1317x950), PARTY
+  with 2x3 slots and MOVES/STATS/LEARN summary, SWITCH, native SETTINGS with
+  pick-lists, and `L3` integration. EVOLVE/TAKE and rows without a libretro
+  backend stay hidden.
 - **Code removed:** `switch/spikes/ui_kit` (10 tracked files, obsolete
   prototype), `draw_divider`, `lastSelected`, `ui_kit_dim`, `ui_kit_panel`.
 - **Comments fixed:** the Switch header shows five real actions (SORT, SEARCH,

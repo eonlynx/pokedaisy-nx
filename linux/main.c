@@ -42,7 +42,9 @@
 #ifdef POCKET_NATIVE_UI
 #include "launcher_ui.h"
 #include "pause_ui.h"
+#include "companion_ui.h"
 #include "pd_core_ui.h"
+#include "switch_host.h"
 #endif
 #ifdef __APPLE__
 #include "mac_menu.h"
@@ -904,8 +906,11 @@ static struct {
   bool pauseAway; // PAUSE IN BACKGROUND: the game waits while another window has the focus
   char savesFolder[PATH_MAX]; // SAVES FOLDER: "" = DATA/saves, else that folder (iCloud Drive, Google Drive, ...)
   bool dsSafe; // DS ENGINE: SAFE runs DSperate's interpreter (dsperate_jit disabled), FAST its recompiler
-} hostSet = {0, false, false, false, {R2, L2, -1, -1}, {R2, L2, -1, -1}, SELECT, false, 0, 0, 0, 0, 0, true, true, "", false};
+  int volume;  // GAME VOLUME: 20..100
+  bool userMuted; // MUTE GAME: the player's own mute (the host's menu pause mute is separate)
+} hostSet = {0, false, false, false, {R2, L2, -1, -1}, {R2, L2, -1, -1}, SELECT, false, 0, 0, 0, 0, 0, true, true, "", false, 100, false};
 static char hostIni[PATH_MAX];
+static void host_save(void);
 /* A DS game's L2 / R2 are its companion and screen buttons: with no modifier held for them, its FAST FORWARD and REWIND
  * go back to the stick clicks (R3 / L3), and come back to R2 / L2 when a modifier is picked again. */
 static void ds_hotkeys_follow_modifier(void) {
@@ -936,7 +941,7 @@ static void host_load(void) {
     if (sscanf(line, "version=%d", &v) == 1)
       version = v;
     if (sscanf(line, "ff_speed=%d", &v) == 1)
-      hostSet.ffSpeed = v == 0 || (v >= 2 && v <= 8) ? v : 0;
+      hostSet.ffSpeed = v == 0 || (v >= 2 && v <= 10) ? v : 0;
     if (sscanf(line, "rewind=%d", &v) == 1)
       hostSet.rewind = v != 0;
     if (sscanf(line, "lcd=%d", &v) == 1)
@@ -953,6 +958,10 @@ static void host_load(void) {
       hostSet.pauseAway = v != 0;
     if (sscanf(line, "ds_safe=%d", &v) == 1)
       hostSet.dsSafe = v != 0;
+    if (sscanf(line, "volume=%d", &v) == 1 && v >= 20 && v <= 100)
+      hostSet.volume = v;
+    if (sscanf(line, "mute=%d", &v) == 1)
+      hostSet.userMuted = v != 0;
     if (!strncmp(line, "saves_dir=", 10)) {
       snprintf(hostSet.savesFolder, sizeof hostSet.savesFolder, "%s", line + 10);
       hostSet.savesFolder[strcspn(hostSet.savesFolder, "\r\n")] = 0;
@@ -1009,6 +1018,7 @@ static void host_write(void) {
   fprintf(f, "fullscreen=%d\npanel=%d\n", hostSet.fullscreen, hostSet.panel);
   fprintf(f, "resume=%d\npause_away=%d\nsaves_dir=%s\nds_safe=%d\n", hostSet.resume, hostSet.pauseAway, hostSet.savesFolder,
           hostSet.dsSafe);
+  fprintf(f, "volume=%d\nmute=%d\n", hostSet.volume, hostSet.userMuted ? 1 : 0);
   if (hostSet.winW)
     fprintf(f, "window=%d,%d,%d,%d\n", hostSet.winX, hostSet.winY, hostSet.winW, hostSet.winH);
   fprintf(f, "hk_modifier=%s\n", key_name(hostSet.modifier));
@@ -1020,6 +1030,27 @@ static void host_write(void) {
     fprintf(f, "kb_%s=%d\n", kbIds[i], kbKeys[i]);
   fclose(f);
 }
+
+#ifdef POCKET_NATIVE_UI
+int switch_host_ff_speed(void) { return hostSet.ffSpeed; }
+void switch_host_set_ff_speed(int v) {
+  hostSet.ffSpeed = v == 0 || (v >= 2 && v <= 10) ? v : 0;
+  host_save();
+}
+bool switch_host_rewind(void) { return hostSet.rewind; }
+void switch_host_set_rewind(bool on) { hostSet.rewind = on; host_save(); }
+bool switch_host_lcd(void) { return hostSet.lcd; }
+void switch_host_set_lcd(bool on) { hostSet.lcd = on; host_save(); }
+int switch_host_volume(void) { return hostSet.volume; }
+void switch_host_set_volume(int v) {
+  if (v < 20) v = 20;
+  if (v > 100) v = 100;
+  hostSet.volume = v;
+  host_save();
+}
+bool switch_host_muted(void) { return hostSet.userMuted; }
+void switch_host_set_muted(bool on) { hostSet.userMuted = on; host_save(); }
+#endif
 /* ---- a game's own settings (the game list's GAME SETTINGS, DATA/game-settings/<file>.ini): LCD FILTER, FF SPEED,
  * REWIND and A/B BUTTONS for that game only, -1 = as for every game. While it plays they are hostSet's; a change made
  * in its menu to one of them stays the game's, the others are everyone's. ---- */
@@ -1038,7 +1069,7 @@ static void gs_set(int i, int v) {
   if (i == GS_LCD)
     hostSet.lcd = v != 0;
   else if (i == GS_FF)
-    hostSet.ffSpeed = v == 0 || (v >= 2 && v <= 8) ? v : 0;
+    hostSet.ffSpeed = v == 0 || (v >= 2 && v <= 10) ? v : 0;
   else if (i == GS_REWIND)
     hostSet.rewind = v != 0;
   else
@@ -1801,7 +1832,9 @@ static void present_game(const struct pd_menu *menu) {
   }
   uint64_t t = SDL_GetPerformanceCounter();
 #ifdef POCKET_NATIVE_UI
-  if (pause_ui_active())
+  if (companion_ui_active())
+    companion_ui_present(renderer, ow, oh);
+  else if (pause_ui_active())
     pause_ui_present(renderer, ow, oh);
 #endif
   SDL_RenderPresent(renderer);
@@ -1876,7 +1909,7 @@ static unsigned long audioNonzero;
 #endif
 static size_t audio_batch(const int16_t *in, size_t frames) {
   static int16_t out[4096 * 2];
-  if (!audio || muted)
+  if (!audio || muted || hostSet.userMuted)
     return frames;
   size_t n = 0;
   double step = srcRate * rateTrim / OUT_RATE;
@@ -1894,8 +1927,8 @@ static size_t audio_batch(const int16_t *in, size_t frames) {
           SDL_QueueAudio(audio, out, (Uint32)(n * 4));
         n = 0;
       }
-      out[2 * n] = (int16_t)(prevL + (l - prevL) * resamplePos);
-      out[2 * n + 1] = (int16_t)(prevR + (r - prevR) * resamplePos);
+      out[2 * n] = (int16_t)((int32_t)(prevL + (l - prevL) * resamplePos) * hostSet.volume / 100);
+      out[2 * n + 1] = (int16_t)((int32_t)(prevR + (r - prevR) * resamplePos) * hostSet.volume / 100);
       n++;
       resamplePos += step;
     }
@@ -2658,16 +2691,28 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
     bool menuKey = down(MENU) || (comboMenu && menuChordDown && (pressed & menuChord));
 #ifdef POCKET_NATIVE_UI
     const bool pauseWasActive = pause_ui_active();
-    // L3 is the native pause menu. The core's own Quick Menu is disabled for this
-    // game (pd_core_native_pause), so L3 never opens two menus.
+    const bool companionWasActive = companion_ui_active();
+    // L3 is the native pause menu, or the Companion's close key while it is open.
+    // The core's own Quick Menu is disabled for this game (pd_core_native_pause),
+    // so L3 never opens two menus.
     if (down(L3) && !menuOpen) {
-      if (pause_ui_active()) {
+      if (companion_ui_active()) {
+        companion_ui_close();
+      } else if (pause_ui_active()) {
         pause_ui_close();
         pd_core_native_overlay(false);
       } else {
         pause_ui_open();
         pd_core_native_overlay(true);
       }
+    }
+    if (companion_ui_active()) {
+      menuKey = false;
+      const int cdx = (down(RIGHT) ? 1 : 0) - (down(LEFT) ? 1 : 0);
+      const int cdy = (down(DOWN) ? 1 : 0) - (down(UP) ? 1 : 0);
+      companion_ui_keys(cdx, cdy, down(A) != 0, down(B) != 0, down(L) != 0, down(R) != 0);
+      if (pointerPulse > 0)
+        companion_ui_pointer(mouseWindowX, mouseWindowY, true);
     }
     if (pause_ui_active()) {
       menuKey = false;
@@ -3029,7 +3074,7 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
       pointerPulse--;
     gameKeys = joypad((held & ~hotkeyMask & ~((1u << MENU) | (1u << FFKEY) | (1u << RWKEY))) | modifierPulse);
 #ifdef POCKET_NATIVE_UI
-    if (pause_ui_active() || pauseWasActive) {
+    if (pause_ui_active() || pauseWasActive || companion_ui_active() || companionWasActive) {
       gameKeys = 0;
       pointerDown = 0;
       pointerPulse = 0;

@@ -40,22 +40,22 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | `1b7fd8a3` — pre-4C audit, cleanup and Android parity ledger |
+| Latest code | Companion 4C: native floating window, PARTY and SETTINGS |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
-| Latest test NRO | `dist/PokeDaisy-NX-companion-4b.nro` |
-| Latest test SHA-256 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
+| Latest test NRO | `dist/PokeDaisy-NX-companion-4c.nro` |
+| Latest test SHA-256 | `4A8DF6378031619B6DD951A1B91F31985EDDCF1B9A29C7F634A4374684EDB93B` |
 | Audit NRO | `dist/PokeDaisy-NX-pre4c-audit.nro` |
 | Audit SHA-256 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | Undefined symbols | 0 |
 | Hardware | **Final test pending** |
 
 The TTF launcher is built and audited, but **it has not been tested on a
-physical Switch yet**. The native Companion has started: 4A (shared kit and
-bridge) and 4B (native pause menu) are implemented; 4C (floating Companion,
-PARTY, SETTINGS) is next. The pre-4C audit reconciled the Android parity rule:
-the launcher must adopt Android's landscape `GAMES / TOOLS / SETTINGS` rail, and
-the remaining Android-only features are inventoried in
+physical Switch yet**. The native Companion now has 4A (shared kit/bridge),
+4B (native `L3` pause) and 4C (floating window, PARTY, SETTINGS). 4C.1 (Android
+RING/GRID Quick Menu) is next. The pre-4C audit reconciled the Android parity
+rule: the launcher must adopt Android's landscape `GAMES / TOOLS / SETTINGS`
+rail, and the remaining Android-only features are inventoried in
 [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 
 ## Naming
@@ -83,6 +83,9 @@ the remaining Android-only features are inventoried in
 - Companion 4A: shared `ui_kit` and `pd_core_ui` bridge.
 - Companion 4B: native pause menu on `L3` with field quick actions, save/load,
   fast-forward, companion/settings, leave, confirmations, controller and touch.
+- Companion 4C: native Android-style floating window (879x634 / 1317x950),
+  PARTY with slots and MOVES/STATS/LEARN summary, SETTINGS with native pick-lists,
+  and `L3` opening it instead of the 320x240 core Companion.
 - mGBA performance baseline, `clkrst` at 1785 MHz, and HID touch.
 
 > **The Companion already exists inside the core.** `libretro/CMakeLists.txt`
@@ -94,11 +97,10 @@ the remaining Android-only features are inventoried in
 
 ## Now: next steps
 
-1. **Test `PokeDaisy-NX-companion-4b.nro` on hardware** and record failures in
-   `HARDWARE_TEST.md`: L3, pause rows, confirmations, touch, input masking,
-   save/load, leave, tabletop touch, Swkbd, exit.
-2. **Companion 4C**: floating Companion window + PARTY + SETTINGS, following
-   `ANDROID_PARITY.md` and `CompanionScreen.kt` / `SidePanel.kt`.
+1. **Test `PokeDaisy-NX-companion-4c.nro` on hardware** and record failures in
+   `HARDWARE_TEST.md`: window geometry, PARTY, summary, SWITCH, SETTINGS,
+   pick-lists, L3, touch, input masking, tabletop, Swkbd, exit.
+2. **Companion 4C.1**: Android RING/GRID Quick Menu on `L3`.
 3. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
    NUZLOCKE, native HUD (including the missing GAME look and MOVE ADVICE part).
 4. **Launcher 1B**: Android landscape rail (`GAMES / TOOLS / SETTINGS`),

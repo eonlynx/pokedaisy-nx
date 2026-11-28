@@ -1,5 +1,6 @@
 #include "pause_ui.h"
 
+#include "companion_ui.h"
 #include "pd_canvas.h"
 #include "pd_core_ui.h"
 #include "quick_menu.h"
@@ -157,11 +158,15 @@ static void activate(int i) {
                             : "FAST-FORWARD UNAVAILABLE");
     break;
   case PK_COMPANION:
-    pd_core_open_companion(PD_TAB_PARTY);
+    companion_ui_open(PD_TAB_PARTY);
+    if (!companion_ui_active())
+      pd_core_open_companion(PD_TAB_PARTY);
     close_pause();
     break;
   case PK_SETTINGS:
-    pd_core_open_companion(PD_TAB_SETTINGS);
+    companion_ui_open(PD_TAB_SETTINGS);
+    if (!companion_ui_active())
+      pd_core_open_companion(PD_TAB_SETTINGS);
     close_pause();
     break;
   case PK_LEAVE:

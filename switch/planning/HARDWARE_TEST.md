@@ -7,6 +7,7 @@ works" and to keep a record of every failure.
 
 | NRO | Use | SHA-256 |
 |---|---|---|
+| `dist/PokeDaisy-NX-companion-4c.nro` | Companion 4C: native floating window, PARTY, SETTINGS | `4A8DF6378031619B6DD951A1B91F31985EDDCF1B9A29C7F634A4374684EDB93B` |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | Pre-4C cleanup build (same behavior, dead code removed) | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | `dist/PokeDaisy-NX-companion-4b.nro` | Companion 4B: native pause menu + hardening (protected) | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
 | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | Previous TTF launcher + core | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
@@ -114,6 +115,21 @@ If exit fails, try `__nx_applet_exit_mode = 1` and an explicit
 - [ ] LEAVE GAME asks for confirmation and returns to the launcher.
 - [ ] The game keeps running behind the panel and receives no input.
 - [ ] `[pause] native pause menu ready (1280x720)` on stderr.
+
+## 5c. Native Companion 4C
+
+- [ ] `L3` then COMPANION opens the native window, not the 320x240 core UI.
+- [ ] `L3` then SETTINGS opens the native window on SETTINGS.
+- [ ] Window is 879x634 at 720p and 1317x950 at 1080p, centered, over a 0x8C dim.
+- [ ] PARTY/SETTINGS tabs, gear, L/R hints, X, B and tap outside close.
+- [ ] PARTY: six slots, icons, nicknames, levels, HP bars, statuses, held items.
+- [ ] Summary: MOVES / STATS / LEARN; SWITCH picks another slot and swaps.
+- [ ] EVOLVE/TAKE are absent, not dead.
+- [ ] SETTINGS: GAME, FF/SPEED, SOUND, GAMEPLAY, SCREEN, COMPANION, APP.
+- [ ] FF SPEED/REWIND/LCD/VOLUME/MUTE change the host and survive a restart.
+- [ ] DARK MODE redraws the native window; VIEW/HUD/FLY settings apply.
+- [ ] Pick-lists, HUD SHOW and TAB BAR modals work with D-pad, A/B and touch.
+- [ ] Game input stays masked while the window is open.
 
 ## 6. Native Companion (once it exists)
 

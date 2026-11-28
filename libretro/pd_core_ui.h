@@ -43,4 +43,13 @@ void pd_core_leave_game(void);
 bool pd_core_leave_requested(void);
 void pd_core_clear_leave_request(void);
 
+/* Persist and apply the current `pd_settings`, then refresh the core's look. */
+void pd_core_settings_apply(void);
+/* Back to the defaults, applied. */
+void pd_core_settings_reset(void);
+/* Swap two party records in the live game (GBA field, outside battle). False = refused. */
+bool pd_core_party_swap(int a, int b);
+/* Force the next frame to re-read party/battle data. */
+void pd_core_refresh_snapshot(void);
+
 #endif

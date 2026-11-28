@@ -14,6 +14,24 @@ General rule:
 
 ---
 
+## 0. Existing frontends vs the 4C Companion
+
+| Source | What it is | Reusable for 4C? |
+|---|---|---|
+| Android `app/` | Compose/Kotlin, the visual and structural spec | **No code reuse on Horizon** (JVM/Compose). Reuse geometry, colours, text keys, and behaviour as the specification. Party-slot PNGs are generated from ROM data (`RomArt`, `gen_party_assets.py`) and are not copied. |
+| `linux/library.c` + `linux/mac_menu.m` (Mac launcher) | 640x360 pixel Daisy Launcher, covers, game menu, Cocoa menu bar | **Data/actions yes**, drawing **no**. Fixed pixel layout (`HEADER_H 30`, 240-wide menus, bitmap font); scaling it to 720p breaks the native-resolution rule. |
+| `linux/quick_menu.c` | 320x240 RING/GRID Quick Menu | **Geometry/steps and action model yes** for 4C.1; TTF/ARGB presentation no. |
+| `linux/hud.c` | Pixel HUD over the core canvas | **Data and hit model yes** for 4F; pixel drawing no. |
+| `3ds/core/pd_ui*` | Companion state machine and 320x240 drawing | **State/data/actions yes** (`pd_snapshot`, `pd_settings`, party/settings logic); pixel drawing no. |
+| `3ds/host/pd_session.c` | 3DS host action handling (swap, trade evo, item take) | **Reference for backend behaviour**, not portable as-is. |
+| `windows-support` | The same SDL2 frontend in `linux/`; no separate native UI | No extra UI to reuse. |
+| `macos-support` / `mac-launcher` | The Mac SDL2 frontend plus Cocoa menu/updater | Same as Linux: backend yes, visible UI no. |
+| `switch/ui/ui_kit.c` + `pause_ui.c` | Native ARGB/TTF kit and native panel | **Yes**: the base for the 4C shell. |
+
+Conclusion: no existing frontend provides an Android-style native 720p floating
+Companion. 4C is a new C shell under `switch/ui/`, using `ui_kit`,
+`pd_snapshot`, `pd_settings`, and the Android `SidePanel.kt` geometry/colours.
+
 ## 1. PokeDaisy 3DS (`3ds/core`)
 
 | Piece | Files | Key functions | Use |

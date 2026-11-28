@@ -1,0 +1,664 @@
+#include "companion_settings.h"
+
+#include "pd_canvas.h"
+#include "pd_core_ui.h"
+#include "pd_game.h"
+#include "pd_snapshot.h"
+#include "pd_style.h"
+#include "pd_tables.h"
+#include "pd_tr.h"
+#include "pd_ui.h"
+#include "pd_ui_internal.h"
+#include "switch_host.h"
+#include "ui_kit.h"
+
+#include <stdio.h>
+#include <string.h>
+
+enum sid {
+  S_PLACE, S_MONEY,
+  S_FF, S_FF_SPEED, S_FF_MODE, S_GAME_SPEED, S_SCENE0, S_SCENE1, S_SCENE2, S_SCENE3, S_SCENE4, S_REWIND,
+  S_VOLUME, S_MUTE,
+  S_WILD, S_AUTORUN, S_RUNINDOORS, S_REUSABLE_TMS, S_INSTANT_TEXT, S_TRADE_EVOS, S_NUZLOCKE, S_CHEATS,
+  S_VIEW, S_AUTO_ZOOM, S_HUD, S_HUD_LAYOUT, S_HUD_LOOK, S_HUD_SIZE, S_HUD_SHOW, S_PERF, S_FILTER, S_QUICK_MENU,
+  S_DARK, S_THEME,
+  S_BATTLE_INFO, S_HINTS, S_BATTLE_VIEW, S_ONE_TAP, S_BATTLE_STYLE,
+  S_FLY_STYLE, S_FLIGHT_AREA, S_FLY_ON,
+  S_TAB_BAR, S_LANGUAGE, S_RESET,
+  S_COUNT
+};
+
+struct row { int id; const char *group; const char *label; };
+static struct row rows[64];
+static int rowCount, selected, scroll;
+static int cx, cy, cw, ch;
+static int rowHit[64][4];
+static int tabHit[8][4], tabCount;
+static int modalHit[16][4];
+
+enum modal_kind { MODAL_NONE, MODAL_PICK, MODAL_TABS, MODAL_HUD, MODAL_CONFIRM };
+static int modal;
+static int modalId, modalSel;
+static char modalTitle[48];
+static const char *pickText[24];
+static int pickValue[24];
+static int pickCount;
+static char pickBuf[24][40];
+
+static bool dark(void) {
+  const struct pd_settings *s = pd_core_settings();
+  return !s || s->darkMode;
+}
+static uint32_t col_text(void) { return dark() ? 0xE3E6EC : 0x404850; }
+static uint32_t col_muted(void) { return dark() ? 0x8F95A3 : 0x8890A0; }
+static uint32_t col_shadow(void) { return dark() ? 0x0B0D11 : 0xD6D6CE; }
+static uint32_t col_accent(void) { return dark() ? 0xFF6A5C : 0xCB0707; }
+static uint32_t col_panel(void) { return dark() ? 0x242932 : 0xFFFFFF; }
+static uint32_t col_panel_alt(void) { return dark() ? 0x2D333E : 0xE0DFDF; }
+static uint32_t col_line(void) { return dark() ? 0x465061 : 0x63737B; }
+static uint32_t col_selected(void) { return dark() ? 0x353C49 : 0xFFFFFF; }
+
+static bool *bool_of(int id, struct pd_settings *s) {
+  switch (id) {
+  case S_REWIND: return &s->rewind;
+  case S_MUTE: return &s->gameMuted;
+  case S_WILD: return &s->wildOff;
+  case S_AUTORUN: return &s->autoRun;
+  case S_RUNINDOORS: return &s->runIndoors;
+  case S_REUSABLE_TMS: return &s->reusableTms;
+  case S_INSTANT_TEXT: return &s->instantText;
+  case S_TRADE_EVOS: return &s->tradeEvos;
+  case S_CHEATS: return &s->cheats;
+  case S_AUTO_ZOOM: return &s->autoZoom;
+  case S_HUD: return &s->hud;
+  case S_PERF: return &s->showPerf;
+  case S_FILTER: return &s->lcdFilter;
+  case S_QUICK_MENU: return &s->quickGrid;
+  case S_DARK: return &s->darkMode;
+  case S_BATTLE_INFO: return &s->noBattleInfo;
+  case S_HINTS: return &s->hideHints;
+  case S_BATTLE_VIEW: return &s->battleInfoFirst;
+  case S_ONE_TAP: return &s->oneTapMoves;
+  case S_BATTLE_STYLE: return &s->battleGen5;
+  case S_FLY_STYLE: return &s->flyClassic;
+  case S_FLIGHT_AREA: return &s->flightAnywhere;
+  case S_FF_MODE: return &s->ffNormal;
+  default: return NULL;
+  }
+}
+
+static void add_row(int id, const char *group, const char *label) {
+  if (rowCount < (int)(sizeof rows / sizeof rows[0]))
+    rows[rowCount++] = (struct row){id, group, label};
+}
+
+static bool first_of_group(int i) {
+  return i == 0 || strcmp(rows[i].group, rows[i - 1].group) != 0;
+}
+
+static void build_rows(void) {
+  const struct pd_settings *s = pd_core_settings();
+  const struct pd_host_info *h = pd_core_host_info();
+  const struct pd_snapshot *q = pd_core_snapshot();
+  rowCount = 0;
+  add_row(S_PLACE, "GAME", "PLACE");
+  add_row(S_MONEY, "GAME", "MONEY");
+  add_row(S_FF, "FF / SPEED", "FF");
+  add_row(S_FF_SPEED, "FF / SPEED", "FF SPEED");
+  add_row(S_REWIND, "FF / SPEED", "REWIND");
+  add_row(S_VOLUME, "SOUND", "GAME VOLUME");
+  add_row(S_MUTE, "SOUND", "MUTE GAME");
+  if (h && h->wildSupported)
+    add_row(S_WILD, "GAMEPLAY", "WILD ENCOUNTERS");
+  add_row(S_AUTORUN, "GAMEPLAY", "AUTO-RUN");
+  add_row(S_RUNINDOORS, "GAMEPLAY", "RUN INDOORS");
+  if (h && h->hasExpand)
+    add_row(S_VIEW, "SCREEN", "VIEW");
+  if (h && h->hasExpand)
+    add_row(S_AUTO_ZOOM, "SCREEN", "AUTO ZOOM IN");
+  if (h && h->hasHud) {
+    add_row(S_HUD, "SCREEN", "HUD");
+    add_row(S_HUD_LAYOUT, "SCREEN", "HUD LAYOUT");
+    add_row(S_HUD_LOOK, "SCREEN", "HUD LOOK");
+    add_row(S_HUD_SIZE, "SCREEN", "HUD SIZE");
+    add_row(S_HUD_SHOW, "SCREEN", "HUD SHOW");
+  }
+  if (h && h->hasDisplayFilter)
+    add_row(S_FILTER, "SCREEN", "FILTER");
+  if (h && h->hasQuickMenu)
+    add_row(S_QUICK_MENU, "SCREEN", "QUICK MENU");
+  add_row(S_DARK, "SCREEN", "DARK MODE");
+  add_row(S_THEME, "SCREEN", "THEME");
+  add_row(S_BATTLE_INFO, "COMPANION", "BATTLE INFO");
+  add_row(S_HINTS, "COMPANION", "BATTLE HINTS");
+  add_row(S_BATTLE_VIEW, "COMPANION", "BATTLE VIEW");
+  add_row(S_ONE_TAP, "COMPANION", "ONE-TAP MOVES");
+  add_row(S_BATTLE_STYLE, "COMPANION", "BATTLE STYLE");
+  if (h && h->flightSupported) {
+    add_row(S_FLY_STYLE, "COMPANION", "FLY STYLE");
+    add_row(S_FLIGHT_AREA, "COMPANION", "FLIGHT AREA");
+    add_row(S_FLY_ON, "COMPANION", "FLY ON");
+  }
+  add_row(S_TAB_BAR, "APP", "TAB BAR");
+  add_row(S_LANGUAGE, "APP", "LANGUAGE");
+  add_row(S_RESET, "APP", "RESET SETTINGS");
+  (void)s;
+  (void)q;
+  if (selected >= rowCount)
+    selected = rowCount - 1;
+  if (selected < 0)
+    selected = 0;
+}
+
+static void value_of(int id, char *out, size_t n) {
+  struct pd_settings *s = pd_core_settings();
+  const struct pd_host_info *h = pd_core_host_info();
+  const struct pd_snapshot *q = pd_core_snapshot();
+  const struct pd_game *g = pd_core_game();
+  out[0] = 0;
+  if (!s)
+    return;
+  switch (id) {
+  case S_PLACE: {
+    const char *p = q && g ? pd_mapsec_name(g, q->mapsec) : "";
+    snprintf(out, n, "%s", p && *p ? p : "-");
+    break;
+  }
+  case S_MONEY:
+    if (q && q->money >= 0)
+      snprintf(out, n, "$%ld", q->money);
+    else
+      snprintf(out, n, "-");
+    break;
+  case S_FF: snprintf(out, n, "%s", pd_core_ff_on() ? "ON" : "OFF"); break;
+  case S_FF_SPEED: {
+    int v = switch_host_ff_speed();
+    static const char *const lab[PD_FF_CHOICES] = {"2x", "3x", "4x", "5x", "6x", "8x", "10x", "MAX"};
+    int idx = PD_FF_CHOICES - 1;
+    for (int i = 0; i < PD_FF_CHOICES; i++)
+      if (PD_FF_SPEEDS[i] == v) idx = i;
+    snprintf(out, n, "%s", lab[idx]);
+    break;
+  }
+  case S_FF_MODE: snprintf(out, n, "%s", s->ffNormal ? "NORMAL" : "SMART"); break;
+  case S_GAME_SPEED: snprintf(out, n, "%s", PD_GAME_SPEEDS[s->gameSpeed]); break;
+  case S_SCENE0: case S_SCENE1: case S_SCENE2: case S_SCENE3: case S_SCENE4:
+    snprintf(out, n, "%s", PD_SCENE_SPEEDS[s->sceneSpeed[id - S_SCENE0]]);
+    break;
+  case S_REWIND: snprintf(out, n, "%s", switch_host_rewind() ? "ON" : "OFF"); break;
+  case S_VOLUME: snprintf(out, n, "%d%%", switch_host_volume()); break;
+  case S_MUTE: snprintf(out, n, "%s", switch_host_muted() ? "ON" : "OFF"); break;
+  case S_WILD: snprintf(out, n, "%s", s->wildOff ? "OFF" : "ON"); break;
+  case S_AUTORUN: snprintf(out, n, "%s", s->autoRun ? "ON" : "OFF"); break;
+  case S_RUNINDOORS: snprintf(out, n, "%s", s->runIndoors ? "ON" : "OFF"); break;
+  case S_REUSABLE_TMS: snprintf(out, n, "%s", s->reusableTms ? "ON" : "OFF"); break;
+  case S_INSTANT_TEXT: snprintf(out, n, "%s", s->instantText ? "ON" : "OFF"); break;
+  case S_TRADE_EVOS: snprintf(out, n, "%s", s->tradeEvos ? "ON" : "OFF"); break;
+  case S_NUZLOCKE: snprintf(out, n, "%s", h && h->nuzlockeOn ? "ON" : "OFF"); break;
+  case S_CHEATS: snprintf(out, n, "%s", s->cheats ? "ON" : "OFF"); break;
+  case S_VIEW: snprintf(out, n, "%s", pd_view_name(pd_view_of(s, h && h->expandGame))); break;
+  case S_AUTO_ZOOM: snprintf(out, n, "%s", s->autoZoom ? "ON" : "OFF"); break;
+  case S_HUD: snprintf(out, n, "%s", s->hud ? "ON" : "OFF"); break;
+  case S_HUD_LAYOUT: snprintf(out, n, "%s", pd_hud_layout_name(s->hudLayout)); break;
+  case S_HUD_LOOK: snprintf(out, n, "%s", pd_hud_look_name(s->hudLook)); break;
+  case S_HUD_SIZE: snprintf(out, n, "%s", pd_hud_size_name(s->hudSize)); break;
+  case S_HUD_SHOW: {
+    int shown = PD_HUD_PARTS;
+    for (int i = 0; i < PD_HUD_PARTS; i++)
+      if (s->hudHidden & (1 << i)) shown--;
+    snprintf(out, n, "%d/%d", shown, PD_HUD_PARTS);
+    break;
+  }
+  case S_PERF: snprintf(out, n, "%s", s->showPerf ? "ON" : "OFF"); break;
+  case S_FILTER: snprintf(out, n, "%s", switch_host_lcd() ? "LCD" : "OFF"); break;
+  case S_QUICK_MENU: snprintf(out, n, "%s", s->quickGrid ? "GRID" : "RING"); break;
+  case S_DARK: snprintf(out, n, "%s", s->darkMode ? "ON" : "OFF"); break;
+  case S_THEME: {
+    const char *name = pd_themes[0].label;
+    for (int i = 0; i < pd_theme_count; i++)
+      if (pd_themes[i].id == s->theme) name = pd_themes[i].label;
+    snprintf(out, n, "%s", name);
+    break;
+  }
+  case S_BATTLE_INFO: snprintf(out, n, "%s", s->noBattleInfo ? "OFF" : "ON"); break;
+  case S_HINTS: snprintf(out, n, "%s", s->hideHints ? "OFF" : "ON"); break;
+  case S_BATTLE_VIEW: snprintf(out, n, "%s", s->battleInfoFirst ? "INFO" : "BUTTONS"); break;
+  case S_ONE_TAP: snprintf(out, n, "%s", s->oneTapMoves ? "ON" : "OFF"); break;
+  case S_BATTLE_STYLE: snprintf(out, n, "%s", s->battleGen5 ? "GEN 5" : "GEN 4"); break;
+  case S_FLY_STYLE: snprintf(out, n, "%s", s->flyClassic ? "CLASSIC" : "SCENIC"); break;
+  case S_FLIGHT_AREA: snprintf(out, n, "%s", s->flightAnywhere ? "ANYWHERE" : "VISITED"); break;
+  case S_FLY_ON: {
+    static const char *const v[4] = {"BIRD", "AIR BALLOON", "HELICOPTER", "ZEPPELIN"};
+    int i = s->flightVehicle;
+    if (i < 0 || i > 3) i = 0;
+    snprintf(out, n, "%s", v[i]);
+    break;
+  }
+  case S_TAB_BAR: snprintf(out, n, "EDIT"); break;
+  case S_LANGUAGE: {
+    char tmp[64];
+    pd_lang_label(s->language, tmp, sizeof tmp);
+    snprintf(out, n, "%s", tmp);
+    break;
+  }
+  case S_RESET: snprintf(out, n, "DEFAULTS"); break;
+  default: break;
+  }
+}
+
+static void open_pick(int id) {
+  struct pd_settings *s = pd_core_settings();
+  if (!s)
+    return;
+  modal = MODAL_PICK;
+  modalId = id;
+  modalSel = 0;
+  pickCount = 0;
+  switch (id) {
+  case S_FF_SPEED: {
+    static const char *const lab[PD_FF_CHOICES] = {"2x", "3x", "4x", "5x", "6x", "8x", "10x", "MAX"};
+    const int cur = switch_host_ff_speed();
+    for (int i = 0; i < PD_FF_CHOICES; i++) {
+      pickText[i] = lab[i];
+      pickValue[i] = PD_FF_SPEEDS[i];
+      if (PD_FF_SPEEDS[i] == cur) modalSel = i;
+    }
+    pickCount = PD_FF_CHOICES;
+    snprintf(modalTitle, sizeof modalTitle, "FF SPEED");
+    break;
+  }
+  case S_GAME_SPEED:
+    for (int i = 0; i < PD_GAME_SPEED_COUNT; i++) pickText[i] = PD_GAME_SPEEDS[i];
+    pickCount = PD_GAME_SPEED_COUNT;
+    modalSel = s->gameSpeed;
+    snprintf(modalTitle, sizeof modalTitle, "GAME SPEED");
+    break;
+  case S_SCENE0: case S_SCENE1: case S_SCENE2: case S_SCENE3: case S_SCENE4: {
+    for (int i = 0; i < PD_SCENE_SPEED_COUNT; i++) pickText[i] = PD_SCENE_SPEEDS[i];
+    pickCount = PD_SCENE_SPEED_COUNT;
+    modalSel = s->sceneSpeed[id - S_SCENE0];
+    snprintf(modalTitle, sizeof modalTitle, "SCENE SPEED");
+    break;
+  }
+  case S_VOLUME:
+    for (int i = 0; i < 5; i++) {
+      snprintf(pickBuf[i], sizeof pickBuf[i], "%d%%", (i + 1) * 20);
+      pickText[i] = pickBuf[i];
+    }
+    pickCount = 5;
+    modalSel = switch_host_volume() / 20 - 1;
+    if (modalSel < 0) modalSel = 0;
+    if (modalSel > 4) modalSel = 4;
+    snprintf(modalTitle, sizeof modalTitle, "GAME VOLUME");
+    break;
+  case S_VIEW:
+    for (int i = 0, n = pd_view_count(pd_core_host_info() && pd_core_host_info()->expandGame); i < n; i++)
+      pickText[i] = pd_view_name(i);
+    pickCount = pd_view_count(pd_core_host_info() && pd_core_host_info()->expandGame);
+    modalSel = pd_view_of(s, pd_core_host_info() && pd_core_host_info()->expandGame);
+    snprintf(modalTitle, sizeof modalTitle, "VIEW");
+    break;
+  case S_HUD_LAYOUT:
+    for (int i = 0; i < PD_HUD_LAYOUTS; i++) pickText[i] = pd_hud_layout_name(i);
+    pickCount = PD_HUD_LAYOUTS;
+    modalSel = s->hudLayout;
+    snprintf(modalTitle, sizeof modalTitle, "HUD LAYOUT");
+    break;
+  case S_HUD_LOOK:
+    for (int i = 0; i < PD_HUD_LOOKS; i++) pickText[i] = pd_hud_look_name(i);
+    pickCount = PD_HUD_LOOKS;
+    modalSel = s->hudLook;
+    snprintf(modalTitle, sizeof modalTitle, "HUD LOOK");
+    break;
+  case S_HUD_SIZE:
+    for (int i = 0; i < PD_HUD_SIZES; i++) pickText[i] = pd_hud_size_name(i);
+    pickCount = PD_HUD_SIZES;
+    modalSel = s->hudSize;
+    snprintf(modalTitle, sizeof modalTitle, "HUD SIZE");
+    break;
+  case S_THEME: {
+    int n = 0;
+    for (int i = 0; i < pd_theme_count && n < 20; i++) {
+      if (pd_themes[i].seasonal) continue;
+      pickText[n] = pd_themes[i].label;
+      pickValue[n] = pd_themes[i].id;
+      if (pd_themes[i].id == s->theme) modalSel = n;
+      n++;
+    }
+    pickCount = n;
+    snprintf(modalTitle, sizeof modalTitle, "THEME");
+    break;
+  }
+  case S_LANGUAGE:
+    pickText[0] = "AUTO";
+    pickValue[0] = PD_LANG_AUTO;
+    for (int i = 0; i < PD_LANGS; i++) {
+      pickText[i + 1] = pd_lang_name(i);
+      pickValue[i + 1] = i;
+    }
+    pickCount = PD_LANGS + 1;
+    modalSel = s->language < 0 ? 0 : s->language + 1;
+    snprintf(modalTitle, sizeof modalTitle, "LANGUAGE");
+    break;
+  case S_FLY_ON:
+    pickText[0] = "BIRD"; pickText[1] = "AIR BALLOON"; pickText[2] = "HELICOPTER"; pickText[3] = "ZEPPELIN";
+    pickCount = 4;
+    modalSel = s->flightVehicle >= 0 && s->flightVehicle < 4 ? s->flightVehicle : 0;
+    snprintf(modalTitle, sizeof modalTitle, "FLY ON");
+    break;
+  default:
+    modal = MODAL_NONE;
+    break;
+  }
+}
+
+static void apply_pick(void) {
+  struct pd_settings *s = pd_core_settings();
+  if (!s || modalSel < 0 || modalSel >= pickCount)
+    return;
+  switch (modalId) {
+  case S_FF_SPEED: switch_host_set_ff_speed(pickValue[modalSel]); break;
+  case S_GAME_SPEED: s->gameSpeed = modalSel; break;
+  case S_SCENE0: case S_SCENE1: case S_SCENE2: case S_SCENE3: case S_SCENE4: s->sceneSpeed[modalId - S_SCENE0] = modalSel; break;
+  case S_VOLUME: switch_host_set_volume((modalSel + 1) * 20); break;
+  case S_VIEW: pd_view_set(s, modalSel, pd_core_host_info() && pd_core_host_info()->expandGame); break;
+  case S_HUD_LAYOUT: s->hudLayout = modalSel; break;
+  case S_HUD_LOOK: s->hudLook = modalSel; break;
+  case S_HUD_SIZE: s->hudSize = modalSel; break;
+  case S_THEME: s->theme = pickValue[modalSel]; break;
+  case S_LANGUAGE: s->language = pickValue[modalSel]; break;
+  case S_FLY_ON: s->flightVehicle = modalSel; break;
+  default: break;
+  }
+  pd_core_settings_apply();
+}
+
+static void activate(int id) {
+  struct pd_settings *s = pd_core_settings();
+  const struct pd_host_info *h = pd_core_host_info();
+  if (!s)
+    return;
+  if (id == S_FF) {
+    pd_core_toggle_ff();
+    return;
+  }
+  if (id == S_REWIND) {
+    switch_host_set_rewind(!switch_host_rewind());
+    return;
+  }
+  if (id == S_MUTE) {
+    switch_host_set_muted(!switch_host_muted());
+    return;
+  }
+  if (id == S_FILTER) {
+    switch_host_set_lcd(!switch_host_lcd());
+    return;
+  }
+  if (id == S_TAB_BAR) {
+    modal = MODAL_TABS;
+    modalSel = 0;
+    snprintf(modalTitle, sizeof modalTitle, "TAB BAR");
+    return;
+  }
+  if (id == S_HUD_SHOW) {
+    modal = MODAL_HUD;
+    modalSel = 0;
+    snprintf(modalTitle, sizeof modalTitle, "HUD SHOW");
+    return;
+  }
+  if (id == S_RESET) {
+    modal = MODAL_CONFIRM;
+    modalSel = 1;
+    snprintf(modalTitle, sizeof modalTitle, "RESET SETTINGS?");
+    return;
+  }
+  if (id == S_PLACE || id == S_MONEY)
+    return;
+  switch (id) {
+  case S_FF_SPEED: case S_GAME_SPEED: case S_SCENE0: case S_SCENE1: case S_SCENE2: case S_SCENE3: case S_SCENE4:
+  case S_VOLUME: case S_VIEW: case S_HUD_LAYOUT: case S_HUD_LOOK: case S_HUD_SIZE: case S_THEME: case S_LANGUAGE: case S_FLY_ON:
+    open_pick(id);
+    return;
+  default: break;
+  }
+  bool *b = bool_of(id, s);
+  if (b) {
+    *b = !*b;
+    pd_core_settings_apply();
+  }
+  (void)h;
+}
+
+void companion_settings_open(void) {
+  build_rows();
+  selected = 0;
+  scroll = 0;
+  modal = MODAL_NONE;
+  modalSel = 0;
+}
+
+void companion_settings_close(void) { modal = MODAL_NONE; }
+
+static void draw_modal(struct pd_canvas *c) {
+  const int u = ui_kit_scale();
+  if (modal == MODAL_NONE)
+    return;
+  const int mw = cw * 3 / 4, mh = ch * 3 / 4;
+  const int mx = cx + (cw - mw) / 2, my = cy + (ch - mh) / 2;
+  ui_kit_round_fill(c, mx + 3 * u, my + 4 * u, mw, mh, 6 * u, 0x000000, 255);
+  ui_kit_round_fill(c, mx, my, mw, mh, 6 * u, col_panel(), 255);
+  ui_kit_round_stroke(c, mx, my, mw, mh, 6 * u, 2 * u, col_line(), 255);
+  ui_kit_text_draw(c, mx + 12 * u, my + 8 * u, modalTitle, 1, 12 * u, col_text(), col_shadow(), 0);
+  if (modal == MODAL_PICK) {
+    const int rowH = 16 * u;
+    for (int i = 0; i < pickCount && i < 12; i++) {
+      const int y = my + 32 * u + i * rowH;
+      if (i == modalSel)
+        ui_kit_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
+      ui_kit_text_fit(c, mx + 16 * u, y, mw - 32 * u, pickText[i], 0, 9 * u,
+                      i == modalSel ? col_accent() : col_text(), col_shadow());
+    }
+  } else if (modal == MODAL_TABS) {
+    const int rowH = 15 * u;
+    for (int i = 0; i < UI_BAR_CHOICES && i < 10; i++) {
+      const enum pd_tab t = UI_BAR_CHOICE[i];
+      const bool on = (pd_core_settings()->tabBar >> t) & 1;
+      const int y = my + 32 * u + i * rowH;
+      if (i == modalSel)
+        ui_kit_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
+      ui_kit_text_draw(c, mx + 16 * u, y, ui_tab_label(t), 0, 9 * u, col_text(), col_shadow(), 0);
+      ui_kit_text_draw(c, mx + mw - 16 * u - 18 * u, y, on ? "ON" : "OFF", 0, 8 * u,
+                       on ? col_accent() : col_muted(), col_shadow(), 0);
+    }
+  } else if (modal == MODAL_HUD) {
+    static const char *const labels[PD_HUD_PARTS] = {"PARTY", "MINIMAP", "BALLS", "REPEL STEPS", "PC", "BAG", "WILD"};
+    const int rowH = 16 * u;
+    for (int i = 0; i < PD_HUD_PARTS; i++) {
+      const bool on = !(pd_core_settings()->hudHidden & (1 << i));
+      const int y = my + 32 * u + i * rowH;
+      if (i == modalSel)
+        ui_kit_round_fill(c, mx + 8 * u, y - 2 * u, mw - 16 * u, rowH - 2 * u, 3 * u, col_selected(), 255);
+      ui_kit_text_draw(c, mx + 16 * u, y, labels[i], 0, 9 * u, col_text(), col_shadow(), 0);
+      ui_kit_text_draw(c, mx + mw - 16 * u - 18 * u, y, on ? "ON" : "OFF", 0, 8 * u,
+                       on ? col_accent() : col_muted(), col_shadow(), 0);
+    }
+  } else if (modal == MODAL_CONFIRM) {
+    ui_kit_text_draw(c, mx + 16 * u, my + 40 * u, "Every setting goes back to its default.", 0, 9 * u,
+                     col_muted(), col_shadow(), 0);
+    const char *opts[2] = {"YES", "CANCEL"};
+    for (int i = 0; i < 2; i++) {
+      const int y = my + 64 * u + i * 18 * u;
+      if (i == modalSel)
+        ui_kit_round_fill(c, mx + 12 * u, y - 2 * u, mw - 24 * u, 15 * u, 3 * u, col_selected(), 255);
+      ui_kit_text_draw(c, mx + 22 * u, y, opts[i], 0, 9 * u, col_text(), col_shadow(), 0);
+    }
+  }
+  ui_kit_text_draw(c, mx + 12 * u, my + mh - 16 * u, "A SELECT   B BACK", 0, 7 * u, col_muted(), col_shadow(), 0);
+}
+
+void companion_settings_draw(struct pd_canvas *c, int x, int y, int w, int h) {
+  cx = x; cy = y; cw = w; ch = h;
+  memset(rowHit, 0, sizeof rowHit);
+  build_rows();
+  const int u = ui_kit_scale();
+  const int rowH = 18 * u, headH = 16 * u;
+  const int visible = ch / rowH;
+  if (selected < scroll)
+    scroll = selected;
+  if (selected >= scroll + visible)
+    scroll = selected - visible + 1;
+  int yy = cy;
+  int drawn = 0;
+  for (int i = scroll; i < rowCount; i++) {
+    if (first_of_group(i)) {
+      if (yy + headH + rowH > cy + ch)
+        break;
+      ui_kit_text_draw(c, cx + 4 * u, yy + 3 * u, rows[i].group, 0, 8 * u, col_accent(), col_shadow(), 0);
+      yy += headH;
+    }
+    if (yy + rowH > cy + ch)
+      break;
+    const bool on = i == selected;
+    if (on)
+      ui_kit_round_fill(c, cx, yy, cw, rowH - 2 * u, 3 * u, col_selected(), 255);
+    ui_kit_text_fit(c, cx + 10 * u, yy + 3 * u, cw * 55 / 100, rows[i].label, 0, 9 * u,
+                    on ? col_accent() : col_text(), col_shadow());
+    char value[64];
+    value_of(rows[i].id, value, sizeof value);
+    if (value[0])
+      ui_kit_text_draw(c, cx + cw - 10 * u - ui_kit_text_width(value, 0, 8 * u), yy + 3 * u, value, 0, 8 * u,
+                       on ? col_accent() : col_muted(), col_shadow(), 0);
+    rowHit[i][0] = cx; rowHit[i][1] = yy; rowHit[i][2] = cw; rowHit[i][3] = rowH - 2 * u;
+    yy += rowH;
+    drawn++;
+    if (drawn > visible + 2)
+      break;
+  }
+  if (rowCount == 0)
+    ui_kit_text_draw(c, cx + 8 * u, cy + 8 * u, "No settings available", 0, 10 * u, col_muted(), col_shadow(), 0);
+  draw_modal(c);
+}
+
+bool companion_settings_keys(int dx, int dy, bool accept, bool back) {
+  if (modal == MODAL_NONE) {
+    if (back)
+      return false;
+    if (dy) {
+      selected += dy;
+      if (selected < 0) selected = 0;
+      if (selected >= rowCount) selected = rowCount > 0 ? rowCount - 1 : 0;
+    }
+    if (accept && rowCount > 0)
+      activate(rows[selected].id);
+    return true;
+  }
+  if (back) {
+    modal = MODAL_NONE;
+    return true;
+  }
+  if (modal == MODAL_PICK) {
+    if (dy) {
+      modalSel += dy;
+      if (modalSel < 0) modalSel = pickCount - 1;
+      if (modalSel >= pickCount) modalSel = 0;
+    }
+    if (accept) {
+      apply_pick();
+      modal = MODAL_NONE;
+    }
+    return true;
+  }
+  if (modal == MODAL_TABS) {
+    if (dy) {
+      modalSel += dy;
+      if (modalSel < 0) modalSel = UI_BAR_CHOICES - 1;
+      if (modalSel >= UI_BAR_CHOICES) modalSel = 0;
+    }
+    if (accept) {
+      struct pd_settings *s = pd_core_settings();
+      const enum pd_tab t = UI_BAR_CHOICE[modalSel];
+      s->tabBar ^= 1 << t;
+      if (!s->tabBar) s->tabBar = 1 << t;
+      pd_core_settings_apply();
+    }
+    return true;
+  }
+  if (modal == MODAL_HUD) {
+    if (dy) {
+      modalSel += dy;
+      if (modalSel < 0) modalSel = PD_HUD_PARTS - 1;
+      if (modalSel >= PD_HUD_PARTS) modalSel = 0;
+    }
+    if (accept) {
+      struct pd_settings *s = pd_core_settings();
+      s->hudHidden ^= 1 << modalSel;
+      pd_core_settings_apply();
+    }
+    return true;
+  }
+  if (modal == MODAL_CONFIRM) {
+    if (dx || dy)
+      modalSel = 1 - modalSel;
+    if (accept) {
+      if (modalSel == 0)
+        pd_core_settings_reset();
+      modal = MODAL_NONE;
+    }
+    return true;
+  }
+  return true;
+}
+
+bool companion_settings_pointer(int x, int y, bool click) {
+  if (!click)
+    return false;
+  if (modal != MODAL_NONE) {
+    // The modal is the centre 3/4 of the content; its rows follow the keyboard layout.
+    const int u = ui_kit_scale();
+    const int mw = cw * 3 / 4, mh = ch * 3 / 4;
+    const int mx = cx + (cw - mw) / 2, my = cy + (ch - mh) / 2;
+    if (x < mx || y < my || x >= mx + mw || y >= my + mh) {
+      modal = MODAL_NONE;
+      return true;
+    }
+    if (modal == MODAL_PICK) {
+      for (int i = 0; i < pickCount && i < 12; i++) {
+        const int yy = my + 32 * u + i * 16 * u;
+        if (y >= yy - 2 * u && y < yy + 14 * u) {
+          modalSel = i;
+          apply_pick();
+          modal = MODAL_NONE;
+          return true;
+        }
+      }
+    } else if (modal == MODAL_CONFIRM) {
+      for (int i = 0; i < 2; i++) {
+        const int yy = my + 64 * u + i * 18 * u;
+        if (y >= yy - 2 * u && y < yy + 14 * u) {
+          modalSel = i;
+          if (i == 0)
+            pd_core_settings_reset();
+          modal = MODAL_NONE;
+          return true;
+        }
+      }
+    } else {
+      for (int i = 0; i < (modal == MODAL_TABS ? UI_BAR_CHOICES : PD_HUD_PARTS); i++) {
+        const int yy = my + 32 * u + i * (modal == MODAL_TABS ? 15 : 16) * u;
+        if (y >= yy - 2 * u && y < yy + 13 * u) {
+          modalSel = i;
+          companion_settings_keys(0, 0, true, false);
+          return true;
+        }
+      }
+    }
+    return true;
+  }
+  for (int i = 0; i < rowCount; i++)
+    if (x >= rowHit[i][0] && x < rowHit[i][0] + rowHit[i][2] && y >= rowHit[i][1] && y < rowHit[i][1] + rowHit[i][3]) {
+      selected = i;
+      activate(rows[i].id);
+      return true;
+    }
+  return false;
+}

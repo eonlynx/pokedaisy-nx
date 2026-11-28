@@ -252,19 +252,31 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
 
 ### 4C - Window + PARTY + SETTINGS
 
-- [ ] `switch/ui/companion_ui.c/.h`: Android floating window over the game,
-  0x8C dim, frame, X, tabs (max 5 + gear), MORE, L/R, transitions; landscape
-  only, no portrait/fold path.
-- [ ] `switch/ui/companion_party.c`: 2x3 slots, icon, nickname, level, HP,
-  status, item; summary MOVES/STATS/LEARN/INFO, SWITCH/EVOLVE/TAKE.
-- [ ] `switch/ui/companion_settings.c`: Android groups/rows from
-  `pd_ui_settings.c`; native pick-lists; `pd_settings` +
-  `PD_ACTION_SETTINGS_CHANGED`.
-- [ ] SETTINGS exposes the Android-backed rows: FF SPEED, FF MODE, SCENE
-  SPEEDS, GAME SPEED, REWIND, GAME VOLUME, MUTE, ASPECT/VIEW/ZOOM, AUTO ZOOM,
-  HUD, QUICK MENU style, THEME, DARK MODE, FONT, LANGUAGE, TAB BAR, BATTLE
-  options, FPS/CPU, NUZLOCKE, CHEATS switch.
-- [ ] D-pad/stick + A/B, touch, L/R.
+- [x] `switch/ui/companion_ui.c/.h`: Android floating window over the game,
+  0x8C dim, `SidePanel.kt` geometry (`879x634` at 720p, `1317x950` at
+  1080p), title frame, X, PARTY/SETTINGS tab bar, L/R hints, landscape only.
+- [x] `switch/ui/companion_party.c`: 2x3 slots with icon, nickname, level, HP,
+  status and held item; summary MOVES/STATS/LEARN; SWITCH through
+  `pd_core_party_swap`.
+- [x] `switch/ui/companion_settings.c`: native groups GAME / FF-SPEED / SOUND /
+  GAMEPLAY / SCREEN / COMPANION / APP; native pick-lists; changes saved and
+  applied through `pd_core_settings_apply`.
+- [x] SETTINGS rows with real backends: PLACE, MONEY, FF, FF SPEED, REWIND,
+  GAME VOLUME, MUTE, WILD, AUTO-RUN, RUN INDOORS, VIEW, AUTO ZOOM, HUD,
+  HUD LAYOUT/LOOK/SIZE/SHOW, FILTER, QUICK MENU, DARK MODE, THEME, BATTLE
+  options, FLY STYLE/AREA/ON, TAB BAR, LANGUAGE, RESET.
+- [x] D-pad/stick + A/B, touch, L/R; B/X/outside close.
+- [x] `L3` pause's COMPANION and SETTINGS open this native window, not the
+  320x240 core Companion.
+- [x] Host bridge for FF SPEED, REWIND, LCD, GAME VOLUME and MUTE
+  (`switch/ui/switch_host.h`, saved in `host.ini`).
+- [ ] EVOLVE and TAKE stay hidden: their live-party backends are not ported to
+  the libretro host. Showing them would be dead buttons.
+- [ ] FF MODE, GAME SPEED, SCENE SPEEDS and the game patches (REUSABLE TMS,
+  INSTANT TEXT, TRADE EVOS) stay hidden until the core applies them in this
+  host; they are stored by `pd_settings` but have no visible effect yet.
+- [ ] ACHIEVEMENTS and every tab without a native screen stay hidden.
+- [ ] Hardware validation of 4C is pending.
 - [ ] Acceptance: PARTY and SETTINGS fully usable; settings persist; no empty
   tabs; Android structure, not the core's 320x240 layout.
 

@@ -36,6 +36,7 @@
 #include "pd_menu.h"
 #include "pd_romart.h"
 #include "pd_settings.h"
+#include "pd_style.h"
 #include "pd_ui.h"
 #include "pd_ui_internal.h"
 #include <stdio.h>
@@ -1541,6 +1542,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.hasExpand = true;
   host.fieldSupported = fieldKnown; // AUTO-RUN (the field read tells walking from scripts, battles and bikes)
   host.hasCoreRows = true; // AUTO-RUN, DARK MODE, RESET SETTINGS
+  host.canSwitchParty = PD_BE_IS_GBA() && game.cfg && game.cfg->playerParty != 0;
+  host.canTake = false;           // party held-item TAKE: not ported to the libretro host yet
+  host.tradeEvoSupported = false; // summary EVOLVE: not ported to the libretro host yet
   host.hasFlightArea = freeFlight;
   host.flightSupported = freeFlight; // FLY STYLE / FLIGHT AREA / FLY ON (SCENIC needs scenic_ok, else classic)
   host.itemCanUse = polishedActions ? polished_potion : NULL;
@@ -2802,3 +2806,52 @@ bool pd_core_toggle_ff(void) { return quick_ff_set(!quickFf); }
 void pd_core_leave_game(void) { nativeLeave = true; }
 bool pd_core_leave_requested(void) { return nativeLeave; }
 void pd_core_clear_leave_request(void) { nativeLeave = false; }
+
+void pd_core_settings_apply(void) {
+  pd_settings_save(&settings, settingsPath);
+  pd_look_apply(&game, &settings);
+  pd_flight_area_resend();
+  hudDrawnKey = 0;
+  optionsDirty = true;
+}
+
+void pd_core_settings_reset(void) {
+  pd_settings_defaults(&settings);
+  pd_core_settings_apply();
+}
+
+bool pd_core_party_swap(int a, int b) {
+  const struct pd_config *cfg = game.cfg;
+  if (!cfg || cfg->gb || !cfg->playerParty || !core || !core->busWrite8 || snap.inBattle)
+    return false;
+  if (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_BATTLE))
+    return false;
+  const int count = snap.partyCount, stride = cfg->partyLayout ? cfg->partyLayout->size : pd_party_layout_vanilla.size;
+  if (a == b || a < 0 || b < 0 || a >= count || b >= count || stride <= 0 || stride > 128)
+    return false;
+  uint8_t first[128], second[128], check[128];
+  const uint32_t atA = cfg->playerParty + (uint32_t) (a * stride);
+  const uint32_t atB = cfg->playerParty + (uint32_t) (b * stride);
+  if (!pd_lr_read_memory(core, atA, first, (size_t) stride) ||
+      !pd_lr_read_memory(core, atB, second, (size_t) stride))
+    return false;
+  for (int i = 0; i < stride; i++)
+    core->busWrite8(core, atA + (uint32_t) i, second[i]);
+  for (int i = 0; i < stride; i++)
+    core->busWrite8(core, atB + (uint32_t) i, first[i]);
+  const bool ok = pd_lr_read_memory(core, atA, check, (size_t) stride) &&
+      !memcmp(check, second, (size_t) stride) &&
+      pd_lr_read_memory(core, atB, check, (size_t) stride) &&
+      !memcmp(check, first, (size_t) stride);
+  if (!ok) {
+    for (int i = 0; i < stride; i++)
+      core->busWrite8(core, atA + (uint32_t) i, first[i]);
+    for (int i = 0; i < stride; i++)
+      core->busWrite8(core, atB + (uint32_t) i, second[i]);
+    return false;
+  }
+  snap.valid = false;
+  return true;
+}
+
+void pd_core_refresh_snapshot(void) { snap.valid = false; }

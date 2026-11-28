@@ -6,7 +6,8 @@ validation pending.** The launcher from `origin/mac-launcher` is merged into
 HID touch integrated. Native hardening is in: `Swkbd` preset/guide/clean
 cancel, tabletop touch, explicit `appletMainLoop`, exit mode, and focus pause.
 Companion 4A (shared `ui_kit` + `pd_core_ui`) and 4B (native `L3` pause menu)
-are implemented; 4C (floating Companion + PARTY + SETTINGS) is next. The
+are implemented, and 4C (native floating window, PARTY, SETTINGS) is built as
+`dist/PokeDaisy-NX-companion-4c.nro`; 4C.1 (Android Quick Menu) is next. The
 pre-4C audit added the governing Android-horizontal rule in
 [`planning/ANDROID_PARITY.md`](planning/ANDROID_PARITY.md), removed dead
 prototype code, and corrected the launcher plan: Android's landscape
@@ -80,6 +81,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | yes (`clkrst` + HID) |
 | `dist/PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | yes (`clkrst` + HID, native pause) |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | yes (`clkrst` + HID, cleanup build) |
+| `dist/PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `4A8DF6378031619B6DD951A1B91F31985EDDCF1B9A29C7F634A4374684EDB93B` | yes (`clkrst` + HID, native Companion 4C) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 
@@ -139,9 +141,8 @@ Expected signs:
 - The launcher is TTF/Glass at native 720p/1080p, but it does not yet reproduce
   Android's landscape `GAMES / TOOLS / SETTINGS` rail; Settings is on `Y` as an
   interim. Launcher 1B corrects this.
-- The in-game Companion is still the core's 320x240 UI scaled by the host.
-  Companion 4A/4B are done; 4C (native floating window, PARTY, SETTINGS) is
-  next.
+- The in-game Companion has a native floating PARTY/SETTINGS window in 4C;
+  the remaining tabs are still the core's 320x240 UI until 4D-4E.
 - Android's ADD button is not present: Switch games are copied into
   `sdmc:/switch/pokedaisy/roms/`.
 - Online cover download, browser opening, Finder/Explorer reveal and moving

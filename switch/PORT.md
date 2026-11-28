@@ -135,7 +135,8 @@ port-specific reasons:
   equivalent here.
 - The native launcher does not yet reproduce Android's landscape
   `GAMES / TOOLS / SETTINGS` rail; that is Launcher 1B. The in-game Companion
-  is still the core's 320x240 UI scaled by the host until 4C.
+  has a native floating PARTY/SETTINGS window in 4C; the remaining tabs are
+  still the core's 320x240 UI until 4D-4E.
 - Android's ADD button is not present: ROMs are copied into
   `sdmc:/switch/pokedaisy/roms/`.
 - Hardware validation is pending.
