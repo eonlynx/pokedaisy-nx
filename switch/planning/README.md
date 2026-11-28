@@ -40,7 +40,7 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | `943d7989` — Companion 4C: native floating window, PARTY and SETTINGS |
+| Latest code | `9cfce40f` — Companion 4C: native floating window, PARTY, SETTINGS and logs |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-companion-4c.nro` |
