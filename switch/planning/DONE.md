@@ -177,6 +177,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `943d7989` | Companion 4C: native floating window, PARTY and SETTINGS. |
 | `1b7fd8a3` | Pre-4C audit: cleanup, Android parity ledger, launcher header/rail reconciliation. |
 | `51fa7cbc` | Companion 4B: native `L3` pause menu. |
 | `7aa6d912` | Companion 4A: shared `ui_kit` and `pd_core_ui` bridge. |
