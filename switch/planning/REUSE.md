@@ -3,7 +3,21 @@
 What can be taken from each tree, what is only a reference, and what must not be
 touched.
 
-General rule:
+## Mandatory rules
+
+1. **100% Android fidelity** (`app/`, landscape) is the target. Reuse C/C++
+   from `linux/`, `windows-support`, `macos-support` or `mac-launcher` when it
+   really matches Android, and adapt it to native 720p/1080p with TTF.
+2. **Every Android-touch surface must accept HID touch** on Switch (handheld and
+   tabletop), not only the controller.
+3. **One renderer, one input/focus/touch model, one path/save model and one
+   data model.** Standardize on every commit.
+4. **At most one build per turn.** Zero builds when no C/C++ changed.
+
+The full audit, incompatibilities and the adjusted 4C proposal are in
+[`STANDARDIZATION.md`](STANDARDIZATION.md).
+
+## General rule
 
 - **Android `app/` in landscape**: the structural and visual specification.
   See [`ANDROID_PARITY.md`](ANDROID_PARITY.md).

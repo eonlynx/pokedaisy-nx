@@ -66,6 +66,36 @@ Sizes: **S** / **M** / **L** / **XL**.
     duplicate checklist is now in this directory.
   - The stale "six line-icon buttons" comment in `launcher_ui.c` is fixed.
 
+### Standardization audit (required before expanding 4C)
+
+Full report: [`STANDARDIZATION.md`](STANDARDIZATION.md).
+
+- [ ] **One renderer/presenter** · L
+  - `ui_kit` gets an alpha-aware ARGB surface and one full-screen presenter.
+  - Migrate `launcher_ui`, `pause_ui` and `companion_ui`; remove key-color
+    fringing and duplicated textures.
+- [ ] **One input/focus/touch router** · L
+  - Normalize SDL/HID events into one `ui_event`; screens return consumed.
+  - Remove shared `pointerPulse`/`libraryClick` double-consumption.
+- [ ] **Touch parity gaps** · M
+  - Drag scrolling: launcher list/grid, pause rows, PARTY LEARN, SETTINGS list.
+  - Every Android-touch button/tab/list/modal must accept HID touch.
+- [ ] **One path/save service** · M
+  - `roms/`, `saves/`, `states/`, `covers/`, backups, `host.ini`, core
+    `settings.ini`, game settings.
+- [ ] **One settings action path** · M
+  - Unify `PD_ACTION_SETTINGS_CHANGED` with `pd_core_settings_apply`.
+  - Unify host volume/mute and core `gameVolume`/`gameMuted`, or mark one
+    read-only.
+- [ ] **Safe party swap** · M
+  - Pause/transaction around live party writes; check battle/transition and
+    rollback.
+- [ ] **Overlay owner** · M
+  - One manager for `nativePause`, `nativeOverlay`, pause and companion.
+  - Retire the legacy 320x240 host menu when native pages cover it.
+- [ ] **At most one build per turn** · S
+  - Zero builds when no C/C++ changed.
+
 ### Pre-4C audit (done)
 
 - [x] Removed the obsolete `switch/spikes/ui_kit` prototype (source, fonts, and
@@ -250,7 +280,12 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
   pass.
 - [ ] Hardware validation of the pause menu is still pending.
 
-### 4C - Window + PARTY + SETTINGS
+### 4C - Window + PARTY + SETTINGS (base implemented; revision pending)
+
+> The 4C shell, PARTY and SETTINGS exist (commit `943d7989`), but the
+> standardization audit ([`STANDARDIZATION.md`](STANDARDIZATION.md)) requires a
+> renderer/input/touch pass before 4C is called final. No new C/C++ was written
+> in the audit turn.
 
 - [x] `switch/ui/companion_ui.c/.h`: Android floating window over the game,
   0x8C dim, `SidePanel.kt` geometry (`879x634` at 720p, `1317x950` at

@@ -52,10 +52,12 @@ Documents reviewed to build it:
 
 The TTF launcher is built and audited, but **it has not been tested on a
 physical Switch yet**. The native Companion now has 4A (shared kit/bridge),
-4B (native `L3` pause) and 4C (floating window, PARTY, SETTINGS). 4C.1 (Android
-RING/GRID Quick Menu) is next. The pre-4C audit reconciled the Android parity
-rule: the launcher must adopt Android's landscape `GAMES / TOOLS / SETTINGS`
-rail, and the remaining Android-only features are inventoried in
+4B (native `L3` pause) and the 4C base (floating window, PARTY, SETTINGS). The
+standardization audit in [`STANDARDIZATION.md`](STANDARDIZATION.md) requires a
+renderer/input/touch revision before 4C is final; 4C.1 (Android RING/GRID Quick
+Menu) follows. The pre-4C audit reconciled the Android parity rule: the
+launcher must adopt Android's landscape `GAMES / TOOLS / SETTINGS` rail, and
+the remaining Android-only features are inventoried in
 [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 
 ## Naming
@@ -97,24 +99,25 @@ rail, and the remaining Android-only features are inventoried in
 
 ## Now: next steps
 
-1. **Test `PokeDaisy-NX-companion-4c.nro` on hardware** and record failures in
+1. **4C revision**: one `ui_kit` presenter, one input/touch router, drag
+   scrolling and safe party swap; see [`STANDARDIZATION.md`](STANDARDIZATION.md).
+2. **Test the resulting NRO on hardware** and record failures in
    `HARDWARE_TEST.md`: window geometry, PARTY, summary, SWITCH, SETTINGS,
    pick-lists, L3, touch, input masking, tabletop, Swkbd, exit.
-2. **Companion 4C.1**: Android RING/GRID Quick Menu on `L3`.
-3. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
+3. **Companion 4C.1**: Android RING/GRID Quick Menu on `L3`.
+4. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
    NUZLOCKE, native HUD (including the missing GAME look and MOVE ADVICE part).
-4. **Launcher 1B**: Android landscape rail (`GAMES / TOOLS / SETTINGS`),
+5. **Launcher 1B**: Android landscape rail (`GAMES / TOOLS / SETTINGS`),
    PixelSmall parity, exact frames, animated backdrop, badges, ToolsPage, media
    page. The previous no-rail decision is revoked. See
    [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
-5. **SET COVER**: dedicated PNG/JPG folder and visual picker, with the Fulldex
-   loader as reference.
-6. **CHEATS**: `pk_cheats.c` + loader/list + native UI.
+6. **SET COVER** and **CHEATS**.
 
 ## Index
 
 | Document | Contents |
 |---|---|
+| [`STANDARDIZATION.md`](STANDARDIZATION.md) | Compatibility/reuse audit, one renderer/input/path/data standard, regressions, adjusted 4C proposal. |
 | [`ANDROID_PARITY.md`](ANDROID_PARITY.md) | Governing rule, Android feature ledger, approved differences, legacy paths, forgotten requirements. |
 | [`SCHEDULE.md`](SCHEDULE.md) | Work order, dependencies, and size of each block. |
 | [`DONE.md`](DONE.md) | What is done, commits, and artifacts. |
@@ -132,6 +135,12 @@ rail, and the remaining Android-only features are inventoried in
   specification, in its **landscape** form. See
   [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 - Do not add features that do not exist in Android.
+- Reuse a C/C++ menu from `linux/`, `windows-support`, `macos-support` or
+  `mac-launcher` when it matches Android; adapt it to native 720p/1080p TTF.
+- Every Android-touch surface must accept HID touch in handheld and tabletop.
+- One `ui_kit` renderer, one input/focus/touch model, one path/save service and
+  one data model. See [`STANDARDIZATION.md`](STANDARDIZATION.md).
+- At most one build per turn; zero when no C/C++ changed.
 - `linux/library.c` is the data/action backend (`library_native_*`); its old
   drawing code is not the Switch UI.
 - Switch UI is written under `switch/ui/` using PokeDaisy's language: TTF,

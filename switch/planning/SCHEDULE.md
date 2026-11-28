@@ -6,10 +6,18 @@ block assumes the previous one.
 Sizes: **S** (one session), **M** (2–4 sessions), **L** (1–2 weeks), **XL**
 (several weeks / external dependency).
 
+Project rules now include: **100% Android fidelity**, **reuse desktop C/C++
+when it matches Android**, **HID touch on every Android-touch surface**, **one
+renderer/input/path/data architecture**, and **at most one build per turn**
+(zero when no C/C++ changed). See
+[`STANDARDIZATION.md`](STANDARDIZATION.md).
+
 Current position: **1 (native hardening)**, **3 (Companion 4A)**,
-**4 (Companion 4B)**, and **5 (Companion 4C)** are implemented, and the
-**pre-4C audit** is complete. Hardware test of 0/1/2b/3/4/5 is pending.
-Next code block: **5b (Companion 4C.1, Android Quick Menu)**.
+**4 (Companion 4B)**, **5 (Companion 4C base)** and the **standardization
+audit** are complete. 4C needs the renderer/input/touch revision before it is
+final. Hardware test of 0/1/2b/3/4/5 is pending.
+Next code block: **5a (4C revision: standardization + touch parity)**, then
+**5b (4C.1 Android Quick Menu)**.
 
 ## Recommended order
 
@@ -17,13 +25,15 @@ Next code block: **5b (Companion 4C.1, Android Quick Menu)**.
 |---|---|---|---|---|
 | 0 | Test the current NRO on hardware | S | — | A list of real failures, not guesses |
 | 0b | Pre-4C audit, cleanup, and parity rule | M | 0 | Dead code removed; Android ledger and rail correction documented |
+| 0c | Standardization and reuse audit | M | 0b | One renderer/input/path/data standard; regression and reuse report |
 | 1 | Harden native Switch | M | 0 | Correct `Swkbd`, tabletop touch, exit/focus |
 | 2 | SET COVER + RESET COVER | M | 1 | User PNG/JPG covers in `covers/` |
 | 2b | Launcher 1B: Android landscape rail, visual parity, media page | L | 0, 0b, 1 | Rail, PixelSmall, exact frames, animated backdrop, badges, media page |
 | 3 | Companion 4A: `ui_kit` + `pd_core_ui` bridge | M | 0 | Shared base, no visual change |
 | 4 | Companion 4B: native pause menu | M | 3 | `L3` opens a real TTF/Glass menu (interim; Android Quick Menu in 4C.1) |
-| 5 | Companion 4C: shell + PARTY + SETTINGS | L | 4 | Floating window operational |
-| 5b | Companion 4C.1: Android Quick Menu RING/GRID | M | 5 | `L3` becomes Android's Quick Menu |
+| 5 | Companion 4C: shell + PARTY + SETTINGS | L | 4 | Floating window operational (base; revision pending) |
+| 5a | 4C revision: renderer/input/touch standardization | M | 5, 0c | One presenter and event router; full touch parity; safe party swap |
+| 5b | Companion 4C.1: Android Quick Menu RING/GRID | M | 5a | `L3` becomes Android's Quick Menu |
 | 6 | Companion 4D: BAG, DEX, MAP, GUIDE | L | 5 | Main tabs complete |
 | 7 | Companion 4E: BATTLE, STATES, BOXES, CARD, NUZLOCKE | L | 6 | Parity with `pd_ui` |
 | 8 | Companion 4F: native HUD and polish | M | 7 | No pixel UI left in-game; GAME look, MOVE ADVICE, status bar, shaders, overlays |
@@ -47,7 +57,7 @@ Next code block: **5b (Companion 4C.1, Android Quick Menu)**.
 - Does not touch the Companion.
 
 ### Milestone B - "Native Companion"
-- 3, 4, 5, 5b, 6, 7, and 8.
+- 3, 4, 5, 5a, 5b, 6, 7, and 8.
 - The in-game experience stops being scaled 320x240 and becomes TTF/Glass at
   the real resolution, with Android's Quick Menu and Companion structure.
 - Keeps `pd_ui` as the state machine.

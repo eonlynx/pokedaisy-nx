@@ -168,6 +168,8 @@ audited on the host; **it does not** mean tested on hardware.
   planning directory (the duplicate checklist was removed).
 - [x] `switch/planning/ANDROID_PARITY.md`: governing rule and full Android
   feature ledger.
+- [x] `switch/planning/STANDARDIZATION.md`: compatibility/reuse audit,
+  one-renderer/input/path standard, regressions and adjusted 4C proposal.
 - [x] `README.md`: description, features, install, build, and "What is not in
   this build".
 - [x] `docs/manual/*`: Companion, cheats, saves, link play, Pal Park/Poké

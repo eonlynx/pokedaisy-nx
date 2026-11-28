@@ -1,0 +1,215 @@
+# Standardization and compatibility audit (pre-4C revision)
+
+This page records the audit requested before expanding Companion 4C. It does
+not change code. It defines the standard the Switch port must follow from now
+on, lists the incompatibilities found, and gives the adjusted 4C proposal.
+
+## 0. The three mandatory rules
+
+1. **100% Android fidelity, with reuse when it really matches.**
+   Android `app/` is the visual, functional and touch specification, in
+   landscape, within Horizon OS limits. If a C/C++ menu from `linux/`,
+   `windows-support`, `macos-support` or `mac-launcher` matches a large part of
+   Android, reuse it and adapt it to native 720p/1080p with TTF. **Every button,
+   tab, list, modal and control that is touch in Android must accept HID touch
+   on Switch (handheld and tabletop), not only the controller.**
+2. **Compatibility and standardization on every commit.**
+   The build mixes `3ds/`, `linux/`, `switch/ui/`, `libretro/`, mac/windows
+   branches, Fulldex and libnx. Every commit must keep one renderer, one
+   input/focus/touch model, one path/save model and one data model. No duplicate
+   libraries or conflicting state.
+3. **At most one build per turn.**
+   Make all C/C++ changes and checks first, then build once at the end. If no
+   C/C++ changed, do not build at all. This audit changed only `.md` files, so
+   it has **zero builds**.
+
+## 1. Module inventory and current incompatibilities
+
+| Module | Role today | Problem / risk |
+|---|---|---|
+| `switch/ui/ui_kit.c/.h` | Native ARGB/TTF primitives, text cache, Glass helpers | Only two fonts (PixelSmall/PixelOperator); no Atkinson; canvas is 24-bit RGB, so alpha is lost; no shared presenter. |
+| `switch/ui/launcher_ui.c` | Native launcher presentation | Own `frame` cache and lifecycle; uses `ui_kit` through macros; no Android rail; touch click/hold but no drag; not a shared surface. |
+| `switch/ui/pause_ui.c` | Native `L3` list | Own ARGB texture and key-color compositing; no scroll; not Android RING/GRID; touch rows/confirm only. |
+| `switch/ui/companion_ui.c` | Native 4C shell | Own ARGB texture and key-color compositing; tabs/close/rows touchable, but content scroll is controller-only; duplicate overlay ownership with pause. |
+| `switch/ui/companion_party.c` | Native PARTY | Touch slots/chips, but LEARN list scroll is D-pad-only; slot art is a palette approximation, not the game-specific Android slot assets. |
+| `switch/ui/companion_settings.c` | Native SETTINGS | Touch rows/pick-lists, but the long list cannot be dragged; some rows configure core state not yet reflected by the native window. |
+| `linux/main.c` | Host: SDL, HID, paths, audio, pacing, input globals | `pointerPulse`, `libraryClick`, `mouseWindowX`, `hostSet`, `muted` are shared globals; each screen consumes them differently. Legacy 320x240 host menu still reachable. |
+| `linux/library.c` | Daisy Launcher backend + legacy 640x360 drawing | Two roles in one file: data/actions (needed) and pixel drawing (not final). It owns its own paths, settings and cover worker. |
+| `libretro/pd_libretro.c` | Core bridge, `pd_canvas` 24-bit, settings, quick/HUD | `pd_settings` and `pd_canvas` are core-owned; native UI uses another model. `PD_ACTION_SETTINGS_CHANGED` and `pd_core_settings_apply` are two apply paths. |
+| `3ds/core/pd_ui*.c` | Companion state machine, 320x240 drawing | Data/actions reusable; pixel drawing is not native 720p; focus IDs and touch state are a third input model. |
+| `linux/quick_menu.c` | 320x240 RING/GRID Quick Menu | Good geometry/step/touch hit model; pixel visual. |
+| `linux/hud.c` | Pixel HUD, four layouts, three looks, sizes, parts | Missing Android GAME look and MOVE ADVICE; visual pixel; hit model useful. |
+| `linux/libretro-ds/companion_ui.cpp` | DS companion adapter | DS-specific layout/pages; pattern only, not Android GBA. |
+| `windows/ds-core/pd_ds_overlay.cpp` | Windows DS overlay | DS-specific engine and two-screen layout; not the Android GBA Companion. |
+| `linux/status_bar.c` | Does not exist | Android `GameStatusBar` (place, money, clock, battery) has no C implementation yet. |
+
+## 2. The single standard from now on
+
+### 2.1 One renderer
+
+- **Native Switch UI:** only `switch/ui/ui_kit.c/.h`. It owns SDL_TTF, fonts,
+  text cache, ARGB primitives and the final presenter.
+- **Core fallback:** `pd_canvas`/`pd_font` remain for the 320x240 core UI and
+  non-native hosts. They are never the final Switch presentation.
+- **Required change:** add an alpha-aware `ui_kit` surface/presenter (ARGB8888
+  with real alpha), and migrate `launcher_ui`, `pause_ui` and `companion_ui` to
+  it. This removes the magenta fringes caused by blending text/shapes into a
+  key color.
+
+### 2.2 One color/texture model
+
+- Standard: **ARGB8888 `0xAARRGGBB`** at the renderer output, with alpha.
+- `pd_canvas` stays RGB only for core drawing; native UI must not treat its
+  key-color layer as alpha.
+- One full-screen texture/presenter path for overlays; no per-screen texture
+  ownership duplicated in `pause_ui` and `companion_ui`.
+
+### 2.3 One input/focus/touch model
+
+- Add `switch/ui/input.c` (or equivalent) with a normalized `ui_event`:
+  pointer down/up/move, controller press/repeat/release, wheel, and a consumed
+  flag.
+- One owner at a time: launcher, game, pause, companion. Each screen exposes
+  `on_event()` and hit rectangles; the router sends the event once.
+- HID touch in handheld and tabletop is the same path as the mouse; dock has no
+  pointer.
+- **Every Android-touch surface must be touchable:** header actions, rail, tabs,
+  pills, cards, lists, modals, pick-lists, summary pages, scroll, long lists,
+  X/close and outside-dismiss. Controller-only scrolling is a bug.
+
+### 2.4 One path/save model
+
+- One `pd_paths`/`host_io` service owns `sdmc:/switch/pokedaisy/` and its
+  `roms/`, `saves/`, `states/`, `covers/`, `backups/`, `host.ini`, core
+  `settings.ini` and `game-settings/`.
+- `linux/library.c`, `linux/main.c`, `libretro/pd_libretro.c` and the native UI
+  must ask that service; no ad-hoc `snprintf` paths in each module.
+
+### 2.5 One data model
+
+- `pd_snapshot`: live game data.
+- `pd_settings`: core/Companion settings.
+- `library_native_*`: library data/actions.
+- `hostSet`: only host playback/audio/window settings.
+- `pd_ui`: state machine for core screens not yet native.
+- Native UI reads these; it does not keep parallel copies of game/settings
+  state.
+
+### 2.6 One action path
+
+- `PD_ACTION_SETTINGS_CHANGED` and `pd_core_settings_apply()` must become one
+  path: mutate `pd_settings`, persist, apply look/HUD, refresh.
+- Host volume/mute and core `gameVolume`/`gameMuted` must be unified or one must
+  be explicitly read-only.
+
+### 2.7 One overlay lifecycle
+
+- One owner flag/manager for `nativePause`, `nativeOverlay`, `pause_ui` and
+  `companion_ui`. Screens do not set each other's flags ad hoc.
+- The legacy 320x240 host menu (`START+SELECT`/`MENU`) is a duplicate path. It
+  stays only until native SETTINGS/STATES/HOTKEYS cover it, then it is removed
+  on Switch.
+
+## 3. Regressions and fragile points found
+
+| Area | Finding | Impact |
+|---|---|---|
+| Launcher | No Android rail; Add omitted; no drag; top bar only | Not 100% Android horizontal; touch list is click/hold, not drag. |
+| Pause | `PAUSED` list is not Android Quick Menu; long list has no scroll | Touch cannot reach all rows; 4C.1 required. |
+| Companion shell | Key-color compositing; duplicate texture/presenter; only PARTY/SETTINGS | Visual fringes; architecture duplication; missing tabs. |
+| PARTY touch | Slots/chips touchable; LEARN scroll only D-pad | Android touch parity broken for long learnsets. |
+| SETTINGS touch | Rows/pick-lists touchable; list not draggable | Long list cannot be dragged; D-pad only. |
+| Party swap | Writes live party records with `busWrite8` while the game runs | Risk if the game is mid-transition; needs a paused/transactional path. |
+| Settings | `pd_core_settings_apply` bypasses the core action; host/core volume duplicated | Two behaviors can drift. |
+| Legacy host menu | Still reachable with `START+SELECT` | Two in-game menus, neither Android. |
+| Pointer globals | `pointerPulse`/`libraryClick` consumed by multiple screens | Risk of double handling or lost taps. |
+| Fonts | `ui_kit` lacks Atkinson; core uses bitmap | Reading text not at Android fidelity; two font systems. |
+| Status bar | No C implementation | Android `GameStatusBar` missing. |
+| HUD | Missing GAME look and MOVE ADVICE | Android HUD parity incomplete. |
+| Launcher | No badges/media page/ToolsPage | Android launcher parity incomplete. |
+
+## 4. Launcher comparison
+
+Estimates are feature coverage, not a pixel diff.
+
+| Source | Structure vs Android classic | Visual vs Android | Touch | Verdict |
+|---|---:|---:|---|---|
+| `linux/library.c` (Linux/Mac/Windows branches) | ~75%: rail, header, pills, list/grid, game menu, settings, covers | ~55%: pixel Daisy Launcher at 640x360; no Android 1.25 metrics, exact frames, animated backdrop, media page | Pointer/wheel; rail/game actions; no native HID path by itself | **Backend and layout reference; do not use as final drawing.** |
+| `switch/ui/launcher_ui.c` | ~55%: top bar, pills, list/grid, game menu subset; no rail/Add/media | ~45%: native TTF/Glass, not Android pixel frames | Click/hold; no drag | **Keep as native shell; port the missing Android rail/frames/media.** |
+| `origin/macos-support` / `origin/mac-launcher` | Same `library.c` classic design; mac-launcher adds fixes/DS engine | Same ~55%; Cocoa menu not portable | Same | **Data/action reference only.** |
+| `origin/drake-dot-o/windows-support` | Same older `library.c` classic design | ~50%; no separate native UI | Same | **Data/action reference only.** |
+| Android `app/` | 100% spec | 100% spec | 100% spec | **Truth.** |
+
+Conclusion: replacing `launcher_ui.c` with `linux/library.c` would move
+backwards visually (640x360 pixel). The correct reuse is its **rail, layout,
+hit-testing and actions**, redrawn with `ui_kit` at 720p/1080p, plus Android's
+exact frames. Launcher 1B must add the rail and the media page.
+
+## 5. Pause menu comparison
+
+| Source | Android overlap | Touch | Verdict |
+|---|---:|---|---|
+| `switch/ui/pause_ui.c` | ~20-30%: save/load/FF/quick actions, but not RING/GRID | Rows/confirm yes; no scroll | Interim; replace with 4C.1. |
+| `linux/quick_menu.c` | ~80%: RING/GRID, action model, touch hits | `quick_hit` / `quick_list_hit` | **Reuse geometry/step/action model; redraw with TTF.** |
+| `windows/ds-core/pd_ds_overlay.cpp` | ~15-20%: DS quick menu/overlay | DS touch | Not Android GBA; pattern only. |
+
+## 6. Companion, HUD and Quick Menu comparison
+
+| Source | Behavior/data vs Android | Visual vs Android | Touch | Reuse |
+|---|---:|---:|---|---|
+| `3ds/core/pd_ui*.c` | ~85-90%: tabs, party, bag, dex, map, guide, battle, settings, states, boxes, card, nuzlocke | ~35-45%: 320x240 pixel | `pd_ui_touch` + hit ids | **State/data/actions yes; drawing no.** |
+| `linux/quick_menu.c` | ~80% | ~40% | `quick_hit` | **Geometry/action model for 4C.1.** |
+| `linux/hud.c` | ~75-85%: four layouts, three looks, sizes, parts | ~40-50% | `hud_hits`; host routes | **Data/hits; native 4F drawing.** |
+| `linux/libretro-ds/companion_ui.cpp` | ~20-30% (DS pages) | DS | DS touch | **Pattern only.** |
+| `windows/ds-core/pd_ds_overlay.cpp` | ~15-25% (DS) | DS | DS touch | **Pattern only.** |
+| `linux/status_bar.c` | 0% (missing) | 0% | — | **Implement in 4F.** |
+
+## 7. Adjusted 4C proposal
+
+The 4C base (shell + PARTY + SETTINGS) exists from commit `943d7989`. Before
+expanding it, apply this revision:
+
+1. **Standardize the renderer first.**
+   - `ui_kit` gets an alpha-aware surface and shared presenter.
+   - Migrate `pause_ui`/`companion_ui`; remove key-color fringing.
+   - Keep `launcher_ui` on the same presenter.
+2. **Standardize input/touch.**
+   - Add the `ui_event` router; screens return `consumed`.
+   - Add drag scrolling to launcher, pause, companion PARTY learn list and
+     SETTINGS list.
+   - Add touch to every Android-touch surface; verify handheld/tabletop.
+3. **Fix the party swap transaction.**
+   - Pause emulation or write between safe frames; check battle/transition;
+     verify rollback. Add logs and a refusal path.
+4. **Unify SETTINGS apply.**
+   - One `pd_settings` -> save -> `pd_look_apply` -> HUD refresh path.
+   - Unify host volume/mute with core settings or mark core rows read-only.
+5. **Shell fidelity.**
+   - Android tab bar rules: max 5 + gear, MORE only when native tabs exist.
+   - Add Android frame/backdrop details; keep the 879x634 / 1317x950 geometry.
+6. **PARTY fidelity.**
+   - Add INFO/EXP/type/gender; reuse `pd_party_source` palettes.
+   - EVOLVE/TAKE only when the live-memory backend exists; otherwise hidden.
+7. **SETTINGS fidelity.**
+   - Use the `pd_ui_settings.c` row catalogue; show a row only when its backend
+     is real for Switch.
+   - Add the missing rows as their engines land.
+8. **4C.1 Quick Menu.**
+   - Reuse `linux/quick_menu.c` RING/GRID geometry/step/action list.
+   - Redraw native TTF; ensure touch hits for every tile and list row.
+9. **Launcher 1B.**
+   - Add the Android landscape rail, exact frames, drag, badges, ToolsPage,
+     media page. Keep `library.c` as data/action backend.
+10. **Validation.**
+    - Controller and HID touch on every surface.
+    - No dead rows.
+    - One build at the end of the turn.
+
+## 8. Audit result for this turn
+
+- No C/C++ files changed.
+- **Zero builds**, as required.
+- Docs updated: this page, `REUSE.md`, `ANDROID_PARITY.md`, `PENDING.md`,
+  `SCHEDULE.md`.
+- Protected NROs untouched.
+- The 4C base is treated as a draft pending the standardization above.

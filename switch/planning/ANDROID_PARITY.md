@@ -5,16 +5,18 @@ with it, this page wins.
 
 ## 1. The rule
 
-1. **Maximum fidelity to `app/` in landscape.** The Switch UI must look,
-   behave, and be structured like Android's single-screen landscape UI. The
-   only accepted differences are Horizon OS limits and the fact that the
+1. **Maximum fidelity to `app/` in landscape, 100% target.** The Switch UI must
+   look, behave, and be structured like Android's single-screen landscape UI.
+   The only accepted differences are Horizon OS limits and the fact that the
    Switch is always one landscape screen.
 2. **No features outside Android.** Do not invent screens, buttons, modes, or
    settings that `app/` does not have. If a feature is not in Android, it is not
    a Switch requirement.
 3. **Reuse technique, not appearance.** `libnx`, Fulldex, Emerald NX, and
    mkxp-z are references for calls, loaders, lifecycle, and performance. The
-   visible UI is Android's.
+   visible UI is Android's. **When a C/C++ menu from `linux/`,
+   `windows-support`, `macos-support` or `mac-launcher` matches Android in a
+   large percentage, reuse it and adapt it to native 720p/1080p with TTF.**
 4. **Native resolution.** 1280x720 handheld and 1920x1080 dock are rendered at
    their real size. Do not open the 320x240 UI and scale it up.
 5. **Landscape only.** No portrait, fold, book, or bottom-phone navigation
@@ -26,12 +28,20 @@ with it, this page wins.
    its own buttons and sticks. Android's on-screen gamepad is a phone
    affordance, not a Switch feature. Touch remains for UI (launcher, menus,
    companion) in handheld and tabletop.
-8. **No dead buttons.** An action appears only when its backend is real. Never
-   show "not available on Switch yet".
-9. **Protected artifacts.** Never overwrite `dist/PokeDaisy-NX-companion-4b.nro`
-   (`AEE97521...`) or `dist/PokeDaisy-NX-daisy-launcher-ttf.nro`
-   (`F4142344...`).
-10. **Living documentation.** After every block, update this file and the rest
+8. **Touch parity.** Every button, tab, list, modal, pick-list, summary page and
+   scroll that is touch in Android must accept HID touch on Switch (handheld
+   and tabletop). Controller-only interaction is a bug.
+9. **One architecture.** One `ui_kit` renderer, one input/focus/touch model,
+   one path/save service and one data model. No duplicate libraries or
+   conflicting state. See [`STANDARDIZATION.md`](STANDARDIZATION.md).
+10. **At most one build per turn.** Make all C/C++ changes and checks first,
+    then build once at the end. If no C/C++ changed, do not build.
+11. **No dead buttons.** An action appears only when its backend is real. Never
+    show "not available on Switch yet".
+12. **Protected artifacts.** Never overwrite `dist/PokeDaisy-NX-companion-4b.nro`
+    (`AEE97521...`), `dist/PokeDaisy-NX-pre4c-audit.nro` (`DC3A1BC2...`) or
+    `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` (`F4142344...`).
+13. **Living documentation.** After every block, update this file and the rest
     of `switch/planning/` with status, commits, and artifacts.
 
 ## 2. Approved platform differences
@@ -354,7 +364,12 @@ user-visible function until its replacement lands.
 |---|---|---|
 | `linux/main.c` in-game host menu (320x240 `pd_menu`), opened with `MENU` / START+SELECT | It is not Android's UI; it duplicates the native pause | Keep until native SETTINGS/STATES/HOTKEYS cover every row, then remove on Switch (`POCKET_NATIVE_UI`) |
 | Core `pd_ui` 320x240 Companion on Switch | It is the interim bridge used by 4B COMPANION/SETTINGS | Replace tab by tab in 4C-4E; remove the bridge when the last tab is native |
-| Core inline Quick Menu builder and `pd_core_quick_items` | Two implementations of the same list | Extract one shared builder during 4C, or keep core-only for other frontends and document the split |
+| Core inline Quick Menu builder and `pd_core_quick_items` | Two implementations of the same list | Extract one shared builder during 4C.1, or keep core-only for other frontends and document the split |
+| `ui_kit` 24-bit canvas + `pause_ui`/`companion_ui` key-color layers | Three color/alpha conventions; magenta fringes | Standardize on one alpha-aware `ui_kit` surface/presenter |
+| `pointerPulse` / `libraryClick` / screen-local focus globals | The same tap can be consumed by different screens | One `ui_event` router with a consumed flag |
+| `host.ini` + core `settings.ini` + `library.txt` + ad-hoc paths | Two settings/path models | One path service and one settings owner per kind |
+| `PD_ACTION_SETTINGS_CHANGED` and `pd_core_settings_apply` | Two apply paths | One mutate/persist/apply path |
+| `nativePause` / `nativeOverlay` / pause/companion flags | Overlay ownership split across modules | One overlay manager |
 | `linux/library.c` legacy drawing (`library_draw`, `library_draw_top`) | Not the Switch UI | Keep as the non-native fallback and the host menu page renderer; never the final Switch UI |
 | `switch/spikes/ui_kit` | Obsolete prototype, duplicated fonts and code | **Removed in this audit** |
 | `switch/ANDROID_LAUNCHER_CHECKLIST.md` duplicate checklist | Duplicates `planning/PENDING.md` and mixes Spanish headings | Replaced by a pointer to the planning directory |
@@ -382,6 +397,10 @@ user-visible function until its replacement lands.
 
 ## 9. Audit result
 
+- **4C base exists** (commit `943d7989`), but the standardization audit in
+  [`STANDARDIZATION.md`](STANDARDIZATION.md) requires a renderer/input/touch
+  revision before it is final. No C/C++ changed and no build ran in that audit
+  turn.
 - **4C implemented:** native floating Companion (879x634 / 1317x950), PARTY
   with 2x3 slots and MOVES/STATS/LEARN summary, SWITCH, native SETTINGS with
   pick-lists, and `L3` integration. EVOLVE/TAKE and rows without a libretro
