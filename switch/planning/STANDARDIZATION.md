@@ -137,7 +137,7 @@ Estimates are feature coverage, not a pixel diff.
 
 | Source | Structure vs Android classic | Visual vs Android | Touch | Verdict |
 |---|---:|---:|---|---|
-| `linux/library.c` (Linux/Mac/Windows branches) | ~75%: rail, header, pills, list/grid, game menu, settings, covers | ~55%: pixel classic library at 640x360; missing Android's exact 1.25 metrics and media page | Pointer/wheel; rail/game actions; now HID drag and `Swkbd` search | **Use as the launcher.** Its 640x360 grid is the classic Android design; add the remaining header actions and album/media page, do not redraw it. |
+| `linux/library.c` (Linux/Mac/Windows branches) | ~75%: rail, header, pills, list/grid, game menu, settings, covers | ~55%: pixel classic library at 640x360; missing Android's exact 1.25 metrics and media page | Pointer/wheel; rail/game actions; HID drag | **Use as the launcher.** Its 640x360 grid is the classic Android design; add the missing header actions and media page; the Switch layout is full width, no rail. |
 | `switch/ui/launcher_ui.c` | ~55%: top bar, pills, list/grid, game menu subset; no rail/Add/media | ~45%: guessed TTF/Glass, wrong icons/proportions | Click/hold; no drag | **Removed.** It was a second design, not a port. |
 | `origin/macos-support` / `origin/mac-launcher` | Same `library.c` classic design; mac-launcher adds fixes/DS engine | Same ~55%; Cocoa menu not portable | Same | **Same renderer; reuse its fixes, not a new skin.** |
 | `origin/drake-dot-o/windows-support` | Same older `library.c` classic design | ~50%; no separate native UI | Same | **Same renderer; reuse its fixes.** |
@@ -255,21 +255,22 @@ What changed:
   by Linux, macOS and Windows. It already carries Android's `PD_LOGO`,
   `PD_ICON_STAR`, `PD_ICON_CLOCK`, `PD_ICON_SEARCH`, `PD_ICON_INFO`,
   `PD_ICON_GEAR`, `LIB_ICON_*`, `CategoryArt`, the quick-view colours, the
-  46-px rows, the rail, the legend and its menus.
-- The header now draws Android's actions with those existing assets:
-  SORT, SEARCH, VIEW, REFRESH, HELP and SETTINGS. ADD stays omitted because
-  Switch ROMs live in `roms/`; `SETTINGS` replaces the platform-only ADD slot.
+  54-px rows, the desktop rail, the legend and its menus.
+- The header now draws the Android screenshot's actions with those existing
+  assets: SORT, VIEW, ADD, REFRESH, HELP and SETTINGS. ADD explains the Switch
+  `roms/` path; SETTINGS moves to the header gear because the Switch classic
+  library has no left rail.
 - The canvas remains the classic 640x360 Android grid (`library_viewport`),
   scaled whole: 2x on the 1280x720 handheld panel, 3x on 1920x1080 dock. The
   design unit is the grid, not an assumed 1080p pixel size.
-- SEARCH uses the Switch `Swkbd` (the call that already existed in the native
-  menu); touch drag on the list and SETTINGS goes through the shared
+- The Switch page is full width (`x = M`, no `draw_rail`), matching the
+  screenshot. Touch drag on the list and SETTINGS goes through the shared
   `ui_event` router and `library_drag`.
 - The list row is Android's `LibraryRomRow`: title and path, no console tag;
   54-px row and 44-px cover on the 640x360 grid.
-- Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,129,984 bytes,
-  `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514`,
-  0 undefined symbols, commit `70857d4c`.
+- Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,125,888 bytes,
+  `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5`,
+  0 undefined symbols; commit recorded below.
 - Remaining audit items: `pause_ui` and the 4C Companion are still
   Switch-authored surfaces. They must be checked against the existing
   `pd_ui`/`GbaPartySlot`/`QuickMenu` assets before 4C.1, and any custom shape

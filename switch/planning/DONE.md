@@ -131,17 +131,18 @@ audited on the host; **it does not** mean tested on hardware.
   `linux/library.c` (Linux, macOS and Windows renderer): `PD_LOGO`,
   `PD_ICON_STAR`, `PD_ICON_CLOCK`, `PD_ICON_SEARCH`, `PD_ICON_INFO`,
   `PD_ICON_GEAR`, `LIB_ICON_*`, `CategoryArt`, pills, rows, rail, legend.
-- [x] Header extended from SORT + VIEW to SORT, SEARCH, VIEW, REFRESH, HELP and
-  SETTINGS using the existing assets; ADD stays omitted because Switch ROMs go
-  in `roms/`.
-- [x] SEARCH uses `Swkbd`; touch drag on the list and SETTINGS uses the shared
-  `ui_event` router (`library_drag`).
+- [x] Header extended from SORT + VIEW to SORT, VIEW, ADD, REFRESH, HELP and
+  SETTINGS using the existing assets; ADD explains the `roms/` path.
+- [x] Full-width page with **no left rail**, matching the Android screenshot;
+  Settings moves to the header gear.
+- [x] Touch drag on the list and SETTINGS uses the shared `ui_event` router
+  (`library_drag`).
 - [x] The 640x360 design grid is scaled whole (2x at 720p, 3x at 1080p); no
   guessed 1080p layout.
 - [x] List rows match `LibraryRomRow`: the game's path under the title, no
   console tag; 54-px rows and 44-px covers on the 640x360 grid.
-- [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,129,984 bytes, SHA-256
-  `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514`,
+- [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,125,888 bytes, SHA-256
+  `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5`,
   0 undefined symbols. The earlier `F9ED8D72...` build was superseded by the
   row correction above; commit `70857d4c`.
 - [ ] Hardware validation is pending.
@@ -158,16 +159,15 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] `PD_LOGO`, `PD_ICON_STAR`, `PD_ICON_CLOCK`, `PD_ICON_SEARCH`,
   `PD_ICON_INFO`, `PD_ICON_GEAR`, `LIB_ICON_*` and `CategoryArt`; no invented
   header icons or flower.
-- [x] Header actions SORT, SEARCH, VIEW, REFRESH, HELP, SETTINGS; ADD stays
-  absent because Switch games go in `roms/`.
+- [x] Header actions SORT, VIEW, ADD, REFRESH, HELP, SETTINGS; ADD explains the
+  Switch `roms/` path.
 - [x] Pills ALL / FAVORITES / RECENT / GB / GBC / GBA / DS / HACKS with the
   existing colours and counts; empty views stay hidden.
 - [x] List/grid rows, covers, titles, paths, favourite and save icons, and the
   selected ring from `library.c`.
-- [x] Rail `GAMES / TOOLS / SETTINGS`, bottom legend, game menu, settings,
-  rename/delete/backup/hide and light/dark themes.
-- [x] SEARCH through `Swkbd` and a real filter
-  (`library_native_set_search`).
+- [x] Rail `GAMES / TOOLS / SETTINGS` remains on desktop; the Switch classic
+  library is full width with Settings on the header gear, as in the screenshot.
+  Bottom legend, game menu, rename/delete/backup/hide and light/dark themes.
 - [x] Touch drag on the list and SETTINGS (`library_drag`).
 - [ ] Media page and remaining classic-library details: Launcher 1B.
 
@@ -230,7 +230,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-launcher-classic.nro` | 15,129,984 | `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514` | Current launcher correction; hardware pending |
+| `PokeDaisy-NX-launcher-classic.nro` | 15,125,888 | `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5` | Current launcher correction; hardware pending |
 | `PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | 5A build; hardware pending |
 | `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Previous 4C build; hardware pending |
 | `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |

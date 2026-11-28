@@ -25,9 +25,6 @@
 #endif
 #include <time.h>
 #include <unistd.h>
-#ifdef __SWITCH__
-#include <switch.h>
-#endif
 
 #include "cover_png.h"
 #include "pd_fs.h"
@@ -44,6 +41,7 @@
 /* The 3DS library's art (pd_library_draw.c): the rail's icons and the flower at 24 px. */
 extern const struct pd_art LIB_ICON_GAMES, LIB_ICON_EDIT, LIB_ICON_TRADE, LIB_ICON_SETTINGS;
 void lib_draw_logo_24(struct pd_canvas *c, int x, int y);
+static void open_folder(const char *dir);
 
 #define COVER 320 // a cover's square, in pixels: drawn at the screen's resolution, not the canvas's
 #define MAX_GAMES 1024
@@ -53,26 +51,7 @@ void lib_draw_logo_24(struct pd_canvas *c, int x, int y);
 #define PILL_H 22
 #define GAP 8
 #define LEGEND_H 28         // the button legend's height: the pages end above it, so it never covers a game or a row
-#define HEADER_BUTTONS 6    // SORT, SEARCH, VIEW, REFRESH, HELP, SETTINGS: Android's header, without ADD (ROMs go in roms/)
-
-#ifdef __SWITCH__
-/* The Switch keyboard for SEARCH: the same Swkbd call the native menus use. */
-static bool switch_text_input(const char *guide, const char *initial, char *out, size_t cap) {
-  SwkbdConfig kbd;
-  if (R_FAILED(swkbdCreate(&kbd, 0)))
-    return false;
-  swkbdConfigMakePresetDefault(&kbd);
-  swkbdConfigSetType(&kbd, SwkbdType_Normal);
-  if (guide)
-    swkbdConfigSetGuideText(&kbd, guide);
-  swkbdConfigSetInitialText(&kbd, initial ? initial : "");
-  swkbdConfigSetStringLenMax(&kbd, (u32)(cap - 1));
-  const Result rc = swkbdShow(&kbd, out, cap);
-  swkbdClose(&kbd);
-  fprintf(stderr, "[swkbd] guide=\"%s\" rc=0x%x\n", guide ? guide : "", (unsigned)rc);
-  return R_SUCCEEDED(rc);
-}
-#endif
+#define HEADER_BUTTONS 6    // SORT, VIEW, ADD, REFRESH, HELP, SETTINGS: the Android screenshot's header
 
 enum console { C_GB, C_GBC, C_GBA, C_DS };
 enum view { V_ALL, V_FAV, V_RECENT, V_GB, V_GBC, V_GBA, V_DS, V_HACKS, V_COUNT };
@@ -135,7 +114,7 @@ static int contentY, contentH, contentX, contentW;
 
 /* What the last draw laid out under the pointer: the same rectangles it drew, so clicks need no second copy of the layout. */
 enum {
-  LIB_HIT_SCROLLBAR = 100, LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_SEARCH, LIB_HIT_GRID, LIB_HIT_REFRESH, LIB_HIT_HELP,
+  LIB_HIT_SCROLLBAR = 100, LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_ADD, LIB_HIT_REFRESH, LIB_HIT_HELP,
 LIB_HIT_GEAR, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE,
 };
 struct lib_hit {
@@ -1707,7 +1686,9 @@ static void play(void) {
     picked = games[shown[selected]].path;
 }
 
-/* The library header: SORT, SEARCH, VIEW, REFRESH, HELP, SETTINGS (Android's header without ADD). */
+/* The library header: SORT, VIEW, ADD, REFRESH, HELP, SETTINGS, as in the
+ * Android launcher screenshot (no Search button; Settings moves to the header
+ * because Switch has no rail there). */
 static void header_action(int i) {
   switch (i) {
   case 0:
@@ -1719,23 +1700,23 @@ static void header_action(int i) {
     headerCursor = 0;
     break;
   case 1:
-#ifdef __SWITCH__
-    {
-      char q[64];
-      if (switch_text_input("SEARCH GAMES", search, q, sizeof q)) {
-        library_native_set_search(q);
-        focus = F_GAMES;
-      }
-    }
-#else
-    library_search_open();
-#endif
-    break;
-  case 2:
     grid = !grid;
     state_save();
     focus = F_HEADER;
-    headerCursor = 2;
+    headerCursor = 1;
+    break;
+  case 2:
+#ifdef __SWITCH__
+    say("Put games in sdmc:/switch/pokedaisy/roms");
+#else
+    {
+      char dir[PATH_MAX + 8];
+      snprintf(dir, sizeof dir, "%s/roms", dataDir);
+      mkdir(dir, 0755);
+      open_folder(dir);
+      say("Put games in this folder, or drop them here");
+    }
+#endif
     break;
   case 3:
     reloadWanted = true;
@@ -2052,8 +2033,10 @@ static void move_games(unsigned down) {
   if (!shownCount) {
     if (down & LIB_UP)
       focus = F_PILLS;
+#ifndef __SWITCH__
     if (down & LIB_LEFT)
       focus = F_RAIL;
+#endif
     return;
   }
   if (down & LIB_UP) {
@@ -2073,8 +2056,10 @@ static void move_games(unsigned down) {
   if (down & LIB_LEFT) {
     if (grid && selected % cols)
       selected--;
+#ifndef __SWITCH__
     else
       focus = F_RAIL, railCursor = P_GAMES;
+#endif
   }
   if ((down & LIB_RIGHT) && grid && selected % cols < cols - 1 && selected + 1 < shownCount)
     selected++;
@@ -2134,8 +2119,10 @@ void library_keys(unsigned down) {
       settingsCursor = (settingsCursor + 1) % n;
     if (down & (LIB_A | LIB_RIGHT))
       setting_step(settingsCursor, 1);
+#ifndef __SWITCH__
     if (down & LIB_LEFT)
       focus = F_RAIL, railCursor = P_SETTINGS;
+#endif
     if (down & LIB_B)
       page = P_GAMES, focus = F_GAMES;
     return;
@@ -2147,8 +2134,10 @@ void library_keys(unsigned down) {
       toolCursor = toolCursor < TOOLS - 1 ? toolCursor + 1 : TOOLS - 1;
     if (down & LIB_A)
       tool_run(toolCursor);
+#ifndef __SWITCH__
     if (down & LIB_LEFT)
       focus = F_RAIL, railCursor = P_TOOLS;
+#endif
     if (down & LIB_B)
       page = P_GAMES, focus = F_GAMES;
     return;
@@ -2171,8 +2160,10 @@ void library_keys(unsigned down) {
     if (down & LIB_LEFT) {
       if (headerCursor)
         headerCursor--;
+#ifndef __SWITCH__
       else
         focus = F_RAIL, railCursor = P_GAMES;
+#endif
     }
     if ((down & LIB_RIGHT) && headerCursor < HEADER_BUTTONS - 1)
       headerCursor++;
@@ -2192,8 +2183,10 @@ void library_keys(unsigned down) {
     if (down & LIB_LEFT) {
       if (at)
         step_view(-1);
+#ifndef __SWITCH__
       else
         focus = F_RAIL, railCursor = P_GAMES;
+#endif
     }
     if ((down & LIB_RIGHT) && at < n - 1)
       step_view(1);
@@ -2364,14 +2357,15 @@ static void header_icon(struct pd_canvas *c, int i, int cx, int cy) {
   case 0:
     mono(c, &SORT_ICON, cx - SORT_ICON.w, cy - SORT_ICON.h, 2, PD_LABEL);
     break;
-  case 1:
-    mono(c, &PD_ICON_SEARCH, cx - PD_ICON_SEARCH.w / 2, cy - PD_ICON_SEARCH.h / 2, 1, PD_LABEL);
-    break;
-  case 2: {
+  case 1: {
     const struct pd_mono *icon = grid ? &LIST_ICON : &GRID_ICON;
     mono(c, icon, cx - icon->w, cy - icon->h, 2, PD_LABEL);
     break;
   }
+  case 2:
+    pd_fill(c, cx - 1, cy - 6, 2, 13, PD_LABEL);
+    pd_fill(c, cx - 6, cy - 1, 13, 2, PD_LABEL);
+    break;
   case 3:
     ui_art_at(c, &LIB_ICON_TRADE, cx - 8, cy - 8, 1); // the existing trade/sync arrows
     break;
@@ -2384,7 +2378,7 @@ static void header_icon(struct pd_canvas *c, int i, int cx, int cy) {
   }
 }
 
-static const int HEADER_HITS[HEADER_BUTTONS] = {LIB_HIT_SORT, LIB_HIT_SEARCH, LIB_HIT_GRID,
+static const int HEADER_HITS[HEADER_BUTTONS] = {LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_ADD,
                                                 LIB_HIT_REFRESH, LIB_HIT_HELP, LIB_HIT_GEAR};
 
 static void draw_header(struct pd_canvas *c, int x, int w, const char *title, bool buttons) {
@@ -2402,7 +2396,7 @@ static void draw_header(struct pd_canvas *c, int x, int w, const char *title, bo
   pd_text_fit(c, title_x, pd_text_y(M, HEADER_H), title_w > 0 ? title_w : 1, title, PD_TITLE_TEXT, PD_TITLE_SHADOW);
   if (!buttons)
     return;
-  // SORT, SEARCH, GRID / LIST, REFRESH, HELP and SETTINGS: Android's HeaderIcons without ADD.
+  // SORT, VIEW, ADD, REFRESH, HELP and SETTINGS: the Android screenshot's header.
   for (int i = 0; i < HEADER_BUTTONS; i++) {
     int bx = x + w - f - 4 - (HEADER_BUTTONS - i) * (bw + gap) + gap, by = M + f + 2;
     pd_layered_two_tone(c, bx, by, bw, bh, 3, pd_cur->chip, pd_cur->chipCount, pd_cur->tabIdleFill, 0);
@@ -2722,8 +2716,13 @@ void library_draw(struct pd_canvas *c) {
   backdrop(c);
   spotCount = 0;
   libHitCount = 0;
+#ifdef __SWITCH__
+  // The Android screenshot's classic library is full width: no left rail. Settings is the header's gear.
+  int x = M, w = c->w - 2 * M;
+#else
   int rw = rail_w(), x = rw + M, w = c->w - x - M;
   draw_rail(c);
+#endif
   contentX = x;
   contentW = w;
   if (page == P_GAMES) {

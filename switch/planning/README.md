@@ -44,7 +44,7 @@ Documents reviewed to build it:
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-launcher-classic.nro` |
-| Latest test SHA-256 | `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514` |
+| Latest test SHA-256 | `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5` |
 | Audit NRO | `dist/PokeDaisy-NX-pre4c-audit.nro` |
 | Audit SHA-256 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | Undefined symbols | 0 |
@@ -74,10 +74,10 @@ permanent no-from-scratch rule. 4C.1 (Android RING/GRID Quick Menu) is next.
 
 - **Classic launcher, reused renderer**: `linux/library.c` (`library_draw` /
   `library_draw_top`) on the 640x360 Android design grid, scaled whole to
-  1280x720 / 1920x1080. Header with SORT, SEARCH, VIEW, REFRESH, HELP and
-  SETTINGS; pills, list/grid, covers, `Swkbd` search, menus, rail, legend and
-  themes come from the existing cross-platform code. ADD stays omitted because
-  Switch ROMs live in `roms/`.
+  1280x720 / 1920x1080. Full-width header with SORT, VIEW, ADD, REFRESH, HELP
+  and SETTINGS, as in the Android screenshot; pills, list/grid, covers, menus,
+  legend and themes come from the existing cross-platform code. No left rail on
+  the Switch classic library; ADD explains where `roms/` is.
 - Native TTF/Glass remains for the pause and 4C Companion surfaces.
 - GB/GBC/GBA with mGBA, EXPAND/ZOOM, HUD, Quick Menu, core Companion, saves,
   states, fast-forward, and rewind.
@@ -106,7 +106,7 @@ permanent no-from-scratch rule. 4C.1 (Android RING/GRID Quick Menu) is next.
 
 1. **Test `PokeDaisy-NX-launcher-classic.nro` on hardware** and record failures
    in `HARDWARE_TEST.md`: header actions, pills, list/grid, covers, touch drag,
-   `Swkbd` SEARCH, pause/Companion, tabletop, exit.
+   pause/Companion, tabletop, exit.
 2. **Companion 4C.1**: Android RING/GRID Quick Menu on `L3`, reusing
    `linux/quick_menu.c` geometry/actions with native TTF and HID touch.
 3. **Audit the remaining native surfaces** (`pause_ui`, 4C Companion) against

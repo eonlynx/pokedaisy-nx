@@ -75,7 +75,7 @@ Android reference: `LibraryScreen.kt`, `LibraryActivity.kt`, `LibraryTools.kt`,
 | Landscape left rail **GAMES / TOOLS / SETTINGS** | `LibraryScreen.kt:281-293`, `LibraryTools.kt:118-193` | **Done in the correction:** the classic `library.c` renderer already has the rail, and it is the live Switch launcher again | Keep the rail; media page remains Launcher 1B |
 | POKéDAISY layered title window | `LibraryFrame`, `OptionTitleWindow` | Partial: flower + TTF text | 1B |
 | Sort: NAME / LAST PLAYED / DATE ADDED | `LibrarySort` | Partial: NAME / LAST PLAYED only | 1B |
-| Search strip / `Swkbd` | `SearchStrip`, `Swkbd` | Done via `Swkbd`; not the exact strip | 1B |
+| Search strip / `Swkbd` | `SearchStrip`, `Swkbd` | Not in the provided screenshot's header; the search strip/media pass remains 1B | 1B |
 | Grid/list toggle | `LibraryHeaderIcon` | Done | Keep |
 | Add games | Document picker | **Not on Switch:** games go in `sdmc:/switch/pokedaisy/roms/`; no ADD button | Directory workflow, no picker |
 | Refresh | `LibraryHeaderIcon` | Done | Keep |
@@ -131,12 +131,12 @@ right:
 classic Android library also maps `Y` to Settings as a shortcut; that shortcut
 is not a header button and may stay on Switch alongside the rail.
 
-**ADD is not on Switch.** Android opens a document picker; Horizon has no
-system picker, so Switch games are copied into
-`sdmc:/switch/pokedaisy/roms/`. The Switch header therefore shows five
-actions (SORT, SEARCH, VIEW, REFRESH, HELP). ADD is not replaced by Settings
-and is not invented as a dead button. This is an approved platform
-difference, not a missing feature.
+**ADD on Switch.** Android opens a document picker; Horizon has no system
+picker, so Switch games are copied into `sdmc:/switch/pokedaisy/roms/`. The
+Android screenshot still shows ADD, so the translated header keeps it and it
+explains the `roms/` path instead of opening a picker. This is an approved
+platform difference: the button is not dead, it tells the player where the
+games go.
 
 ### Launcher decision change
 
@@ -407,10 +407,10 @@ user-visible function until its replacement lands.
 
 - **Launcher correction:** `switch/ui/launcher_ui.c/.h` was removed after 5A.
   The classic `linux/library.c` renderer is now the only launcher: `PD_LOGO`,
-  `PD_ICON_*`, `LIB_ICON_*`, `CategoryArt`, pills, rows and rail on the
-  640x360 Android grid, scaled whole. Header: SORT, SEARCH, VIEW, REFRESH,
-  HELP, SETTINGS; ADD is omitted because ROMs live in `roms/`. SEARCH uses
-  `Swkbd`; touch drag uses `library_drag` and the shared `ui_event`.
+  `PD_ICON_*`, `LIB_ICON_*`, `CategoryArt`, pills, rows and full-width page on
+  the 640x360 Android grid, scaled whole. Header: SORT, VIEW, ADD, REFRESH,
+  HELP, SETTINGS, as in the screenshot; ADD explains `roms/`. No left rail on
+  the Switch classic library; touch drag uses `library_drag` and `ui_event`.
 - **5A implemented** (`dist/PokeDaisy-NX-companion-5a.nro`): one alpha-aware
   `ui_kit` surface/presenter, `ui_event` pointer/drag router, safe party swap
   with frozen emulation, unified GAME VOLUME/MUTE in `pd_settings`, PARTY

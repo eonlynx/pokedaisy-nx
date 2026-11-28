@@ -133,13 +133,12 @@ Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md) and
 `linux/library.c` renderer and its Android assets; it is not the dual-screen
 `LauncherScreen`. The media page is still missing.
 
-- [x] **Landscape rail** · M — the classic `library.c` renderer already has
-  `GAMES / TOOLS / SETTINGS`; it is the primary path. Settings is also a header
-  action, as in the provided Android screenshot.
-- [x] **Header actions** · S — SORT, SEARCH, VIEW, REFRESH, HELP and SETTINGS
-  use `SORT_ICON`, `PD_ICON_SEARCH`, `GRID/LIST_ICON`, `LIB_ICON_TRADE`,
-  `PD_ICON_INFO` and `PD_ICON_GEAR`. ADD is intentionally absent: Switch games
-  go in `roms/`, and no picker is added.
+- [x] **Full-width layout** · M — the Switch classic library follows the
+  Android screenshot: no left rail, Settings in the header gear. Desktop keeps
+  the rail.
+- [x] **Header actions** · S — SORT, VIEW, ADD, REFRESH, HELP and SETTINGS use
+  `SORT_ICON`, `GRID/LIST_ICON`, the plus primitive, `LIB_ICON_TRADE`,
+  `PD_ICON_INFO` and `PD_ICON_GEAR`. ADD explains the `roms/` path on Switch.
 - [ ] Animated `DaisyBackdrop` (blobs, dots, petals/logo) · M
 - [ ] PixelSmall as default; PixelOperator optional; Atkinson for reading only · S
 - [ ] Three-copy text shadow and 1.25/1.0 metrics · S

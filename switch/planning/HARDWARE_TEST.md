@@ -7,7 +7,7 @@ works" and to keep a record of every failure.
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-launcher-classic.nro` | Classic `library.c` launcher: Android assets, 6 header actions, touch drag | `80A67D5C120788A5F2C58F63E4983EFFE0FE72BADDECF470EB68F4EF4B27E514` |
+| `dist/PokeDaisy-NX-launcher-classic.nro` | Classic `library.c` launcher: Android assets, 6 header actions, touch drag | `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5` |
 | `dist/PokeDaisy-NX-companion-5a.nro` | Companion 5A: alpha presenter, touch drag, safe swap, PARTY polish | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` |
 | `dist/PokeDaisy-NX-companion-4c.nro` | Companion 4C: native floating window, PARTY, SETTINGS | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | Pre-4C cleanup build (same behavior, dead code removed) | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
@@ -40,7 +40,7 @@ sdmc:/switch/pokedaisy/pokedaisy.nro
 - [ ] Launcher detects the resolution: 1280x720 handheld, 1920x1080 dock.
 - [ ] Top bar shows flower, `POKéDAISY`, and five buttons. **Interim:** the
   Android `GAMES / TOOLS / SETTINGS` rail arrives in Launcher 1B.
-- [ ] Sort, search, list/grid, refresh, and help respond.
+- [ ] Sort, list/grid, add, refresh, and help respond.
 - [ ] Pills ALL/FAV/RECENT/GB/GBC/GBA/DS/HACKS with correct counts.
 - [ ] List and grid show cover/title/path/save.
 - [ ] Light/dark theme and HIDDEN GAMES.
@@ -148,14 +148,13 @@ If exit fails, try `__nx_applet_exit_mode = 1` and an explicit
 
 ## 5e. Classic launcher correction
 
-- [ ] The launcher looks like the Android classic library: `POKéDAISY` logo,
-  header buttons, quick-view pills, list/grid rows, rail, legend and backdrop.
-- [ ] No invented header icon: SORT, SEARCH, VIEW, REFRESH, HELP and SETTINGS
-  use the app's existing pixel art.
-- [ ] ADD is absent (Switch ROMs live in `roms/`), not a dead button.
-- [ ] SEARCH opens `Swkbd`, filters the list and clears correctly.
-- [ ] REFRESH rescans `roms/`; HELP shows the legend; SETTINGS opens the rail's
-  SETTINGS page.
+- [ ] The launcher looks like the Android screenshot: full-width `POKéDAISY`
+  header (no left rail), header buttons, quick-view pills, list/grid rows,
+  legend and backdrop.
+- [ ] Header order and assets: SORT, VIEW, ADD, REFRESH, HELP and SETTINGS.
+- [ ] ADD explains the `sdmc:/switch/pokedaisy/roms` path; it is not dead.
+- [ ] REFRESH rescans `roms/`; HELP shows the legend; SETTINGS opens the
+  SETTINGS page with the header gear.
 - [ ] Touch drag scrolls the list/grid and SETTINGS; tap still opens a game.
 - [ ] The page is the 640x360 grid scaled whole at 720p/1080p, with no blurred
   or doubled pixels.

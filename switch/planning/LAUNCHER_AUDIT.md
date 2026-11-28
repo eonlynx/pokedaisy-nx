@@ -32,12 +32,12 @@ The parity rule requires Android's landscape layout: a **left
 | Android item | Source | Switch status |
 |---|---|---|
 | Sort | `launcherHeader()` / `LibraryHeaderIcon` | **Done**: NAME / LAST PLAYED picker |
-| Search | `launcherHeader()` / `SearchStrip` | **Done** via `Swkbd`; **partial** because it is a header action, not the exact strip |
+| Search | `launcherHeader()` / `SearchStrip` | **Pending 1B**: not in the provided screenshot's header | 
 | Grid/list | `launcherHeader()` | **Done** |
-| Add games | `launcherHeader()` / document picker | **Not on Switch**: ROMs are copied into `roms/`; no ADD button and no picker |
+| Add games | `launcherHeader()` / document picker | **Done as an instruction**: the + explains the `roms/` path; no picker on Horizon |
 | Refresh | `launcherHeader()` | **Done** |
 | Help | `launcherHeader()` | **Done** as control help |
-| Settings | Rail / `launcherKey` | **Pending**: rail becomes primary in 1B; `Y` stays as Android's shortcut |
+| Settings | Rail / `launcherKey` | **Done**: header gear opens SETTINGS; desktop keeps the rail |
 | POKéDAISY logo/title | `OptionTitleWindow` | **Partial**: flower + text, not the exact layered window |
 | Filter pills | `QuickViewPills.kt` | **Done**: ALL/FAV/RECENT/GB/GBC/GBA/DS/HACKS with counts and colours |
 | Button legend | `ButtonLegend` / `FaceButton` | **Partial**: text legend, not A/B/X/Y face buttons |
@@ -126,9 +126,10 @@ The strict audit removed:
   `REPLACE/SET/RESET COVER`, `LOAD SAVE`, `SAVE EDITOR`. They remain in the
   Android parity ledger, not deleted from the plan.
 - Dead icons and menu enums (`icon_plus`, `icon_gear`, old action IDs).
-- The invented header `+` and gear. The Switch header keeps Android's real
-  actions: SORT, SEARCH, VIEW, REFRESH, HELP; ADD is omitted because games go
-  in `roms/`; Settings is not a header button.
+- The earlier invented header `+` and gear were removed, then the Android
+  screenshot proved they are real actions; the current header follows that
+  screenshot: SORT, VIEW, ADD, REFRESH, HELP, SETTINGS. ADD explains the
+  `roms/` path on Switch.
 
 ## Landscape verification
 
