@@ -5,10 +5,12 @@ validation pending.** The launcher from `origin/mac-launcher` is merged into
 `switch/daisy-launcher`, builds as an NRO, and has the Switch clock boost and
 HID touch integrated. Native hardening is in: `Swkbd` preset/guide/clean
 cancel, tabletop touch, explicit `appletMainLoop`, exit mode, and focus pause.
-The TTF launcher is the classic subset, not full parity: Launcher 1B
-(PixelSmall exact metrics, animated backdrop, badges, ToolsPage and the `X`
-media page) and the native Companion 720p/1080p are still pending. melonDS
-remains pending. Live plan: [`planning/README.md`](planning/README.md).
+Companion 4A (shared `ui_kit` + `pd_core_ui`) and 4B (native `L3` pause menu)
+are implemented; 4C (floating Companion + PARTY + SETTINGS) is next. The TTF
+launcher is the classic subset, not full parity: Launcher 1B (PixelSmall exact
+metrics, animated backdrop, badges, ToolsPage and the `X` media page) is still
+pending. melonDS remains pending. Live plan:
+[`planning/README.md`](planning/README.md).
 
 ## Commits
 
@@ -73,6 +75,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-mGBA-lto.nro` | 13,445,304 | `907DF694B1663BA8CBBF0018CE6127059914736161DAF0A404BC293395344865` | no (mGBA + LTO) |
 | `dist/PokeDaisy-NX-daisy-launcher.nro` | 13,322,424 | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` | yes (`clkrst` + HID) |
 | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | yes (`clkrst` + HID) |
+| `dist/PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | yes (`clkrst` + HID, native pause) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 

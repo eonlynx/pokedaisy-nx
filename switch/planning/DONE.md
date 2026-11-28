@@ -44,6 +44,20 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] `nativeOverlay` in `pd_libretro.c`; the game keeps its native canvas.
 - [ ] Hardware validation of the refactor is still pending.
 
+## Companion 4B - native pause menu
+
+- [x] `switch/ui/pause_ui.c/.h`: centered Glass panel, TTF title/rows, output
+  size 720p/1080p.
+- [x] L3 opens/closes it; the core's own Quick Menu is disabled while the host
+  owns L3.
+- [x] Rows: field quick actions from `pd_core_quick_items`, SAVE STATE,
+  LOAD STATE, FAST-FORWARD, COMPANION, SETTINGS, LEAVE GAME, RESUME.
+- [x] Blocked quick actions dimmed with their reason; two-step confirmations
+  for LOAD STATE and LEAVE GAME.
+- [x] D-pad/stick, A/B, touch; the game keeps running behind with input masked.
+- [x] `pd_core_*` state/FF/leave/companion bridge.
+- [ ] Hardware validation of the pause menu is still pending.
+
 ## Native launcher
 
 > The current launcher is a **functional subset** of the classic Android
@@ -108,6 +122,9 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `f3b62251` | Native hardening: `Swkbd`, tabletop touch, lifecycle/exit/focus. |
+| `7aa6d912` | Companion 4A: shared `ui_kit` and `pd_core_ui` bridge. |
+| (HEAD) | Companion 4B: native `L3` pause menu. |
 | `c0918e11` | mGBA performance parity with FullDex. |
 | `9d38d328` | Spike 1 UI kit: TTF, touch, clocks, Glass. |
 | `9bba2f04` | Merge `origin/mac-launcher` into `switch/daisy-launcher`. |
@@ -120,7 +137,8 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | Current reference; hardware pending |
+| `PokeDaisy-NX-companion-4b.nro` | 15,125,888 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` | Current test build; hardware pending |
+| `PokeDaisy-NX-daisy-launcher-ttf.nro` | 15,109,504 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` | Reference launcher; hardware pending |
 | `PokeDaisy-NX-daisy-launcher.nro` | 13,322,424 | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` | Previous pixel launcher |
 | `PokeDaisy-NX-mGBA-base.nro` | 13,277,368 | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` | mGBA base without launcher/clock |
 | `PokeDaisy-NX-mGBA-lto.nro` | 13,445,304 | `907DF694B1663BA8CBBF0018CE6127059914736161DAF0A404BC293395344865` | mGBA + LTO |

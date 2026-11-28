@@ -715,6 +715,8 @@ static bool companion, companionWas, haveGame;
 /* The host owns the picture (native pause / Companion): the core keeps emulating
  * and updating the snapshot, but does not draw or consume its own overlay. */
 static bool nativeOverlay;
+static bool nativePause;
+static bool nativeLeave;
 static int frames;
 
 /* the HUD over the overworld (B2) */
@@ -1567,6 +1569,7 @@ static void layer_jump(void) {
   haveGameFrame = repeatedFrame = false;
   wideReady = false;
   snap.valid = false;
+  nativeLeave = false;
   job = JOB_NONE;
   flyAsk = flyStage = 0;
   gbTake = 0;
@@ -1878,7 +1881,7 @@ RETRO_API void retro_run(void) {
   int quickN = 0;
   // Built only while it is on screen (or the key that opens it is pressed): FLASH reads the map, REPEL reads the bag
   // and the other rows read party/state. Doing that every frame with the panel closed was pure per-frame work.
-  if ((quickOpen || quick_key())) {
+  if ((quickOpen || quick_key()) && !nativePause) {
     char repelWhy[32] = "";
     const bool pcMenu = polishedActions && (quickOpen || quick_key());
     const char *pcFieldWhy = pcMenu ? pd_field_input_reason(game.sha1, pd_lr_read_memory, core) : NULL;
@@ -1950,7 +1953,7 @@ RETRO_API void retro_run(void) {
       quickSel = 0;
     quick_set_grid(settings.quickGrid);
   }
-  if (quick_key() && !companion && !hudFocus) {
+  if (quick_key() && !companion && !hudFocus && !nativePause) {
     quickOpen = !quickOpen;
     flyList = repelList = false;
     flyAsk = 0;
@@ -2644,6 +2647,15 @@ const struct pd_game *pd_core_game(void) { return &game; }
 struct pd_settings *pd_core_settings(void) { return &settings; }
 const struct pd_host_info *pd_core_host_info(void) { return &host; }
 
+void pd_core_native_pause(bool on) {
+  nativePause = on;
+  if (on) {
+    quickOpen = false;
+    flyList = repelList = false;
+    flyAsk = 0;
+  }
+}
+
 void pd_core_native_overlay(bool on) {
   nativeOverlay = on;
   if (on) {
@@ -2653,3 +2665,140 @@ void pd_core_native_overlay(bool on) {
   }
 }
 bool pd_core_native_overlay_active(void) { return nativeOverlay; }
+
+void pd_core_open_companion(int tab) {
+  nativeOverlay = false;
+  quickOpen = false;
+  flyList = repelList = false;
+  companion = true;
+  pd_ui_set_tab(&ui, (enum pd_tab)tab);
+}
+
+int pd_core_quick_items(const struct quick_item **out) {
+  static struct quick_item items[QUICK_COUNT];
+  static char repelWhy[32];
+  int n = 0;
+  repelWhy[0] = 0;
+  const bool pcMenu = polishedActions;
+  const char *pcFieldWhy = pcMenu ? pd_field_input_reason(game.sha1, pd_lr_read_memory, core) : NULL;
+  if (pcOk || gbf || polishedActions)
+    items[n++] = (struct quick_item){QUICK_PC, false, false,
+        pcMenu ? polished_pc_reason(game.sha1, pd_lr_read_memory, core) : NULL, 0, 0, NULL};
+  if (flyCfg || gbf || polishedActions) {
+    int flyer = pcMenu ? pd_field_input_flyer(game.sha1, pd_lr_read_memory, core) : fly_flyer(&snap);
+    const char *why = flyer < 0 ? "No one in your party knows FLY" : NULL;
+    if (pcMenu)
+      why = pcFieldWhy ? pcFieldWhy : pd_field_input_fly_reason(game.sha1, pd_lr_read_memory, core);
+    items[n++] = (struct quick_item){QUICK_FLY, false, false, why,
+        flyer < 0 || flyer >= snap.partyCount ? 0 : snap.party[flyer].species, 0, NULL};
+  }
+  if (freeFlight)
+    items[n++] = (struct quick_item){QUICK_FLIGHT, false, false,
+        fly_flyer(&snap) < 0 ? "No one in your party knows FLY" : NULL, 0, 0, NULL};
+  if (flashCfg) {
+    int dark = flash_dark(core, flashCfg, &snap);
+    items[n++] = (struct quick_item){QUICK_FLASH, false, false,
+        flash_flasher(&snap) < 0 ? flash_reason(FLASH_NO_FLASHER) : dark == 0 ? flash_reason(FLASH_CANT_USE_HERE) : NULL,
+        0, 0, NULL};
+  }
+  if (itemsOk || polishedActions) {
+    int kinds = 0;
+    int kind[REPEL_KINDS];
+    for (int k = 0; k < REPEL_KINDS; k++) {
+      int item = polishedActions ? (int)pd_pc_repels[k].id : repel_kinds[k][0];
+      if ((!polishedActions || pcMenu) && bag_count(&snap, item) > 0)
+        kind[kinds++] = item;
+    }
+    int left = pcMenu ? polished_byte(PD_PC_REPEL_STEPS) : itemsOk ? repel_steps(core, game.cfg) : 0;
+    if (left)
+      snprintf(repelWhy, sizeof repelWhy, "%d steps left", left);
+    const char *why = pcFieldWhy ? pcFieldWhy : left ? repelWhy : kinds ? NULL : "No REPEL in your bag";
+    int icon = polishedActions ? (int)pd_pc_repels[0].id : repel_kinds[0][0];
+    items[n++] = (struct quick_item){QUICK_REPEL, false, false, why, 0, kinds ? kind[kinds - 1] : icon, NULL};
+  }
+  if (bikeOk || polishedActions) {
+    int bike = polishedActions ? (pcMenu && bag_count(&snap, PD_PC_BICYCLE) ? PD_PC_BICYCLE : 0) : bag_bike(&snap);
+    bool riding = pcMenu ? polished_byte(PD_PC_PLAYER_STATE) == 1 :
+        (fieldFlags & PK_FIELD_AVATAR) && (fieldFlags & PK_FIELD_BIKE);
+    items[n++] = (struct quick_item){QUICK_BIKE, false, false,
+        pcFieldWhy ? pcFieldWhy : bike ? NULL : "No bike in your bag", 0,
+        bike ? bike : polishedActions ? PD_PC_BICYCLE : 360, riding ? "GET OFF" : NULL};
+  }
+  if (wildSwitch || gbf || polishedActions)
+    items[n++] = (struct quick_item){QUICK_WILD, settings.wildOff, false,
+        settings.wildOff ? NULL : pcFieldWhy, 0, 0, NULL};
+  if (out)
+    *out = items;
+  return n;
+}
+
+void pd_core_quick_activate(int index) {
+  const struct quick_item *items = NULL;
+  const int n = pd_core_quick_items(&items);
+  if (!items || index < 0 || index >= n || items[index].why)
+    return;
+  switch (items[index].action) {
+  case QUICK_PC:
+    if (polishedActions)
+      polished_open_pc();
+    else {
+      job = JOB_PC;
+      jobFrames = 0;
+    }
+    break;
+  case QUICK_FLY:
+    if (polishedActions) {
+      if (!pd_binput_field_start(&polishedInput, PD_FIELD_FLY, 0, 0))
+        notice(pd_field_input_message(&polishedInput.field));
+    } else
+      flyAsk = 1;
+    break;
+  case QUICK_FLIGHT:
+    takeOff = true;
+    break;
+  case QUICK_FLASH:
+    flashAsk = 1;
+    break;
+  case QUICK_REPEL:
+    if (polishedActions)
+      polished_use((int)pd_pc_repels[0].id);
+    else {
+      job = JOB_REPEL;
+      jobItem = repel_kinds[0][0];
+      jobFrames = 0;
+    }
+    break;
+  case QUICK_BIKE:
+    if (polishedActions)
+      polished_use(PD_PC_BICYCLE);
+    else {
+      job = JOB_BIKE;
+      jobItem = bag_bike(&snap);
+      jobFrames = 0;
+      jobTries = 15;
+    }
+    break;
+  case QUICK_WILD:
+    settings.wildOff = !settings.wildOff;
+    pd_settings_save(&settings, settingsPath);
+    notice(settings.wildOff ? "Wild encounters off" : "Wild encounters on");
+    break;
+  case QUICK_COMPANION:
+    pd_core_open_companion(PD_TAB_PARTY);
+    break;
+  case QUICK_HUD:
+    hud_focus_start();
+    break;
+  default:
+    break;
+  }
+}
+
+bool pd_core_state_exists(void) { return quick_state_exists(); }
+bool pd_core_state_save(void) { return quick_state_save(); }
+bool pd_core_state_load(void) { return quick_state_load(); }
+bool pd_core_ff_on(void) { return quickFf; }
+bool pd_core_toggle_ff(void) { return quick_ff_set(!quickFf); }
+void pd_core_leave_game(void) { nativeLeave = true; }
+bool pd_core_leave_requested(void) { return nativeLeave; }
+void pd_core_clear_leave_request(void) { nativeLeave = false; }

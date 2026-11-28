@@ -26,19 +26,18 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest commit | `86295199` - *Switch: strict launcher audit, real menu actions and Swkbd* |
+| Latest code | Companion 4B: native pause menu (see git log) |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
-| Size | 15,109,504 bytes |
-| SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
+| Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
+| Latest test NRO | `dist/PokeDaisy-NX-companion-4b.nro` |
+| Latest test SHA-256 | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
 | Undefined symbols | 0 |
 | Hardware | **Final test pending** |
 
 The TTF launcher is built and audited, but **it has not been tested on a
-physical Switch yet**. The native 720p/1080p Companion has not started either:
-what exists today is the core's 320x240 Companion scaled by the host.
-
-This plan has not touched the NRO: it only adds documents under
-`switch/planning/`.
+physical Switch yet**. The native Companion has started: 4A (shared kit and
+bridge) and 4B (native pause menu) are implemented; 4C (floating Companion,
+PARTY, SETTINGS) is next.
 
 ## Naming
 
@@ -60,6 +59,11 @@ This plan has not touched the NRO: it only adds documents under
   **media page** (`X`). See [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
 - GB/GBC/GBA with mGBA, EXPAND/ZOOM, HUD, Quick Menu, core Companion, saves,
   states, fast-forward, and rewind.
+- Native hardening: `Swkbd` preset/guide/cancel/log, tabletop touch, explicit
+  `appletMainLoop`, exit mode, focus pause and clock restore.
+- Companion 4A: shared `ui_kit` and `pd_core_ui` bridge.
+- Companion 4B: native pause menu on `L3` with field quick actions, save/load,
+  fast-forward, companion/settings, leave, confirmations, controller and touch.
 - mGBA performance baseline, `clkrst` at 1785 MHz, and HID touch.
 
 > **The Companion already exists inside the core.** `libretro/CMakeLists.txt`
@@ -71,17 +75,17 @@ This plan has not touched the NRO: it only adds documents under
 
 ## Now: next steps
 
-1. **Test the current NRO on hardware** and record failures in
-   `HARDWARE_TEST.md`.
-2. **Harden native Switch**: `Swkbd`, touch in tabletop, lifecycle/exit, focus.
-3. **Launcher 1B**: isolated prototype of the native shell with PixelSmall,
-   exact pixel frames, animated backdrop, and the media page. See
-   [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
-4. **SET COVER**: the smallest large feature, with a PNG/JPG loader already
-   proven in Fulldex.
-5. **Native Companion 4A-4C**: shared kit, core bridge, window + PARTY +
-   SETTINGS.
-6. **CHEATS**: existing engine (`pk_cheats.c`) plus list/loader and native UI.
+1. **Test `PokeDaisy-NX-companion-4b.nro` on hardware** and record failures in
+   `HARDWARE_TEST.md`: L3, pause rows, confirmations, touch, input masking,
+   save/load, leave, tabletop touch, Swkbd, exit.
+2. **Companion 4C**: floating Companion window + PARTY + SETTINGS.
+3. **Companion 4D-4F**: BAG, DEX, MAP, GUIDE, BATTLE, STATES, BOXES, CARD,
+   NUZLOCKE, native HUD.
+4. **SET COVER**: dedicated PNG/JPG folder and visual picker, with the Fulldex
+   loader as reference.
+5. **Launcher 1B**: PixelSmall parity, exact frames, animated backdrop, badges,
+   full ToolsPage, media page. See [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
+6. **CHEATS**: `pk_cheats.c` + loader/list + native UI.
 
 ## Index
 

@@ -7,7 +7,8 @@ works" and to keep a record of every failure.
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | Current TTF launcher + core | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
+| `dist/PokeDaisy-NX-companion-4b.nro` | Companion 4B: native pause menu + hardening | `AEE97521CE0F466F8A50D3C8455F003931E9E281173F4BCDAE1B8A5877BDAD02` |
+| `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` | Previous TTF launcher + core | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | `dist/PokeDaisy-NX-daisy-launcher.nro` | Previous pixel launcher | `3377B350503111E79C2D9121BB05DEC8244A6C114D8D1AFD9EDF54B3520B361A` |
 | `dist/PokeDaisy-NX-mGBA-base.nro` | mGBA base without launcher/clock | `BB64E04F57CA95304D0321A6C128633A88D4DCBBD6FFF6127F59ABBCCE9B16BE` |
 | `dist/PokeDaisy-NX-mGBA-lto.nro` | mGBA + LTO | `907DF694B1663BA8CBBF0018CE6127059914736161DAF0A404BC293395344865` |

@@ -35,7 +35,8 @@ add_executable(pokedaisy-switch
   ../linux/cover_png.c
   ../3ds/desktop/pd_png.c
   ui/launcher_ui.c
-  ui/ui_kit.c)
+  ui/ui_kit.c
+  ui/pause_ui.c)
 target_include_directories(pokedaisy-switch PRIVATE
   ../linux
   ../3ds/core

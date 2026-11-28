@@ -41,6 +41,8 @@
 #include "library.h"
 #ifdef POCKET_NATIVE_UI
 #include "launcher_ui.h"
+#include "pause_ui.h"
+#include "pd_core_ui.h"
 #endif
 #ifdef __APPLE__
 #include "mac_menu.h"
@@ -1798,6 +1800,10 @@ static void present_game(const struct pd_menu *menu) {
     SDL_RenderCopy(renderer, slotThumb, NULL, &dst);
   }
   uint64_t t = SDL_GetPerformanceCounter();
+#ifdef POCKET_NATIVE_UI
+  if (pause_ui_active())
+    pause_ui_present(renderer, ow, oh);
+#endif
   SDL_RenderPresent(renderer);
   presentMs += (double)(SDL_GetPerformanceCounter() - t) * 1000.0 / SDL_GetPerformanceFrequency();
 }
@@ -2596,6 +2602,19 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
   int frames = 0;
   uint64_t due = SDL_GetPerformanceCounter(), lastStart = 0, lastFrame = due;
   ffQuick = false; // a new game starts at normal speed
+#ifdef POCKET_NATIVE_UI
+  pd_core_clear_leave_request();
+  if (pause_ui_init()) {
+    pd_core_native_pause(true); // the host owns L3: no core Quick Menu
+    int pw = 1280, ph = 720;
+    SDL_GetRendererOutputSize(renderer, &pw, &ph);
+    pause_ui_resize(pw, ph);
+    fprintf(stderr, "[pause] native pause menu ready (%dx%d)\n", pw, ph);
+  } else {
+    pd_core_native_pause(false); // no native menu: keep the core's Quick Menu
+    fprintf(stderr, "[pause] native pause menu unavailable; core Quick Menu kept\n");
+  }
+#endif
   pacing_start(hz);
   while (running && !leave) {
     uint64_t frameStart = SDL_GetPerformanceCounter();
@@ -2637,6 +2656,31 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
     const unsigned menuChord = (1u << START) | (1u << SELECT);
     const bool menuChordDown = (held & menuChord) == menuChord;
     bool menuKey = down(MENU) || (comboMenu && menuChordDown && (pressed & menuChord));
+#ifdef POCKET_NATIVE_UI
+    const bool pauseWasActive = pause_ui_active();
+    // L3 is the native pause menu. The core's own Quick Menu is disabled for this
+    // game (pd_core_native_pause), so L3 never opens two menus.
+    if (down(L3) && !menuOpen) {
+      if (pause_ui_active()) {
+        pause_ui_close();
+        pd_core_native_overlay(false);
+      } else {
+        pause_ui_open();
+        pd_core_native_overlay(true);
+      }
+    }
+    if (pause_ui_active()) {
+      menuKey = false;
+      const int pdir = (down(DOWN) ? 1 : 0) - (down(UP) ? 1 : 0);
+      pause_ui_keys(pdir, down(A) != 0, down(B) != 0);
+      if (pointerPulse > 0)
+        pause_ui_pointer(mouseWindowX, mouseWindowY, true);
+      if (pd_core_leave_requested())
+        leave = true;
+      if (!pause_ui_active())
+        pd_core_native_overlay(false);
+    }
+#endif
     snprintf(rows[M_RESUME], 40, "RESUME");
     snprintf(rows[M_SAVE], 40, "SAVE STATE");
     snprintf(rows[M_LOAD], 40, "LOAD STATE");
@@ -2670,7 +2714,11 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
       modifierPending = modifierUsed = false;
       pulseLeft = 0;
       inputReset = false;
+#ifdef POCKET_NATIVE_UI
+      if (!pause_ui_active() && (menuKey || menuChordDown))
+#else
       if (menuKey || menuChordDown)
+#endif
         menuConsumed |= held;
     }
     if (menuKey) {
@@ -2980,6 +3028,14 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
     if (pointerPulse > 0)
       pointerPulse--;
     gameKeys = joypad((held & ~hotkeyMask & ~((1u << MENU) | (1u << FFKEY) | (1u << RWKEY))) | modifierPulse);
+#ifdef POCKET_NATIVE_UI
+    if (pause_ui_active() || pauseWasActive) {
+      gameKeys = 0;
+      pointerDown = 0;
+      pointerPulse = 0;
+      libraryClick = false;
+    }
+#endif
     uint64_t t = SDL_GetPerformanceCounter();
     if (rewinding) {
       muted = true;
@@ -3034,6 +3090,11 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
   slotThumbShow = false;
   free(sramCopy.data);
   rewind_clear();
+#ifdef POCKET_NATIVE_UI
+  pause_ui_close();
+  pd_core_native_overlay(false);
+  pd_core_native_pause(false);
+#endif
   core.unload_game();
   core.deinit();
   core_close();

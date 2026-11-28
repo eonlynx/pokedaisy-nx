@@ -210,15 +210,18 @@ presentation with TTF/Glass at 1280x720 / 1920x1080.
 
 ### 4B - Native pause menu (`L3`)
 
-- [ ] `switch/ui/pause_ui.c/.h`.
-- [ ] Centered Glass window: 560x480 at 720p; 840x720 at 1080p.
-- [ ] `RESUME`, `pd_core_quick_items` actions (PC, HEAL, FLY, TAKE OFF, FLASH,
-  REPEL, BIKE, WILD), `SAVE STATE`, `LOAD STATE`, `FAST-FORWARD`,
+- [x] `switch/ui/pause_ui.c/.h`, centered Glass panel scaled at 720p/1080p.
+- [x] `RESUME`, field actions from `pd_core_quick_items` (PC, FLY, TAKE OFF,
+  FLASH, REPEL, BIKE, WILD), `SAVE STATE`, `LOAD STATE`, `FAST-FORWARD`,
   `COMPANION`, `SETTINGS`, `LEAVE GAME`.
-- [ ] Blocked rows with their `why`, dimmed.
-- [ ] Native confirmations for LOAD/LEAVE.
-- [ ] Game input zeroed; core keeps running.
-- [ ] Acceptance: no pixel Quick Menu; same actions; no dead rows.
+- [x] Blocked rows dimmed with their `why`.
+- [x] Native confirmations for LOAD and LEAVE.
+- [x] Game input zeroed; core keeps running.
+- [x] D-pad/stick, A/B, touch.
+- [x] Acceptance: no pixel Quick Menu on L3; same actions; no dead rows.
+- [ ] HEAL is not in the core quick list yet; it belongs to a later field-action
+  pass.
+- [ ] Hardware validation of the pause menu is still pending.
 
 ### 4C - Window + PARTY + SETTINGS
 

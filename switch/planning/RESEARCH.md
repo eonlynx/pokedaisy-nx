@@ -4,6 +4,11 @@ This page separates what has already been investigated from what still needs a
 spike, a build, or hardware. It exists because several conclusions in the plan
 are research results, not proven code.
 
+Implemented since this page was written: native hardening (`Swkbd` preset/guide,
+tabletop touch, `appletMainLoop`, exit mode, focus pause), Companion 4A
+(`ui_kit` + `pd_core_ui`) and Companion 4B (native `L3` pause menu). Their
+hardware validation is still open.
+
 ## Research already done
 
 | Area | Result | Where it is recorded |
