@@ -179,6 +179,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `6a5e7dc0` | Compatibility, reuse and standardization audit. |
 | `9cfce40f` | Companion 4C lifecycle and party-swap logs. |
 | `943d7989` | Companion 4C: native floating window, PARTY and SETTINGS. |
 | `1b7fd8a3` | Pre-4C audit: cleanup, Android parity ledger, launcher header/rail reconciliation. |
