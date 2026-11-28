@@ -2253,7 +2253,7 @@ static const char *const TOOLBOX_ROWS[] = {
     "krrrrrrrrrrrrrrk", "kddddddddddddddk", ".kkkkkkkkkkkkkk.", "................",
 };
 static const uint32_t TOOLBOX_COLORS[] = {0x303038, 0xA8A8B8, 0xFF9080, 0xE04040, 0xA02828, 0xF8D030};
-static const struct pd_art TOOLBOX = {16, 16, TOOLBOX_ROWS, "kghrdy", TOOLBOX_COLORS};
+const struct pd_art LIB_ICON_TOOLBOX = {16, 16, TOOLBOX_ROWS, "kghrdy", TOOLBOX_COLORS};
 
 static const char *const SAVE_ROWS[] = {"1111111..", "1.1111.1.", "1.1111.11", "1.......1", "1.11111.1",
                                         "1.1...1.1", "1.11111.1", "111111111"};
@@ -2336,7 +2336,7 @@ static void draw_rail(struct pd_canvas *c) {
   int rw = rail_w();
   // Docked to the screen's edge: its frame only on the side facing the page.
   pd_layered_box(c, -8, -8, rw + 8, c->h + 16, 3, pd_cur->list, pd_cur->listCount, PD_LIST_FILL);
-  const struct pd_art *art[P_COUNT] = {&LIB_ICON_GAMES, &TOOLBOX, &LIB_ICON_SETTINGS};
+  const struct pd_art *art[P_COUNT] = {&LIB_ICON_GAMES, &LIB_ICON_TOOLBOX, &LIB_ICON_SETTINGS};
   int ih = 56;
   for (int i = 0; i < P_COUNT; i++) {
     int x = 6, y = M + i * (ih + 6), w = rw - 14;

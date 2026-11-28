@@ -40,25 +40,26 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | `78ff9ae6` — launcher: full-width Android screenshot layout |
+| Latest code | Launcher literal translation (`linux/library_android.c`); commit recorded below |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-launcher-classic.nro` |
-| Latest test SHA-256 | `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5` |
+| Latest test SHA-256 | `B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2` |
 | Audit NRO | `dist/PokeDaisy-NX-pre4c-audit.nro` |
 | Audit SHA-256 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
 | Undefined symbols | 0 |
 | Hardware | **Final test pending** |
 
-The classic launcher is now the existing `linux/library.c` renderer, not a
-second Switch-only UI: Android's `PD_LOGO`, `PD_ICON_*`, `LIB_ICON_*`,
-`CategoryArt`, pills, rows and rail, on the 640x360 design grid scaled whole
-(2x/3x). The native Companion has 4A (shared kit/bridge), 4B (native `L3`
-pause), the 4C base (floating window, PARTY, SETTINGS) and the 5A
-standardization/touch pass (alpha presenter, `ui_event` drag router, safe
-party swap, unified volume/mute, PARTY INFO/EXP/palette). The pre-4C audit
-reconciled the Android parity rule, and the launcher correction added the
-permanent no-from-scratch rule. 4C.1 (Android RING/GRID Quick Menu) is next.
+The launcher is now `linux/library_android.c`, a literal C translation of
+Android's `LibraryFrame`, `LibraryNav`, `OptionTitleWindow`,
+`OptionListWindow`, `QuickViewPills`, `LibraryRomRow/Tile`, `CategoryArt`,
+`ButtonLegend`, `DaisyBackdrop` and `GbaTextMetrics`: vertical
+`GAMES / TOOLS / SETTINGS` rail, header SORT/SEARCH/VIEW/REFRESH/HELP (ADD
+omitted: no Horizon picker), pills, list/grid, TTF at 720p/1080p and HID
+touch. `library.c` remains the data/action backend. The native Companion has
+4A/4B/4C/5A, but its `companion_ui`/`companion_party`/`companion_settings` and
+`pause_ui` still contain Switch-authored drawing and must be replaced by
+`pd_ui`/`pd_ui_party`/`pd_ui_settings`/`QuickMenu.kt`. 4C.1 is next.
 
 ## Naming
 
@@ -72,12 +73,11 @@ permanent no-from-scratch rule. 4C.1 (Android RING/GRID Quick Menu) is next.
 
 ## What exists now
 
-- **Classic launcher, reused renderer**: `linux/library.c` (`library_draw` /
-  `library_draw_top`) on the 640x360 Android design grid, scaled whole to
-  1280x720 / 1920x1080. Full-width header with SORT, VIEW, ADD, REFRESH, HELP
-  and SETTINGS, as in the Android screenshot; pills, list/grid, covers, menus,
-  legend and themes come from the existing cross-platform code. No left rail on
-  the Switch classic library; ADD explains where `roms/` is.
+- **Launcher literal translation**: `linux/library_android.c`, a C translation
+  of the real Android composables with TTF at 1280x720/1920x1080: rail
+  `LibraryNav`, `OptionTitleWindow`, `OptionListWindow`, `QuickViewPills`,
+  `LibraryRomRow/Tile`, `CategoryArt`, `ButtonLegend`, `DaisyBackdrop`,
+  `GbaText` 3-copy shadows and `GbaTextMetrics`. `library.c` is data/actions.
 - Native TTF/Glass remains for the pause and 4C Companion surfaces.
 - GB/GBC/GBA with mGBA, EXPAND/ZOOM, HUD, Quick Menu, core Companion, saves,
   states, fast-forward, and rewind.

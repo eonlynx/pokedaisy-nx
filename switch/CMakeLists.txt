@@ -32,6 +32,7 @@ target_include_directories(pd_puff PUBLIC ../third_party/zlib/contrib/puff)
 add_executable(pokedaisy-switch
   ../linux/main.c
   ../linux/library.c
+  ../linux/library_android.c
   ../linux/cover_png.c
   ../3ds/desktop/pd_png.c
   ui/ui_kit.c

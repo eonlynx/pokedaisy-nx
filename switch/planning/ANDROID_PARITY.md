@@ -405,12 +405,13 @@ user-visible function until its replacement lands.
 
 ## 9. Implementation result
 
-- **Launcher correction:** `switch/ui/launcher_ui.c/.h` was removed after 5A.
-  The classic `linux/library.c` renderer is now the only launcher: `PD_LOGO`,
-  `PD_ICON_*`, `LIB_ICON_*`, `CategoryArt`, pills, rows and full-width page on
-  the 640x360 Android grid, scaled whole. Header: SORT, VIEW, ADD, REFRESH,
-  HELP, SETTINGS, as in the screenshot; ADD explains `roms/`. No left rail on
-  the Switch classic library; touch drag uses `library_drag` and `ui_event`.
+- **Launcher literal translation:** `switch/ui/launcher_ui.c/.h` is gone.
+  `linux/library_android.c` translates `LibraryFrame`, `LibraryNav`,
+  `OptionTitleWindow`, `OptionListWindow`, `QuickViewPills`,
+  `LibraryRomRow/Tile`, `CategoryArt`, `ButtonLegend`, `DaisyBackdrop`,
+  `GbaText` and `GbaTextMetrics`. Header: SORT, SEARCH, VIEW, REFRESH, HELP;
+  ADD omitted (no Horizon picker). Rail: GAMES / TOOLS / SETTINGS. The data
+  backend remains `linux/library.c`; touch uses HID and `ui_event`.
 - **5A implemented** (`dist/PokeDaisy-NX-companion-5a.nro`): one alpha-aware
   `ui_kit` surface/presenter, `ui_event` pointer/drag router, safe party swap
   with frozen emulation, unified GAME VOLUME/MUTE in `pd_settings`, PARTY

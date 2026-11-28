@@ -123,54 +123,39 @@ audited on the host; **it does not** mean tested on hardware.
 - [ ] Hardware validation of 5A is pending.
 - [ ] 4C.1 Android RING/GRID Quick Menu remains next.
 
-## Launcher correction - reuse `linux/library.c`
+## Launcher literal translation (`linux/library_android.c`)
 
-- [x] Removed `switch/ui/launcher_ui.c/.h`, the second Switch-only launcher
-  that guessed icons, proportions and background art.
-- [x] The launcher calls the existing `library_draw` / `library_draw_top` from
-  `linux/library.c` (Linux, macOS and Windows renderer): `PD_LOGO`,
-  `PD_ICON_STAR`, `PD_ICON_CLOCK`, `PD_ICON_SEARCH`, `PD_ICON_INFO`,
-  `PD_ICON_GEAR`, `LIB_ICON_*`, `CategoryArt`, pills, rows, rail, legend.
-- [x] Header extended from SORT + VIEW to SORT, VIEW, ADD, REFRESH, HELP and
-  SETTINGS using the existing assets; ADD explains the `roms/` path.
-- [x] Full-width page with **no left rail**, matching the Android screenshot;
-  Settings moves to the header gear.
-- [x] Touch drag on the list and SETTINGS uses the shared `ui_event` router
-  (`library_drag`).
-- [x] The 640x360 design grid is scaled whole (2x at 720p, 3x at 1080p); no
-  guessed 1080p layout.
-- [x] List rows match `LibraryRomRow`: the game's path under the title, no
-  console tag; 54-px rows and 44-px covers on the 640x360 grid.
-- [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,125,888 bytes, SHA-256
-  `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5`,
-  0 undefined symbols. The earlier `F9ED8D72...` build was superseded by the
-  row correction above; commit `70857d4c` for the row, `78ff9ae6` for the
-  full-width Android screenshot layout and `BA51E39C...` artifact.
+> `switch/ui/launcher_ui.c/.h` is gone. The launcher is now a C translation of
+> the real Android composables, not a second skin: `LibraryFrame`,
+> `LibraryNav`, `OptionTitleWindow`, `OptionListWindow`, `QuickViewPills`,
+> `LibraryRomRow/Tile`, `CategoryArt`, `ButtonLegend`, `DaisyBackdrop`,
+> `GbaText` and `GbaTextMetrics`. Data/actions stay in `linux/library.c`.
+
+- [x] `LibraryFrame` + `LibraryNav`: vertical `GAMES / TOOLS / SETTINGS` rail,
+  `NAV_RAIL_ITEM=76.dp`, `NAV_ICON=36`, docked frame and open white block.
+- [x] `OptionTitleWindow` / `OptionListWindow`: exact `titleLayers` /
+  `listLayers`, fills, radius, padding and 3-shadow `GbaText`.
+- [x] `launcherHeader()`: SORT, SEARCH, VIEW, REFRESH, HELP; ADD omitted
+  because Horizon has no picker.
+- [x] `QuickViewPills`: exact colours, `PILL_RADIUS=5`, `7u/5u` padding,
+  `star`/`clock`, counts; empty views hidden.
+- [x] `LibraryRomRow/Tile`: 56.dp cover, `OptionListWindow` card, title + path,
+  favourite/save icons, menu dots; grid `150.dp` adaptive columns.
+- [x] `CategoryArt.kt`: 18-cell grid, diagonal stripes and 3x5 glyphs.
+- [x] `DaisyBackdrop.kt`: page, three radial blobs (30 s drift), dot grid and
+  six rotating logo petals; no custom `blur_h`.
+- [x] Header icons rasterised from `LibraryIcons.kt` / Material path data, not
+  drawn with circles/`?`.
+- [x] Native TTF: Pixel Operator at `GbaTextMetrics` sizes (1.25 / 1.0,
+  3-copy shadow), 1280x720 and 1920x1080.
+- [x] HID touch: rail, header, pills, rows/grid, menu, drag; `Swkbd` search.
+- [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,162,752 bytes,
+  `B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2`,
+  0 undefined symbols. Commit recorded below.
 - [ ] Hardware validation is pending.
-- [ ] Audit `pause_ui` and the 4C Companion against existing `pd_ui` /
-  `GbaPartySlot` / `QuickMenu` assets before 4C.1.
-
-## Launcher (current: classic `library.c`)
-
-> The launcher reuses the existing classic renderer from `linux/library.c`
-> (Linux, macOS and Windows), not a second Switch-only drawing. Its 640x360
-> grid is the Android classic library design and is scaled whole to 720p/1080p.
-> The media page remains Launcher 1B. See [`LAUNCHER_UI.md`](LAUNCHER_UI.md).
-
-- [x] `PD_LOGO`, `PD_ICON_STAR`, `PD_ICON_CLOCK`, `PD_ICON_SEARCH`,
-  `PD_ICON_INFO`, `PD_ICON_GEAR`, `LIB_ICON_*` and `CategoryArt`; no invented
-  header icons or flower.
-- [x] Header actions SORT, VIEW, ADD, REFRESH, HELP, SETTINGS; ADD explains the
-  Switch `roms/` path.
-- [x] Pills ALL / FAVORITES / RECENT / GB / GBC / GBA / DS / HACKS with the
-  existing colours and counts; empty views stay hidden.
-- [x] List/grid rows, covers, titles, paths, favourite and save icons, and the
-  selected ring from `library.c`.
-- [x] Rail `GAMES / TOOLS / SETTINGS` remains on desktop; the Switch classic
-  library is full width with Settings on the header gear, as in the screenshot.
-  Bottom legend, game menu, rename/delete/backup/hide and light/dark themes.
-- [x] Touch drag on the list and SETTINGS (`library_drag`).
-- [ ] Media page and remaining classic-library details: Launcher 1B.
+- [ ] The Companion still has Switch-authored drawing (`companion_ui`,
+  `companion_party`, `companion_settings`, `pause_ui`); it must be replaced by
+  `pd_ui`/`pd_ui_party`/`pd_ui_settings` and `QuickMenu.kt` before 4C.1.
 
 ## Core and in-game experience
 
@@ -232,7 +217,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-launcher-classic.nro` | 15,125,888 | `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5` | Current launcher correction; hardware pending |
+| `PokeDaisy-NX-launcher-classic.nro` | 15,162,752 | `B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2` | Launcher literal translation; hardware pending |
 | `PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | 5A build; hardware pending |
 | `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Previous 4C build; hardware pending |
 | `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |

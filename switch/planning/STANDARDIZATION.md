@@ -240,38 +240,37 @@ expanding it, apply this revision:
 - 4C is now the validated-by-build 5A implementation; hardware validation and
   4C.1 remain.
 
-## 9. Launcher correction: reuse `library.c`, do not draw it again
+## 9. Launcher literal translation: `linux/library_android.c`
 
-The 5A launcher pass kept `switch/ui/launcher_ui.c`, a second renderer written
-for the Switch. It guessed header icons, row heights and background art; the
-result did not match Android's classic library. That is the problem the user
-identified, and the reason for the permanent rule in
-[`ANDROID_PARITY.md`](ANDROID_PARITY.md) rule 4.
+The 5A launcher and the later `library.c` full-width pass were not a literal
+translation of current `app/`. `switch/ui/launcher_ui.c` and its custom skin
+are gone. The launcher is now `linux/library_android.c`, a C translation of the
+real composables; `linux/library.c` remains the data/action backend.
 
-What changed:
+Translated composables:
 
-- `switch/ui/launcher_ui.c/.h` is **removed**. The launcher now calls the
-  existing `linux/library.c` renderer (`library_draw`, `library_draw_top`) used
-  by Linux, macOS and Windows. It already carries Android's `PD_LOGO`,
-  `PD_ICON_STAR`, `PD_ICON_CLOCK`, `PD_ICON_SEARCH`, `PD_ICON_INFO`,
-  `PD_ICON_GEAR`, `LIB_ICON_*`, `CategoryArt`, the quick-view colours, the
-  54-px rows, the desktop rail, the legend and its menus.
-- The header now draws the Android screenshot's actions with those existing
-  assets: SORT, VIEW, ADD, REFRESH, HELP and SETTINGS. ADD explains the Switch
-  `roms/` path; SETTINGS moves to the header gear because the Switch classic
-  library has no left rail.
-- The canvas remains the classic 640x360 Android grid (`library_viewport`),
-  scaled whole: 2x on the 1280x720 handheld panel, 3x on 1920x1080 dock. The
-  design unit is the grid, not an assumed 1080p pixel size.
-- The Switch page is full width (`x = M`, no `draw_rail`), matching the
-  screenshot. Touch drag on the list and SETTINGS goes through the shared
-  `ui_event` router and `library_drag`.
-- The list row is Android's `LibraryRomRow`: title and path, no console tag;
-  54-px row and 44-px cover on the 640x360 grid.
-- Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,125,888 bytes,
-  `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5`,
-  0 undefined symbols; commit recorded below.
-- Remaining audit items: `pause_ui` and the 4C Companion are still
-  Switch-authored surfaces. They must be checked against the existing
-  `pd_ui`/`GbaPartySlot`/`QuickMenu` assets before 4C.1, and any custom shape
-  that has an existing Android/C equivalent must be replaced by it.
+- `LibraryFrame` and `LibraryNav` (`GAMES / TOOLS / SETTINGS` rail,
+  `NAV_RAIL_ITEM=76.dp`, `NAV_ICON=36`, docked frame, open white block).
+- `OptionTitleWindow` and `OptionListWindow` with the exact
+  `OptionColors.titleLayers` / `listLayers`, fills, radius and padding.
+- `launcherHeader()`: SORT, SEARCH, VIEW, REFRESH, HELP; ADD omitted because
+  Horizon has no file picker.
+- `QuickViewPills` (`PILL_RADIUS=5`, `7u/5u`, `star`/`clock`, counts), with
+  empty views hidden.
+- `LibraryRomRow`, `LibraryRomTile`, `LibraryCover`, `CategoryArt.kt` and
+  `ButtonLegend`.
+- `DaisyBackdrop.kt`: page, three radial blobs, dot grid and six rotating logo
+  petals. No `blur_h` or custom glass panel.
+- `GbaText.kt` / `GbaTextMetrics`: Pixel Operator TTF, 1.25 / 1.0 sizes,
+  three shadow copies, native 1280x720 / 1920x1080.
+- Header icons rasterised from `LibraryIcons.kt` / Material ImageVector path
+  data, not drawn with circles or `?`.
+
+Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,162,752 bytes,
+`B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2`,
+0 undefined symbols.
+
+Remaining audit: `companion_ui`/`companion_party`/`companion_settings` and
+`pause_ui` are still Switch-authored. Replace them with the existing
+`pd_ui_party.c`/`pd_ui_settings.c` translations and `QuickMenu.kt` (4C.1);
+`QuickMenu` RING/GRID is the next code block.

@@ -20,14 +20,14 @@ Sizes: **S** / **M** / **L** / **XL**.
 
 ## P0 - Stabilization and native Switch
 
-- [ ] **Test the current NRO on hardware** · S · no dependencies
+- [ ] **Test the current NRO on hardware** Â· S Â· no dependencies
   - Follow [`HARDWARE_TEST.md`](HARDWARE_TEST.md).
   - Record: boot, exit, `clkrst`, touch, audio, saves, Companion, Quick Menu,
     HUD.
   - Do not change code until the real failures are known.
 
-- [x] **Fix the `Swkbd` prompt** · S · details in
-  [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md) — **implemented; hardware test pending**
+- [x] **Fix the `Swkbd` prompt** Â· S Â· details in
+  [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md) â€” **implemented; hardware test pending**
   - `swkbdConfigMakePresetDefault()` after `swkbdCreate()`.
   - `swkbdConfigSetGuideText()` so "SEARCH GAMES" / "RENAME GAME" is visible;
     `HeaderText` does not show with `stringLenMax > 32`.
@@ -38,13 +38,13 @@ Sizes: **S** / **M** / **L** / **XL**.
   - References: `fulldex/frontend/switch_platform.cpp` (`Keyboard`),
     `mkxp-zSwitchPort/switch/switch_swkbd.cpp`.
 
-- [x] **Touch in tabletop** · S — **implemented; hardware test pending**
+- [x] **Touch in tabletop** Â· S â€” **implemented; hardware test pending**
   - `linux/main.c` disables touch when
     `appletGetOperationMode() != AppletOperationMode_Handheld`.
   - It must allow `Handheld` and `Tabletop`, and disable only `Console` (dock).
   - Reference: `emerald-3ds/switch_port/src/switch_input.c`.
 
-- [x] **Verify exit and lifecycle** · S — **code implemented; hardware test
+- [x] **Verify exit and lifecycle** Â· S â€” **code implemented; hardware test
   pending**
   - `__nx_applet_exit_mode = 1` is not defined; the Emerald port uses it so an
     NRO in title takeover exits without the Horizon error. Verify and add if
@@ -56,12 +56,12 @@ Sizes: **S** / **M** / **L** / **XL**.
   - References: `emerald-3ds/switch_port/src/switch_lifecycle.c`,
     `mkxp-zSwitchPort/docs/SWITCH.md`.
 
-- [ ] **Decide on the EMC memory boost** · S
+- [ ] **Decide on the EMC memory boost** Â· S
   - Today only CPU 1785 MHz. Fulldex raises EMC to 1600 MHz during
     fast-forward; Emerald NX only touches CPU.
   - Measure before leaving it always on: heat, battery, and real mGBA gain.
 
-- [x] **Clean up checklist and stale comments** · S
+- [x] **Clean up checklist and stale comments** Â· S
   - `switch/ANDROID_LAUNCHER_CHECKLIST.md` was reduced to a pointer; its
     duplicate checklist is now in this directory.
   - `switch/ui/launcher_ui.c/.h` was removed: the launcher now reuses
@@ -71,40 +71,40 @@ Sizes: **S** / **M** / **L** / **XL**.
 
 Full report: [`STANDARDIZATION.md`](STANDARDIZATION.md).
 
-- [x] **One renderer/presenter** · L
+- [x] **One renderer/presenter** Â· L
   - `ui_kit` has an alpha-aware ARGB surface and one full-screen presenter.
   - `pause_ui` and `companion_ui` migrated; key-color layers and per-screen
     textures removed.
-- [x] **Launcher presenter** · M
+- [x] **Launcher presenter** Â· M
   - `launcher_ui` was removed. The launcher presents the existing
     `library.c` classic page and its `library_draw_top` overlay, so there is no
     second key-color path or duplicate icon set.
   - Its 640x360 design grid is scaled whole (2x/3x); the native `ui_kit`
     presenter remains for pause and the Companion.
-- [x] **Pointer/drag router** · L
+- [x] **Pointer/drag router** Â· L
   - `switch/ui/input.c/.h` normalizes pointer, drag, wheel and buttons into one
     `ui_event` with `consumed`.
   - Drag scrolling added to launcher, pause, PARTY LEARN and SETTINGS.
-- [ ] **Full focus router** · M
+- [ ] **Full focus router** Â· M
   - Controller focus/selection is still per-screen; unify it with the event
     router when the remaining tabs become native.
-- [x] **Touch parity gaps** · M
+- [x] **Touch parity gaps** Â· M
   - The native surfaces that exist now accept HID touch; every Android-touch
     surface must stay that way as tabs are added.
-- [ ] **One path/save service** · M
+- [ ] **One path/save service** Â· M
   - `roms/`, `saves/`, `states/`, `covers/`, backups, `host.ini`, core
     `settings.ini`, game settings.
-- [x] **One settings volume/mute** · M
+- [x] **One settings volume/mute** Â· M
   - GAME VOLUME and MUTE now live in `pd_settings` and drive the host audio.
   - `PD_ACTION_SETTINGS_CHANGED` and `pd_core_settings_apply` still coexist;
     unify the action path in the next pass.
-- [x] **Safe party swap** · M
+- [x] **Safe party swap** Â· M
   - The Companion freezes emulation while open; swaps run on a stopped core,
     refresh the snapshot and roll back on a failed read-back.
-- [ ] **Overlay owner** · M
+- [ ] **Overlay owner** Â· M
   - One manager for `nativePause`, `nativeOverlay`, pause and companion.
   - Retire the legacy 320x240 host menu when native pages cover it.
-- [x] **At most one build per successful turn** · S
+- [x] **At most one build per successful turn** Â· S
   - Zero builds when no C/C++ changed; failed builds may be retried until the
     final artifact is clean.
 
@@ -129,36 +129,36 @@ Full report: [`STANDARDIZATION.md`](STANDARDIZATION.md).
 ### Launcher 1B - visual parity + media page
 
 Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md) and
-[`ANDROID_PARITY.md`](ANDROID_PARITY.md). The launcher now reuses the classic
-`linux/library.c` renderer and its Android assets; it is not the dual-screen
-`LauncherScreen`. The media page is still missing.
+[`ANDROID_PARITY.md`](ANDROID_PARITY.md). The launcher is now
+`linux/library_android.c`, a literal translation of the Android composables;
+`linux/library.c` remains data/actions. The media page is still missing.
 
-- [x] **Full-width layout** · M — the Switch classic library follows the
-  Android screenshot: no left rail, Settings in the header gear. Desktop keeps
-  the rail.
-- [x] **Header actions** · S — SORT, VIEW, ADD, REFRESH, HELP and SETTINGS use
-  `SORT_ICON`, `GRID/LIST_ICON`, the plus primitive, `LIB_ICON_TRADE`,
-  `PD_ICON_INFO` and `PD_ICON_GEAR`. ADD explains the `roms/` path on Switch.
-- [ ] Animated `DaisyBackdrop` (blobs, dots, petals/logo) · M
-- [ ] PixelSmall as default; PixelOperator optional; Atkinson for reading only · S
-- [ ] Three-copy text shadow and 1.25/1.0 metrics · S
+- [x] **LibraryFrame + LibraryNav**: vertical rail GAMES / TOOLS / SETTINGS, `NAV_RAIL_ITEM=76.dp`, `NAV_ICON=36`, open white block.
+- [x] **Header actions**: SORT, SEARCH, VIEW, REFRESH, HELP; ADD omitted (no Horizon picker). Icons come from the ImageVector paths.
+- [x] **OptionTitleWindow / OptionListWindow**: exact layers, fills, radius and padding; 3-copy GbaText shadow.
+- [x] **QuickViewPills, LibraryRomRow/Tile, CategoryArt, ButtonLegend**.
+- [x] **DaisyBackdrop**: page, three radial blobs, dot grid, six petals.
+- [x] **GbaTextMetrics** at native 720p/1080p with Pixel Operator.
+- [ ] Animated `DaisyBackdrop` (blobs, dots, petals/logo) Â· M
+- [ ] PixelSmall as default; PixelOperator optional; Atkinson for reading only Â· S
+- [ ] Three-copy text shadow and 1.25/1.0 metrics Â· S
 - [ ] Exact pixel frames: `LibraryCard`, `OptionTitleWindow`,
-  `OptionListWindow`, pills · M
-- [ ] NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED badges · M
-- [ ] Sort: DATE ADDED as well as NAME / LAST PLAYED · S
-- [ ] 3DS pill only when the 3DS core exists · S
-- [ ] ToolsPage with the tools that have a Switch backend · M
+  `OptionListWindow`, pills Â· M
+- [ ] NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED badges Â· M
+- [ ] Sort: DATE ADDED as well as NAME / LAST PLAYED Â· S
+- [ ] 3DS pill only when the 3DS core exists Â· S
+- [ ] ToolsPage with the tools that have a Switch backend Â· M
 - [ ] Media page with `X`: fanart/screenshot, logo, box art, capture/video,
-  facts, story with auto-scroll · L
-- [ ] Crossfade, list ↔ media swap, media loading · M
-- [ ] Local media first; ScreenScraper later, optional · L
-- [ ] Android two-column game menu with icons and all real actions · M
-- [ ] Drag scrolling with momentum · M
-- [ ] Click sounds / haptics where Horizon supports them · S · optional
+  facts, story with auto-scroll Â· L
+- [ ] Crossfade, list â†” media swap, media loading Â· M
+- [ ] Local media first; ScreenScraper later, optional Â· L
+- [ ] Android two-column game menu with icons and all real actions Â· M
+- [ ] Drag scrolling with momentum Â· M
+- [ ] Click sounds / haptics where Horizon supports them Â· S Â· optional
 
 ### SET COVER and the rest of the launcher
 
-- [ ] **SET COVER** · M · depends on P0
+- [ ] **SET COVER** Â· M Â· depends on P0
   - Dedicated folder: `sdmc:/switch/pokedaisy/covers/`.
   - Custom visual picker; there is no system file dialog on Horizon.
   - Read PNG and JPG. Today `linux/cover_png.c` only handles PNG; add
@@ -172,11 +172,11 @@ Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md) and
     (`artwork/` list).
   - UI: `switch/ui/` with TTF/Glass; do not copy Fulldex's UI.
 
-- [ ] **RESET COVER** · S · depends on SET COVER
+- [ ] **RESET COVER** Â· S Â· depends on SET COVER
   - Return to the automatic cover or the category card.
   - Confirmation and list refresh.
 
-- [ ] **CHEATS in the launcher** · M
+- [ ] **CHEATS in the launcher** Â· M
   - Engine already exists: `app/src/main/cpp/pk_cheats.c`.
   - Missing: load the game's `.cheats` file (by CRC), master switch, list,
     toggle, persistence.
@@ -184,43 +184,43 @@ Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md) and
     `OnFile`) and `frontend/gba_cheats.h` (15 built-in GBA cheats and notes).
   - PokeDaisy UI; do not show CHEATS until the backend is connected.
 
-- [ ] **Gen 3 SAVE EDITOR in the launcher** · L
+- [ ] **Gen 3 SAVE EDITOR in the launcher** Â· L
   - Engine: `3ds/core/pd_save.c` and `pd_save.h`.
   - Flow: `3ds/core/pd_library_saves.c` (pages, pickers, confirmations,
     trade).
-  - Native UI: POKéMON / BAG / TRAINER, boxes, summary, stats, moves.
+  - Native UI: POKÃ©MON / BAG / TRAINER, boxes, summary, stats, moves.
   - File backend in `linux/library.c`; backup before writing.
 
-- [ ] **Gen 3 TRADE SAVES** · M · depends on SAVE EDITOR
+- [ ] **Gen 3 TRADE SAVES** Â· M Â· depends on SAVE EDITOR
   - Engine: `pd_trade`, `pd_trade_back`, `pd_trade_blocker`,
     `pd_trade_evolution`.
   - Two saves, game rules, evolution on arrival, backup and rollback.
   - PokeDaisy UI; reuse messages/rules from `pd_library_saves.c`.
 
-- [ ] **Gen 4/5 TRADE SAVES and Hub** · XL · depends on PKSM-Core
+- [ ] **Gen 4/5 TRADE SAVES and Hub** Â· XL Â· depends on PKSM-Core
   - See [`REUSE.md`](REUSE.md).
   - Fulldex `PokemonHub` + `HubLink`; PokeDaisy UI.
   - Includes save-to-save trade, offer/gift, and local Wi-Fi/relay.
 
-- [ ] **PAL PARK / POKÉ TRANSFER** · XL · depends on PKSM-Core
+- [ ] **PAL PARK / POKÃ‰ TRANSFER** Â· XL Â· depends on PKSM-Core
   - Engine: Fulldex `PokemonHub::CanMove` / `Move` / `transfer`.
   - Rules: forward only; valid species/form/move/ability/item/ball; losses
     ("FORGETS SURF (HM)").
   - A "move between games" UI, not one screen per generation.
 
-- [ ] **Local LINK PLAY** · XL
-  - Engine: `app/src/main/cpp/pk_link.c` (mGBA lockstep, 2–4 GBA games).
+- [ ] **Local LINK PLAY** Â· XL
+  - Engine: `app/src/main/cpp/pk_link.c` (mGBA lockstep, 2â€“4 GBA games).
   - Needs several cores, game selection, separate saves, and a game-switch UI.
   - No Companion/EXPAND/HUD/save states while it runs, as on Android.
   - Do not confuse it with Fulldex `hub_link`: that is save trading, not a
     link cable.
 
-- [ ] **LOAD SAVE / SAVE FOLDER** · M
+- [ ] **LOAD SAVE / SAVE FOLDER** Â· M
   - No system file picker; use dedicated folders (`load/`, `saves/`) and a
     custom visual picker.
   - Only show it when the picker exists.
 
-- [ ] **ADD TO HOME** · L · optional
+- [ ] **ADD TO HOME** Â· L Â· optional
   - On Switch these are NCA forwarders, not Android shortcuts.
   - Full reference: `fulldex/frontend/switch_forwarder.h/.cpp`
     (`SwitchForwarder::Install`).
@@ -229,25 +229,25 @@ Full detail and references: [`LAUNCHER_UI.md`](LAUNCHER_UI.md) and
   - Blocks nothing; leave for the end.
 
 - [ ] **NEW / PLAYING / BLOCKED / NOT SUPPORTED / PARTIALLY SUPPORTED
-  badges** · M
+  badges** Â· M
   - The C backend does not expose those states yet; do not invent them.
 
-- [ ] **Drag scrolling with momentum** · M
+- [ ] **Drag scrolling with momentum** Â· M
   - Today: tap + wheel/buttons. Add drag and momentum in list/grid and menus.
 
-- [ ] **Animated DaisyBackdrop** · M
+- [ ] **Animated DaisyBackdrop** Â· M
   - Today: cached static art. Add petals/blobs with `ui_anim` or a small tween.
 
-- [ ] **Launcher media page** · L · optional
+- [ ] **Launcher media page** Â· L Â· optional
   - Fanart/screenshot, logo, box art, capture/video, facts, story with
     auto-scroll.
   - Depends on local data; ScreenScraper is optional and needs network.
 
-- [ ] **Haptics / click sounds** · S · optional
-- [ ] **Start/Menu quit and full controller focus traversal** · S
+- [ ] **Haptics / click sounds** Â· S Â· optional
+- [ ] **Start/Menu quit and full controller focus traversal** Â· S
 - **ADD games**: not applicable on Switch. There is no system picker; copy
   ROMs into `sdmc:/switch/pokedaisy/roms/`. No ADD button is added.
-- [ ] **Online covers / ScreenScraper** · L · optional
+- [ ] **Online covers / ScreenScraper** Â· L Â· optional
   - The Switch build has no `curl`/`posix_spawn` today; local covers only.
 
 ---
@@ -378,7 +378,7 @@ block reconciles it.
 - [ ] Shaders: LCD, LCD PAPER, SCANLINES, CRT, grid strength, smoothing, GBA
   colours, on Companion.
 - [ ] Overlays: Daisy, Bezel, imported RetroArch overlays.
-- [ ] `HEAL` (Pokémon Center) in the Quick Menu once the engine is ported.
+- [ ] `HEAL` (PokÃ©mon Center) in the Quick Menu once the engine is ported.
 - [ ] `ROD` (old/good/super) and `TURBO A` once their engines are ported.
 - [ ] Acceptance: no pixel UI left in-game; no Android-only feature missing
   from [`ANDROID_PARITY.md`](ANDROID_PARITY.md) without a documented reason.
@@ -390,64 +390,64 @@ block reconciles it.
 These are real `app/` features that did not have a block yet. The full ledger
 is [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 
-- [ ] **Android manual / HELP pages** · M
+- [ ] **Android manual / HELP pages** Â· M
   - `DocsScreen.kt`, `DocsStore.kt`, `docs/manual/*`.
   - Launcher HELP opens the relevant pages instead of a one-screen legend.
-- [ ] **First-run setup** · M
+- [ ] **First-run setup** Â· M
   - `SetupFlow.kt`, `SetupScreen.kt`: folders, buttons, media, covers.
   - On Switch: fixed folders plus a short button/media check; no document
     picker.
-- [ ] **Save import** · M
+- [ ] **Save import** Â· M
   - `SaveImportFlow.kt`: bring an existing `.sav`/`.srm` into `saves/`.
   - Custom visual picker; backup before replacing.
-- [ ] **BPS ROM patcher** · L
+- [ ] **BPS ROM patcher** Â· L
   - `BpsPatch.kt`, `RomPatcher.kt`, `RomPatchFlow.kt`.
   - Needs a native patcher and the ToolsPage entry.
-- [ ] **ROM archives (ZIP / 7z)** · L
+- [ ] **ROM archives (ZIP / 7z)** Â· L
   - `RomArchive.kt`; extract into `roms/` with a visual picker.
-- [ ] **Launcher language** · M
+- [ ] **Launcher language** Â· M
   - Android `L10n` and `TrLibrary`; the core already has `pd_language`.
-- [ ] **Click sounds / haptics** · S · optional
+- [ ] **Click sounds / haptics** Â· S Â· optional
   - `ClickSound.kt`, `TouchHaptics.kt`; only where Horizon exposes them.
-- [ ] **3DS library pill and core** · XL
+- [ ] **3DS library pill and core** Â· XL
   - `RomCategory.N3DS`, `n3ds/`; only when a 3DS core exists.
 
 ---
 
 ## P2 - Large engines
 
-- [ ] **melonDS for `.nds`** · XL
+- [ ] **melonDS for `.nds`** Â· XL
   - Separate core, JIT/fastmem, deko3D/GPU, audio, DS touch.
   - Today `switch/PORT.md` says DSperate is not linked and the README does not
     advertise DS.
   - Do not start DS CHEATS until the DS core exists.
 
-- [ ] **PKSM-Core in the Switch build** · XL
+- [ ] **PKSM-Core in the Switch build** Â· XL
   - C++20, GPL-3.0, `std::filesystem`, embedded data.
   - Fulldex builds it with `SSR_POKEMON_HUB=ON`; use its CMake as reference.
-  - Enables TRADE SAVES, PAL PARK, POKÉ TRANSFER, and the Gen 4/5 SAVE EDITOR.
+  - Enables TRADE SAVES, PAL PARK, POKÃ‰ TRANSFER, and the Gen 4/5 SAVE EDITOR.
 
-- [ ] **Online CO-OP LINK** · XL · currently out
+- [ ] **Online CO-OP LINK** Â· XL Â· currently out
   - C gameplay already exists (`pk_coop*.c`); the Kotlin transport does not.
   - `hub_link.cpp` is a socket/relay reference, not playable co-op.
 
-- [ ] **Gen 4/5 SAVE EDITOR** · XL · depends on PKSM-Core
+- [ ] **Gen 4/5 SAVE EDITOR** Â· XL Â· depends on PKSM-Core
   - `pksm::Sav` has money, bag, boxes, party, dex, trainer.
   - PokeDaisy UI; do not reuse Fulldex's UI.
 
-- [ ] **MAKEOVER: PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, RIDE ON, DAY AND NIGHT** · XL · optional
+- [ ] **MAKEOVER: PLAYER LOOK, RIVAL LOOK, TEXT LOOK, FOLLOWER, RIDE ON, DAY AND NIGHT** Â· XL Â· optional
   - Android `PlayerLook.kt`, `RideOn.kt`, `DayNight.kt`, `TextLook.kt`,
     `pk_wide.c` follower.
   - Cross-ROM sprite patches and a palette-tint/follower engine are not ported.
   - `FLY ON`, `FLY STYLE`, and `FLIGHT AREA` already exist in the core.
-- [ ] **Android game options: HM FREE, EXP SHARE, LEVEL CAP, SHINY ODDS** · L
+- [ ] **Android game options: HM FREE, EXP SHARE, LEVEL CAP, SHINY ODDS** Â· L
   - `GameOptions.kt`, `HmFree.kt`, `ExpShare.kt`, `LevelCap.kt`,
     `ShinyOdds.kt`.
   - Missing C engines; do not show the rows until they exist.
-- [ ] **WIDE look-around, TWEAKS, LIGHT COMPANION** · M
+- [ ] **WIDE look-around, TWEAKS, LIGHT COMPANION** Â· M
   - Right-stick camera (`WideCamera.kt`), companion motion tweaks
     (`Tweaks.kt`), and the reduced-animation mode (`LightCompanion.kt`).
-- [ ] **Memory Link / combined Pokédex** · M/L · optional
+- [ ] **Memory Link / combined PokÃ©dex** Â· M/L Â· optional
   - `fulldex/frontend/memory_link.h`, `dex_page.h`.
   - Useful for Fulldex parity, not blocking PokeDaisy.
 
@@ -470,7 +470,7 @@ is [`ANDROID_PARITY.md`](ANDROID_PARITY.md).
 ## Open decisions
 
 1. **Companion first or SET COVER/CHEATS first?**
-   - Current order: finish P0 hardware validation, then 4C → 4D-4F, then
+   - Current order: finish P0 hardware validation, then 4C â†’ 4D-4F, then
      Launcher 1B and SET COVER/CHEATS. The parity rule makes the launcher rail
      a required correction, but it does not block 4C.
 2. **PKSM-Core for Gen 4/5 or port the Kotlin logic?**

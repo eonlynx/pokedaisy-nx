@@ -1,20 +1,19 @@
 # Daisy Launcher on Switch
 
-Status: **classic launcher reused from `linux/library.c`; hardware validation
-pending.** The launcher is not a second Switch-only UI: it is the existing
-Android-style classic library renderer (`PD_LOGO`, `PD_ICON_*`, `LIB_ICON_*`,
-`CategoryArt`, pills, rows, rail and legend) on its 640x360 design grid, scaled
-whole to 720p/1080p. The Switch port follows the Android screenshot's classic
-library: full-width header, no left rail, actions SORT, VIEW, ADD, REFRESH,
-HELP and SETTINGS (ADD explains the `roms/` path), and touch drag through the
-shared `ui_event` router.
+Status: **launcher literal translation in `linux/library_android.c`; hardware
+validation pending.** It is a C translation of Android's `LibraryFrame`,
+`LibraryNav`, `OptionTitleWindow`, `OptionListWindow`, `QuickViewPills`,
+`LibraryRomRow/Tile`, `CategoryArt`, `ButtonLegend`, `DaisyBackdrop`,
+`GbaText` and `GbaTextMetrics`, at native 720p/1080p with TTF and HID. The rail
+is `GAMES / TOOLS / SETTINGS`; the header is SORT, SEARCH, VIEW, REFRESH, HELP
+(ADD is omitted because Horizon has no picker). `linux/library.c` is the
+data/action backend.
 Native hardening is in: `Swkbd` preset/guide/clean cancel, tabletop touch,
 explicit `appletMainLoop`, exit mode, and focus pause. Companion 4A (shared
-`ui_kit` + `pd_core_ui`), 4B (native `L3` pause menu), 4C (native floating
-window, PARTY, SETTINGS) and 5A are also built. The pre-4C audit added the
-governing Android-horizontal rule and the no-from-scratch rule in
-[`planning/ANDROID_PARITY.md`](planning/ANDROID_PARITY.md), and the launcher
-correction removed `launcher_ui.c`. melonDS remains pending. Live plan:
+`ui_kit` + `pd_core_ui`), 4B (native `L3` pause), 4C and 5A are built, but
+their `companion_ui`/`companion_party`/`companion_settings`/`pause_ui` drawing
+is still Switch-authored and must be replaced by `pd_ui`/`QuickMenu.kt`.
+melonDS remains pending. Live plan:
 [`planning/README.md`](planning/README.md).
 
 ## Commits
@@ -84,7 +83,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | yes (`clkrst` + HID, cleanup build) |
 | `dist/PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | yes (`clkrst` + HID, native Companion 4C) |
 | `dist/PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | yes (`clkrst` + HID, 5A alpha/touch/safety pass) |
-| `dist/PokeDaisy-NX-launcher-classic.nro` | 15,125,888 | `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5` | yes (`clkrst` + HID, full-width `library.c` classic launcher + 6 header actions + touch drag) |
+| `dist/PokeDaisy-NX-launcher-classic.nro` | 15,162,752 | `B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2` | yes (`clkrst` + HID, `library_android.c` literal launcher: rail, TTF, HID) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 
@@ -103,7 +102,8 @@ The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
      or category art;
    - touch: tap selects, tap again plays; drag scrolls; controller D-pad/A/B
      also navigates;
-   - the six header actions work: SORT, VIEW, ADD, REFRESH, HELP, SETTINGS;
+   - the rail and the five header actions work: SORT, SEARCH, VIEW, REFRESH,
+     HELP; ADD is absent because Horizon has no picker;
    - the rail's SETTINGS opens, scrolls, and a game's menu opens with B/right
      click;
    - `[clock] CPU 1020 MHz -> 1785 MHz (boost)` on stderr (see logs below);
