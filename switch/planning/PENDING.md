@@ -10,6 +10,10 @@ Priorities:
 - **P2**: large roadmap feature.
 - **P3**: extra or technical debt.
 
+Open spikes and unanswered questions are tracked in
+[`RESEARCH.md`](RESEARCH.md). The launcher-specific audit is in
+[`LAUNCHER_AUDIT.md`](LAUNCHER_AUDIT.md).
+
 Sizes: **S** / **M** / **L** / **XL**.
 
 ---

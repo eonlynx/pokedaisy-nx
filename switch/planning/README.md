@@ -91,6 +91,8 @@ This plan has not touched the NRO: it only adds documents under
 | [`DONE.md`](DONE.md) | What is done, commits, and artifacts. |
 | [`PENDING.md`](PENDING.md) | Everything pending, with priority, size, and dependencies. |
 | [`LAUNCHER_UI.md`](LAUNCHER_UI.md) | What the Android launcher is (classic + media), real typography, and the corrected 1B plan. |
+| [`LAUNCHER_AUDIT.md`](LAUNCHER_AUDIT.md) | 1:1 launcher audit against `app/`: header, cards, menu, tools, settings, landscape. |
+| [`RESEARCH.md`](RESEARCH.md) | Research already done, research still open, and its caveats. |
 | [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md) | Audit of Switch native calls: `Swkbd`, touch, lifecycle, clocks, exit, files. |
 | [`REUSE.md`](REUSE.md) | Which Fulldex, Emerald NX, mkxp-z, and Oracles pieces can be reused, and which cannot. |
 | [`HARDWARE_TEST.md`](HARDWARE_TEST.md) | On-console test checklist, NROs, and logs. |
