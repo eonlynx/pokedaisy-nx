@@ -29,7 +29,7 @@ Next code block: **5b (4C.1 Android Quick Menu)**.
 | 2b | Launcher 1B: Android landscape rail, visual parity, media page | L | 0, 0b, 1 | Rail, PixelSmall, exact frames, animated backdrop, badges, media page |
 | 3 | Companion 4A: `ui_kit` + `pd_core_ui` bridge | M | 0 | Shared base, no visual change |
 | 4 | Companion 4B: native pause menu | M | 3 | `L3` opens a real TTF/Glass menu (interim; Android Quick Menu in 4C.1) |
-| 5 | Companion 4C: shell + PARTY + SETTINGS | L | 4 | Floating window operational (base; revision pending) |
+| 5 | Companion 4C: shell + PARTY + SETTINGS | L | 4 | Floating window operational; 5A standardization applied |
 | 5a | 4C revision: renderer/input/touch standardization | M | 5, 0c | Alpha presenter, pointer/drag router, safe swap, unified volume/mute, PARTY INFO/EXP |
 | 5b | Companion 4C.1: Android Quick Menu RING/GRID | M | 5a | `L3` becomes Android's Quick Menu |
 | 6 | Companion 4D: BAG, DEX, MAP, GUIDE | L | 5 | Main tabs complete |
