@@ -40,7 +40,7 @@ Documents reviewed to build it:
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Latest code | `53d36880` — launcher rail frame/centring fix |
+| Latest code | `f138841f` — generated ToolIcons, cached icons, static backdrop |
 | Reference NRO | `dist/PokeDaisy-NX-daisy-launcher-ttf.nro` |
 | Reference SHA-256 | `F41423446022942638EB22E4FC91C9EAED58A407F872CF27E3D49269B962145A` |
 | Latest test NRO | `dist/PokeDaisy-NX-launcher-classic.nro` |

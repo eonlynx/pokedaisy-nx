@@ -213,6 +213,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `f138841f` | Launcher: generated `ToolIcons`, static backdrop, cached icons, no-hand-drawn rule. |
 | `53d36880` | Launcher: `LibraryNav` rail frame/centring fix. |
 | `10244475` | Launcher: `LibrarySearchStrip` translation. |
 | `54b2b8e8` | Launcher: code-backed rail/pills/PLAYING/legend, input logs. |
