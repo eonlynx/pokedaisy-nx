@@ -45,6 +45,12 @@ on, lists the incompatibilities found, and gives the adjusted 4C proposal.
 
 ## 2. The single standard from now on
 
+**The code is the single source of truth.** Screenshots and user feedback are
+diagnostics: they can reveal a translation error, but they never define the
+layout. When a picture and `app/` disagree, find the code path
+(`LibraryFrame`, `LibraryProjection.shown`, `launcherHeader`, `GbaTextMetrics`)
+and port that behavior. Never move, hide or redraw a control to match a photo.
+
 ### 2.1 One renderer
 
 - **Native TTF/Glass UI:** `switch/ui/ui_kit.c/.h` for pause and the 4C

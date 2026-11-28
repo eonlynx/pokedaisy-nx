@@ -147,6 +147,11 @@ touch. `library.c` remains the data/action backend. The native Companion has
   `LIB_ICON_*`, `CategoryArt`, `PixelIcons`, `TabIcons`) and Android's `m.u` /
   `lineHeight` geometry. Resolution is not the design target: the design grid
   is scaled whole (2x at 720p, 3x at 1080p), never guessed per screen.
+- **The code is the single source of truth.** Captures and feedback are
+  diagnostics, not specifications. When they disagree with `app/`, find the
+  code path (`LibraryFrame`, `LibraryProjection.shown`, `launcherHeader`,
+  `GbaTextMetrics`, ...) and port that. Never hand-tune positions, icons or
+  visibility from an image.
 - Do not add features that do not exist in Android.
 - Reuse a C/C++ menu from `linux/`, `windows-support`, `macos-support` or
   `mac-launcher` when it matches Android; adapt it to native 720p/1080p.
