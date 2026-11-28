@@ -3,10 +3,12 @@
 Status: **launcher TTF/Glass implemented and audited on host; hardware
 validation pending.** The launcher from `origin/mac-launcher` is merged into
 `switch/daisy-launcher`, builds as an NRO, and has the Switch clock boost and
-HID touch integrated. The TTF launcher is the classic subset, not full parity:
-Launcher 1B (PixelSmall exact metrics, animated backdrop, badges, ToolsPage and
-the `X` media page) and the native Companion 720p/1080p are still pending.
-melonDS remains pending. Live plan: [`planning/README.md`](planning/README.md).
+HID touch integrated. Native hardening is in: `Swkbd` preset/guide/clean
+cancel, tabletop touch, explicit `appletMainLoop`, exit mode, and focus pause.
+The TTF launcher is the classic subset, not full parity: Launcher 1B
+(PixelSmall exact metrics, animated backdrop, badges, ToolsPage and the `X`
+media page) and the native Companion 720p/1080p are still pending. melonDS
+remains pending. Live plan: [`planning/README.md`](planning/README.md).
 
 ## Commits
 

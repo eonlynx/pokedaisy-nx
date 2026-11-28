@@ -13,6 +13,10 @@ use them:
 The rule: PokeDaisy keeps its UI; from the neighbours we take **calls,
 initialization order, and error handling**, not their interface.
 
+Status: the `Swkbd` preset/guide/cancel/log change, tabletop touch, explicit
+`appletMainLoop`, `__nx_applet_exit_mode`, and focus pause are **implemented**;
+hardware validation is still pending.
+
 ---
 
 ## 1. Switch keyboard (`Swkbd`)

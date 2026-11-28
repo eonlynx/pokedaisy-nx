@@ -251,17 +251,28 @@ static int text_width(const char *text, int font, int px) {
   int w = 0, h = 0;
   return TTF_SizeUTF8(f, text, &w, &h) == 0 ? w : 0;
 }
-static bool keyboard_text(const char *header, const char *initial, char *out, size_t outsz) {
+static bool keyboard_text(const char *guide, const char *initial, char *out, size_t outsz) {
+  if (!out || outsz < 2)
+    return false;
+  out[0] = 0;
+  const size_t cap = outsz > 128 ? 128 : outsz; // leave room for a ROM's extension and FAT limits
   SwkbdConfig kbd;
   if (R_FAILED(swkbdCreate(&kbd, 0)))
     return false;
-  swkbdConfigSetHeaderText(&kbd, header);
-  swkbdConfigSetInitialText(&kbd, initial ? initial : "");
-  swkbdConfigSetStringLenMax(&kbd, (u32)(outsz - 1));
+  swkbdConfigMakePresetDefault(&kbd);
   swkbdConfigSetType(&kbd, SwkbdType_Normal);
-  Result rc = swkbdShow(&kbd, out, outsz);
+  if (guide && *guide)
+    swkbdConfigSetGuideText(&kbd, guide);
+  swkbdConfigSetInitialText(&kbd, initial ? initial : "");
+  swkbdConfigSetStringLenMax(&kbd, (u32)(cap - 1));
+  const Result rc = swkbdShow(&kbd, out, cap);
   swkbdClose(&kbd);
-  return R_SUCCEEDED(rc);
+  fprintf(stderr, "[swkbd] guide=\"%s\" rc=0x%x\n", guide ? guide : "", (unsigned)rc);
+  if (R_FAILED(rc)) {
+    out[0] = 0;
+    return false;
+  }
+  return true;
 }
 static void text_blit(struct pd_canvas *c, SDL_Surface *s, int x, int y) {
   if (!s)

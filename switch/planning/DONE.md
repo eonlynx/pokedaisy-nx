@@ -22,6 +22,17 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] `switch/CMakeLists.txt` with devkitA64 toolchain, SDL2/SDL2_ttf,
   `pd_puff`, and `pd_png`.
 
+## Native Switch hardening
+
+- [x] `Swkbd`: `swkbdConfigMakePresetDefault`, `GuideText`, initial cursor,
+  clean cancellation, result log, and a safe filename cap.
+- [x] Touch enabled in handheld and tabletop; dock (`Console`) still disables it.
+- [x] Explicit `appletMainLoop()` in the event pump; exit request stops the loop.
+- [x] `__nx_applet_exit_mode = 1` for title-takeover NROs.
+- [x] Focus loss pauses emulation/audio and restores the stock clock; focus
+  return re-applies 1785 MHz.
+- [ ] Hardware validation of the above is still pending.
+
 ## Native launcher
 
 > The current launcher is a **functional subset** of the classic Android

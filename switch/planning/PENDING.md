@@ -26,8 +26,8 @@ Sizes: **S** / **M** / **L** / **XL**.
     HUD.
   - Do not change code until the real failures are known.
 
-- [ ] **Fix the `Swkbd` prompt** · S · details in
-  [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md)
+- [x] **Fix the `Swkbd` prompt** · S · details in
+  [`NATIVE_SWITCH.md`](NATIVE_SWITCH.md) — **implemented; hardware test pending**
   - `swkbdConfigMakePresetDefault()` after `swkbdCreate()`.
   - `swkbdConfigSetGuideText()` so "SEARCH GAMES" / "RENAME GAME" is visible;
     `HeaderText` does not show with `stringLenMax > 32`.
@@ -38,13 +38,14 @@ Sizes: **S** / **M** / **L** / **XL**.
   - References: `fulldex/frontend/switch_platform.cpp` (`Keyboard`),
     `mkxp-zSwitchPort/switch/switch_swkbd.cpp`.
 
-- [ ] **Touch in tabletop** · S
+- [x] **Touch in tabletop** · S — **implemented; hardware test pending**
   - `linux/main.c` disables touch when
     `appletGetOperationMode() != AppletOperationMode_Handheld`.
   - It must allow `Handheld` and `Tabletop`, and disable only `Console` (dock).
   - Reference: `emerald-3ds/switch_port/src/switch_input.c`.
 
-- [ ] **Verify exit and lifecycle** · S
+- [x] **Verify exit and lifecycle** · S — **code implemented; hardware test
+  pending**
   - `__nx_applet_exit_mode = 1` is not defined; the Emerald port uses it so an
     NRO in title takeover exits without the Horizon error. Verify and add if
     needed.

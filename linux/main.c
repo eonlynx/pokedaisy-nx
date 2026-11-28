@@ -54,7 +54,9 @@ extern char **environ;
 
 #ifdef __SWITCH__
 /* ---- CPU boost: clkrst at 1785 MHz, restored on focus loss and exit (the Spike 1 clock path) ---- */
+u32 __nx_applet_exit_mode = 1; // title-takeover NROs must run Horizon's exit commands, not just an NSO's
 static bool switchClockReady, switchBoosted;
+static volatile bool switchFocused = true;
 static u32 switchCpuBefore = 1020000000;
 static AppletHookCookie switchClockHook;
 
@@ -83,7 +85,8 @@ static void switch_clock_hook(AppletHookType hook, void *ud) {
   (void)ud;
   if (hook == AppletHookType_OnExitRequest)
     return;
-  if (appletGetFocusState() == AppletFocusState_InFocus)
+  switchFocused = appletGetFocusState() == AppletFocusState_InFocus;
+  if (switchFocused)
     switch_set_cpu(1785000000u);
   else
     switch_set_cpu(switchCpuBefore);
@@ -491,7 +494,7 @@ static void pointer_at(int x, int y) {
  * touch-mouse events are turned off before SDL_Init, so a tap is delivered once, from here. */
 static bool switchTouchWasDown;
 static void switch_touch_poll(void) {
-  if (appletGetOperationMode() != AppletOperationMode_Handheld) {
+  if (appletGetOperationMode() == AppletOperationMode_Console) { // dock: no touch screen
     switchTouchWasDown = false;
     pointerHeld = false;
     return;
@@ -659,6 +662,11 @@ static bool shortcut(const SDL_KeyboardEvent *k) {
 }
 
 static void events(void) {
+#ifdef __SWITCH__
+  if (!appletMainLoop())
+    running = 0;
+  switchFocused = appletGetFocusState() == AppletFocusState_InFocus;
+#endif
   pressed = 0;
   lastKey = 0;
   if (padWarning[0]) { // a controller with no mapping came in (last frame): the list's notice or the game's
@@ -2602,10 +2610,20 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
       outputChanged = false;
       panel_follow();
     }
-    // PAUSE IN BACKGROUND: nothing runs while another window has the focus; the picture stays.
-    if (windowAway && hostSet.pauseAway && !maxFrames) {
+    // PAUSE IN BACKGROUND: nothing runs while another window has the focus (or, on Switch, while HOME has it); the
+    // picture stays.
+#ifdef __SWITCH__
+    const bool away = !switchFocused || (windowAway && hostSet.pauseAway);
+#else
+    const bool away = windowAway && hostSet.pauseAway;
+#endif
+    if (away && !maxFrames) {
       if (!pausedAway)
+#ifdef __SWITCH__
+        notice("Paused: return to the app to play");
+#else
         notice("Paused: click the window to play");
+#endif
       pausedAway = true;
       muted = true;
       if (audio)
