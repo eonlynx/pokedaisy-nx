@@ -132,7 +132,8 @@ audited on the host; **it does not** mean tested on hardware.
 > `GbaText` and `GbaTextMetrics`. Data/actions stay in `linux/library.c`.
 
 - [x] `LibraryFrame` + `LibraryNav`: vertical `GAMES / TOOLS / SETTINGS` rail,
-  `NAV_RAIL_ITEM=76.dp`, `NAV_ICON=36`, docked frame and open white block.
+  `NAV_RAIL_ITEM=76.dp`, `NAV_ICON=36`, docked frame (only the side facing the
+  page), open white block, icons and labels centred.
 - [x] `OptionTitleWindow` / `OptionListWindow`: exact `titleLayers` /
   `listLayers`, fills, radius, padding and 3-shadow `GbaText`.
 - [x] `launcherHeader()`: SORT, SEARCH, VIEW, REFRESH, HELP; ADD omitted
@@ -156,7 +157,7 @@ audited on the host; **it does not** mean tested on hardware.
   3-copy shadow), 1280x720 and 1920x1080.
 - [x] HID touch: rail, header, pills, rows/grid, menu, drag; `Swkbd` search.
 - [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,166,848 bytes,
-  `673F17C551813B10217BC54CCCCEE45D892473F7044C8D9546F6AD846C250447`,
+  `BF4B23E8E7471A6156F14143A709F7E9C7DB27E1A02659E8ABFE8D650C17BE8E`,
   0 undefined symbols. Commit `82e6adf5`.
 - [ ] Hardware validation is pending (`[launcher] key=...` / `[launcher]
   pointer=...` logs).
@@ -232,7 +233,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-launcher-classic.nro` | 15,166,848 | `673F17C551813B10217BC54CCCCEE45D892473F7044C8D9546F6AD846C250447` | Launcher literal translation; hardware pending |
+| `PokeDaisy-NX-launcher-classic.nro` | 15,166,848 | `BF4B23E8E7471A6156F14143A709F7E9C7DB27E1A02659E8ABFE8D650C17BE8E` | Launcher literal translation; hardware pending |
 | `PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | 5A build; hardware pending |
 | `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Previous 4C build; hardware pending |
 | `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |

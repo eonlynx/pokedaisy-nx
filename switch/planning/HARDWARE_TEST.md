@@ -7,7 +7,7 @@ works" and to keep a record of every failure.
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-launcher-classic.nro` | Launcher literal translation: `library_android.c`, rail, TTF, HID | `673F17C551813B10217BC54CCCCEE45D892473F7044C8D9546F6AD846C250447` |
+| `dist/PokeDaisy-NX-launcher-classic.nro` | Launcher literal translation: `library_android.c`, rail, TTF, HID | `BF4B23E8E7471A6156F14143A709F7E9C7DB27E1A02659E8ABFE8D650C17BE8E` |
 | `dist/PokeDaisy-NX-companion-5a.nro` | Companion 5A: alpha presenter, touch drag, safe swap, PARTY polish | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` |
 | `dist/PokeDaisy-NX-companion-4c.nro` | Companion 4C: native floating window, PARTY, SETTINGS | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | Pre-4C cleanup build (same behavior, dead code removed) | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |

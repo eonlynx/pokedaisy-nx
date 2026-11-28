@@ -543,7 +543,15 @@ static void option_list_window(struct pd_canvas *c, int x, int y, int w, int h, 
 
 static void draw_rail(struct pd_canvas *c) {
   const Look *p = look();
-  option_list_window(c, 0, 0, railW, H, p->list_fill);
+  // LibraryNav: the frame is only on the side facing the page (right); the
+  // other three sides run off the screen.
+  pixel_round_fill(c, 0, 0, railW, H, 0, p->list_fill, 255);
+  int inset = 0;
+  for (int i = 0; i < 5; i++) {
+    int lw = p->list_widths[i] * u;
+    pixel_round_fill(c, railW - inset - lw, 0, lw, H, 0, p->list_layers[i], 255);
+    inset += lw;
+  }
   static const char *const labels[3] = {"GAMES", "TOOLS", "SETTINGS"};
   const struct pd_art *icons[3] = {&LIB_ICON_GAMES, &LIB_ICON_TOOLBOX, &LIB_ICON_SETTINGS};
   int item_w = railW - 15 * u;
@@ -556,9 +564,9 @@ static void draw_rail(struct pd_canvas *c) {
     if (i == open)
       pixel_round_fill(c, 5 * u, y, item_w, item_h, 3 * u, p->title_fill, 255);
     int cell = maxi(1, 36 * u / 16);
-    ui_art_at(c, icons[i], 5 * u + (item_w - 32 * cell) / 2, y + 5 * u, cell);
-    gba_text(c, 5 * u + item_w / 2, y + 5 * u + 32 * cell + 3 * u, labels[i], small_px, small_sh,
-             i == open ? p->value : p->label, i == open ? p->value_shadow : p->label_shadow);
+    ui_art_at(c, icons[i], 5 * u + (item_w - 16 * cell) / 2, y + 5 * u, cell);
+    gba_text_w(c, 5 * u + item_w / 2, y + 5 * u + 16 * cell + 3 * u, labels[i], small_px, small_sh,
+               i == open ? p->value : p->label, i == open ? p->value_shadow : p->label_shadow, 1, item_w - 4 * u);
     if (focus == 3 && railSel == i)
       focus_ring(c, 5 * u, y, item_w, item_h, 3 * u);
     hitRail[i][0] = 5 * u;

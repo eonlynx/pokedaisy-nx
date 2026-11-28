@@ -273,7 +273,7 @@ Translated composables:
   data, not drawn with circles or `?`.
 
 Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,166,848 bytes,
-`673F17C551813B10217BC54CCCCEE45D892473F7044C8D9546F6AD846C250447`,
+`BF4B23E8E7471A6156F14143A709F7E9C7DB27E1A02659E8ABFE8D650C17BE8E`,
 0 undefined symbols, commit `10244475`.
 
 Remaining audit: `companion_ui`/`companion_party`/`companion_settings` and
