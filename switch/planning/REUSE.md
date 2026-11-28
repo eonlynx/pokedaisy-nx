@@ -37,8 +37,10 @@ The full audit, incompatibilities and the adjusted 4C proposal are in
 | Android network/media/accounts | Protocol reference only | Android HTTP/SAF/Presentation/GLES/AudioTrack/Firebase |
 
 Generated assets must come from `gen_icons.py`, `gen_tool_icons.py`,
-`gen_library_icons.py` or a new `gen_ui_atlas.py`. Do not reuse old pixel
-drawings that are not the Android asset. Legacy deletion is in
+`gen_library_icons.py` or `gen_ui_atlas.py`. `gen_tool_icons.py` now also
+emits the raw RGBA tool tiles (`TOOL_*_RGBA[1024]`) used by the pre-rendered
+TOOLS card cache; `gen_ui_atlas.py` regenerates both UI headers. Do not reuse
+old pixel drawings that are not the Android asset. Legacy deletion is in
 [`LEGACY_REMOVAL.md`](LEGACY_REMOVAL.md).
 
 ## General rule

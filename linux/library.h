@@ -96,7 +96,8 @@ struct library_native_game {
   const char *file;   // file name
   const char *title;  // display name
   int category;       // 0 GB, 1 GBC, 2 GBA, 3 DS, 4 HACK
-  bool favorite, hasSave, playing;
+  bool favorite, hasSave, playing, isNew;
+  int support;        // 0 FULL, 1 PARTIAL, 2 UNSUPPORTED, 3 BLOCKED
   const uint32_t *cover; // COVER x COVER ARGB pixels, NULL while it loads
   int coverSize;
   unsigned serial;    // changes when the cover/hasSave state changes

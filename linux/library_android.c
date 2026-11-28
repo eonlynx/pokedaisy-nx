@@ -78,23 +78,35 @@ static Uint32 bgTick;
 static int bgLook = -1;
 static bool active, dirty;
 static int sel, scroll, focus, headerSel, railSel;
-static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen, restoreOpen;
-static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel, restoreSel;
-static int gmAction[16], gmEnabled[16], gmCount; // the game menu's rows, rebuilt for the selected game
-static int hitGameMenu[16][4], hitGameMenuItemN;
+static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen, restoreOpen, addOpen;
+static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel, restoreSel, addSel;
+static int gmAction[20], gmEnabled[20], gmCount; // the game menu's rows, rebuilt for the selected game
+static int hitGameMenu[20][4], hitGameMenuItemN;
 static int hitRestore[20][4], hitRestoreN, restoreFirst;
+static int hitAdd[5][4];
 // romMenuItems()' order, as far as this host can draw it (ADD TO HOME is Android's; a linked folder is Android's).
-enum { GM_FAVORITE, GM_INFO, GM_RENAME, GM_REPLACE, GM_SET_COVER, GM_LINK, GM_LOAD, GM_RESTORE,
-       GM_EDITOR, GM_FOLDER, GM_CHEATS, GM_HIDE, GM_DELETE };
+enum { GM_FAVORITE, GM_INFO, GM_RENAME, GM_REPLACE, GM_SET_COVER, GM_RESET_COVER, GM_LINK, GM_LOAD, GM_RESTORE,
+       GM_EDITOR, GM_FOLDER, GM_DEFAULT_SAVE, GM_CHEATS, GM_ADD_HOME, GM_HIDE, GM_DELETE };
 static int settingsScroll, toolsScroll, helpScroll;
 static int hitHelpBack[4];
 static int pendingGame = -1, pendingMove; // a card pressed: its action waits for release, so a drag is not a tap
 static bool pendingMenu;
+static Uint32 pendingSince;
+static int dragVel, fling; // touch/mouse momentum, px per frame
+static bool dragHeld;
 static char notice[160];
 static Uint32 noticeUntil;
-static int hitHeader[5][4], hitPill[8][4], hitCard[1024][2], hitMenu[1024][2], hitRail[3][4], hitLegend[3][4];
+static int hitHeader[6][4], hitPill[8][4], hitCard[1024][2], hitMenu[1024][2], hitRail[3][4], hitLegend[4][4];
 static int hitSetting[64][2], hitTool[TOOL_DEF_COUNT][4];
 static int hitHeaderN, hitPillN, hitCardN, hitRailN, hitSettingN;
+
+/* Pre-rendered 32x32 tool-card surfaces and panels. The frame path only blits. */
+struct tool_card_cache { uint32_t *px[2]; };
+static struct tool_card_cache toolCache[TOOL_DEF_COUNT];
+static int toolCacheW, toolCacheH, toolCacheLook;
+struct panel_cache { int kind, w, h, look; uint32_t fill; uint32_t *px; };
+static struct panel_cache panelCache[12];
+static int panelCacheN;
 
 static const Look *look(void) { return library_native_dark() ? &DARK : &LIGHT; }
 static int dpix(float v) { return (int)(v * dp + 0.5f); }
@@ -289,6 +301,54 @@ static void layered_box(struct pd_canvas *c, int x, int y, int w, int h, int rad
 }
 static void focus_ring(struct pd_canvas *c, int x, int y, int w, int h, int radius) {
   pixel_round_ring(c, x, y, w, h, radius, 2 * u, 0xFFB238, 0, 255);
+}
+
+/* A pre-rendered surface blit; the card/panel caches never re-run text or frames per frame.
+   Cache buffers are zeroed, so a zero pixel is the transparent rounded corner and is skipped;
+   the straight middle band is a plain row copy, only the corner bands are tested per pixel. */
+static void surface_blit(struct pd_canvas *c, const uint32_t *src, int w, int h, int x, int y, int corner) {
+  if (!src || w <= 0 || h <= 0)
+    return;
+  int x0 = maxi(0, c->cx0 - x), x1 = mini(w, c->cx1 - x);
+  int y0 = maxi(0, c->cy0 - y), y1 = mini(h, c->cy1 - y);
+  if (x0 >= x1)
+    return;
+  int band = corner < h / 2 ? corner : h / 2;
+  for (int yy = y0; yy < y1; yy++) {
+    uint32_t *dst = c->px + (y + yy) * c->w + x;
+    const uint32_t *srow = src + yy * w;
+    if (yy >= band && yy < h - band) {
+      memcpy(dst + x0, srow + x0, (size_t)(x1 - x0) * 4);
+    } else {
+      for (int xx = x0; xx < x1; xx++)
+        if (srow[xx])
+          dst[xx] = srow[xx];
+    }
+  }
+}
+static void panel_cache_free(void) {
+  for (int i = 0; i < panelCacheN; i++)
+    free(panelCache[i].px);
+  panelCacheN = 0;
+}
+static uint32_t *panel_get(int kind, int w, int h, int radius, const uint32_t *layers, const int *widths, int n,
+                           uint32_t fill) {
+  int lookId = library_native_look_serial();
+  for (int i = 0; i < panelCacheN; i++)
+    if (panelCache[i].kind == kind && panelCache[i].w == w && panelCache[i].h == h && panelCache[i].look == lookId &&
+        panelCache[i].fill == fill)
+      return panelCache[i].px;
+  if (panelCacheN >= (int)(sizeof panelCache / sizeof *panelCache))
+    return NULL;
+  uint32_t *px = malloc((size_t)w * h * 4);
+  if (!px)
+    return NULL;
+  memset(px, 0, (size_t)w * h * 4);
+  struct pd_canvas off;
+  pd_canvas_init(&off, w, h, px);
+  layered_box(&off, 0, 0, w, h, radius, layers, widths, n, fill);
+  panelCache[panelCacheN++] = (struct panel_cache){kind, w, h, lookId, fill, px};
+  return px;
 }
 
 /* ---- ImageVector path rasteriser (LibraryIcons.kt / Material) ---- */
@@ -702,7 +762,11 @@ static void card_rect(int i, int *x, int *y, int *w, int *h) {
 /* ---- panels/composables ---- */
 static void option_title_window(struct pd_canvas *c, int x, int y, int w, int h, const char *title) {
   const Look *p = look();
-  layered_box(c, x, y, w, h, 2 * u, p->title_layers, p->title_widths, 2, p->title_fill);
+  uint32_t *panel = panel_get(1, w, h, 2 * u, p->title_layers, p->title_widths, 2, p->title_fill);
+  if (panel)
+    surface_blit(c, panel, w, h, x, y, 2 * u);
+  else
+    layered_box(c, x, y, w, h, 2 * u, p->title_layers, p->title_widths, 2, p->title_fill);
   int logo_cell = maxi(1, main_px / 32);
   ui_art_at(c, &PD_LOGO, x + 12 * u, y + (h - 32 * logo_cell) / 2, logo_cell);
   int tx = x + 12 * u + 32 * logo_cell + 6 * u;
@@ -710,7 +774,11 @@ static void option_title_window(struct pd_canvas *c, int x, int y, int w, int h,
 }
 static void option_list_window(struct pd_canvas *c, int x, int y, int w, int h, uint32_t fill) {
   const Look *p = look();
-  layered_box(c, x, y, w, h, 2 * u, p->list_layers, p->list_widths, 5, fill);
+  uint32_t *panel = panel_get(0, w, h, 2 * u, p->list_layers, p->list_widths, 5, fill);
+  if (panel)
+    surface_blit(c, panel, w, h, x, y, 2 * u);
+  else
+    layered_box(c, x, y, w, h, 2 * u, p->list_layers, p->list_widths, 5, fill);
 }
 
 static void draw_tool_icon(struct pd_canvas *c, const char *const *rows, const char *keys, const uint32_t *colors,
@@ -731,6 +799,23 @@ static void draw_tool_icon(struct pd_canvas *c, const char *const *rows, const c
       for (int yy = 0; yy < cell; yy++)
         for (int xx = 0; xx < cell; xx++)
           ui_kit_put(c, x0 + col * cell + xx, y0 + r * cell + yy, color);
+    }
+}
+static void draw_tool_rgba(struct pd_canvas *c, const uint32_t *rgba, int cx, int cy, int size) {
+  if (!rgba)
+    return;
+  int cell = size / 32;
+  if (cell < 1)
+    cell = 1;
+  int side = cell * 32, x0 = cx - side / 2, y0 = cy - side / 2;
+  for (int r = 0; r < 32; r++)
+    for (int col = 0; col < 32; col++) {
+      uint32_t p = rgba[r * 32 + col];
+      if (!p)
+        continue;
+      for (int yy = 0; yy < cell; yy++)
+        for (int xx = 0; xx < cell; xx++)
+          ui_kit_put(c, x0 + col * cell + xx, y0 + r * cell + yy, p);
     }
 }
 static void draw_rail(struct pd_canvas *c) {
@@ -773,13 +858,13 @@ static void draw_rail(struct pd_canvas *c) {
 static void draw_header(struct pd_canvas *c) {
   const Look *p = look();
   option_title_window(c, header_x, header_y, header_w, header_h, "POKéDAISY");
-  static const char *const paths[5] = {ICON_SORT, ICON_SEARCH, ICON_VIEW_LIST, ICON_REFRESH, ICON_HELP};
+  static const char *const paths[6] = {ICON_SORT, ICON_SEARCH, ICON_VIEW_LIST, ICON_ADD, ICON_REFRESH, ICON_HELP};
   int bw = main_px + 16 * u, bh = main_px * 5 / 4;
-  int total = 5 * bw + 4 * 4 * u;
+  int total = 6 * bw + 5 * 4 * u;
   int bx = header_x + header_w - 12 * u - total;
   int by = header_y + (header_h - bh) / 2;
   hitHeaderN = 0;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 6; i++) {
     int x = bx + i * (bw + 4 * u);
     layered_box(c, x, by, bw, bh, 3 * u, p->title_layers, p->title_widths, 2, p->title_fill);
     const char *path = i == 2 ? (library_native_grid() ? ICON_VIEW_LIST : ICON_GRID_VIEW) : paths[i];
@@ -891,19 +976,33 @@ static void draw_cover(struct pd_canvas *c, int x, int y, int s, const struct li
   pixel_round_ring(c, x, y, s, s, 3 * u, 2 * u, p->frame_dark, 0, 255);
 }
 
+static void draw_badge(struct pd_canvas *c, int x, int y, const char *text, uint32_t fill) {
+  int tw = ui_kit_text_width(text, 1, small_px);
+  int bw = tw + 8 * u, bh = small_px + 4 * u;
+  pixel_round_fill(c, x, y, bw, bh, 2 * u, fill, 255);
+  gba_text(c, x + 4 * u, y + 2 * u, text, small_px, small_sh, 0xFFFFFF, 0x99000000);
+}
+static const char *support_label(const struct library_native_game *g) {
+  if (g->support == 3) return "BLOCKED";
+  if (g->support == 2) return "NOT SUPPORTED";
+  if (g->support == 1) return "PARTIALLY SUPPORTED";
+  return NULL;
+}
 static void draw_list_card(struct pd_canvas *c, int i, int x, int y, int w, int h) {
   const Look *p = look();
   const struct library_native_game *g = library_native_at(i);
   if (!g)
     return;
-  bool on = i == sel && focus == 0;
+  bool cursor = i == sel && focus == 0;
+  bool on = cursor || g->playing; // LibraryScreen: the last-played row is white too
   option_list_window(c, x, y, w, h, on ? p->row_selected : p->list_fill);
   int pad = 9 * u;
   draw_cover(c, x + pad, y + pad, cover_sz, g);
   int tx = x + pad + cover_sz + 6 * u;
   int tw = w - (tx - x) - pad - 30 * u;
+  const char *sup = support_label(g);
   int badge = (g->favorite ? small_px + 4 * u : 0) + (g->playing ? ui_kit_text_width("PLAYING", 1, small_px) + 4 * u : 0) +
-              (g->hasSave ? small_px + 4 * u : 0);
+              (g->hasSave ? small_px + 4 * u : 0) + (sup ? ui_kit_text_width(sup, 1, small_px) + 12 * u : 0);
   int titleW = tw - badge;
   if (titleW < 40 * u) titleW = 40 * u;
   gba_text_w(c, tx, y + pad, g->title, main_px, main_sh, p->label, p->label_shadow, 0, titleW);
@@ -934,8 +1033,13 @@ static void draw_list_card(struct pd_canvas *c, int i, int x, int y, int w, int 
             for (int xx = 0; xx < cell; xx++)
               ui_kit_put(c, bx + k * cell + xx, y + pad + r * cell + yy, p->label);
   }
+  if (sup) {
+    uint32_t fill = g->support == 3 ? 0x202020 : g->support == 2 ? p->value : p->muted;
+    draw_badge(c, bx, y + pad, sup, fill);
+    bx += ui_kit_text_width(sup, 1, small_px) + 12 * u;
+  }
   icon_path(c, ICON_MORE, x + w - pad - main_px / 4, y + h / 2, main_px / 2, p->muted);
-  if (on)
+  if (cursor)
     focus_ring(c, x, y, w, h, 2 * u);
   hitCard[i][0] = x;
   hitCard[i][1] = y;
@@ -947,14 +1051,25 @@ static void draw_grid_card(struct pd_canvas *c, int i, int x, int y, int w, int 
   const struct library_native_game *g = library_native_at(i);
   if (!g)
     return;
-  bool on = i == sel && focus == 0;
+  bool cursor = i == sel && focus == 0;
+  bool on = cursor || g->playing;
   option_list_window(c, x, y, w, h, on ? p->row_selected : p->list_fill);
   int pad = 9 * u;
   int cs = w - 2 * pad;
   draw_cover(c, x + pad, y + pad, cs, g);
+  int by = y + pad + 3 * u;
+  if (g->isNew) {
+    draw_badge(c, x + pad + 3 * u, by, "NEW", p->new_badge);
+    by += small_px + 6 * u;
+  }
+  const char *sup = support_label(g);
+  if (sup) {
+    uint32_t fill = g->support == 3 ? 0x202020 : g->support == 2 ? p->value : p->muted;
+    draw_badge(c, x + pad + 3 * u, by, sup, fill);
+  }
   gba_text_w(c, x + pad, y + pad + cs + 3 * u, g->title, small_px, small_sh, p->label, p->label_shadow, 0, cs - 18 * u);
   icon_path(c, ICON_MORE, x + w - pad - main_px / 4, y + pad + cs + 3 * u + small_px / 2, main_px / 2, p->muted);
-  if (on)
+  if (cursor)
     focus_ring(c, x, y, w, h, 2 * u);
   hitCard[i][0] = x;
   hitCard[i][1] = y;
@@ -964,13 +1079,13 @@ static void draw_grid_card(struct pd_canvas *c, int i, int x, int y, int w, int 
 
 static void draw_legend(struct pd_canvas *c) {
   const Look *p = look();
-  static const char *const letters[3] = {"A", "B", "Y"};
-  static const uint32_t colors[3] = {0xD83A3A, 0xE8B020, 0x30A050};
-  static const char *const labels[3] = {"OPEN", "OPTIONS", "SETTINGS"};
+  static const char *const letters[4] = {"A", "B", "X", "Y"};
+  static const uint32_t colors[4] = {0xD83A3A, 0xE8B020, 0x3A6AD8, 0x30A050};
+  static const char *const labels[4] = {"OPEN", "OPTIONS", "SWAP", "SETTINGS"};
   int face = main_px + 2 * u;
   int padx = 5 * u, pady = 3 * u, gap = 6 * u, inner = 3 * u;
-  int w = padx * 2 + 3 * face + 3 * inner + gap * 2;
-  for (int i = 0; i < 3; i++) w += ui_kit_text_width(labels[i], 1, main_px);
+  int w = padx * 2 + 4 * face + 4 * inner + gap * 3;
+  for (int i = 0; i < 4; i++) w += ui_kit_text_width(labels[i], 1, main_px);
   int h = face + pady * 2;
   int x = W - dpix(16) - w, y = H - dpix(16) - h;
   for (int i = 4; i >= 1; i--) {
@@ -986,7 +1101,7 @@ static void draw_legend(struct pd_canvas *c) {
     inset += p->title_widths[i] * u;
   }
   int px = x + padx;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 4; i++) {
     pixel_round_fill(c, px, y + (h - face) / 2, face, face, face / 2, colors[i], 255);
     gba_text_w(c, px + face / 2, y + (h - main_px) / 2, letters[i], main_px, main_sh, 0xFFFFFF, 0x000000, 1, 0);
     int lx = px + face + inner;
@@ -1046,12 +1161,15 @@ static void menu_build(void) {
   GM_ADD(GM_RENAME, true);
   GM_ADD(GM_REPLACE, false);
   GM_ADD(GM_SET_COVER, false);
+  GM_ADD(GM_RESET_COVER, false);
   if (g->category == 2 || g->category == 4) GM_ADD(GM_LINK, false); // GBA / a GBA hack
   GM_ADD(GM_LOAD, false);
   GM_ADD(GM_RESTORE, true);
   if (g->category != 0 && g->category != 1) GM_ADD(GM_EDITOR, false); // not Game Boy / Color
   GM_ADD(GM_FOLDER, false);
+  GM_ADD(GM_DEFAULT_SAVE, false);
   GM_ADD(GM_CHEATS, false);
+  GM_ADD(GM_ADD_HOME, false);
   GM_ADD(GM_HIDE, true);
   GM_ADD(GM_DELETE, true);
 #undef GM_ADD
@@ -1063,12 +1181,15 @@ static const char *menu_label(int action, const struct library_native_game *g) {
   case GM_RENAME: return "RENAME";
   case GM_REPLACE: return "REPLACE COVER";
   case GM_SET_COVER: return "SET COVER";
+  case GM_RESET_COVER: return "RESET COVER";
   case GM_LINK: return "LINK PLAY";
   case GM_LOAD: return "LOAD SAVE";
   case GM_RESTORE: return "RESTORE BACKUP";
   case GM_EDITOR: return "SAVE EDITOR";
   case GM_FOLDER: return "SAVE FOLDER";
+  case GM_DEFAULT_SAVE: return "DEFAULT SAVE FOLDER";
   case GM_CHEATS: return "CHEATS";
+  case GM_ADD_HOME: return "ADD TO HOME";
   case GM_HIDE: return "HIDE";
   default: return "DELETE";
   }
@@ -1084,12 +1205,15 @@ static const char *menu_path(int action, const struct library_native_game *g, co
   case GM_RENAME: return ICON_MATERIAL_EDIT;
   case GM_REPLACE: return ICON_SEARCH;
   case GM_SET_COVER: return ICON_LIB_IMAGE;
+  case GM_RESET_COVER: return ICON_REFRESH;
   case GM_LINK: return ICON_LIB_LINK;
   case GM_LOAD: return ICON_LIB_FILE_OPEN;
   case GM_RESTORE: return ICON_LIB_HISTORY;
   case GM_EDITOR: return ICON_LIB_INVENTORY2;
   case GM_FOLDER: return ICON_LIB_FOLDER;
+  case GM_DEFAULT_SAVE: return ICON_LIB_FOLDER_OFF;
   case GM_CHEATS: return ICON_LIB_CODE;
+  case GM_ADD_HOME: return ICON_MATERIAL_HOME;
   case GM_HIDE: return ICON_LIB_VISIBILITY_OFF;
   default: return ICON_MATERIAL_DELETE;
   }
@@ -1275,8 +1399,51 @@ static void tools_card_rect(int i, int cols, int *x, int *y, int *w, int *h) {
   *w = cw;
   *h = ch;
 }
-static void draw_tools(struct pd_canvas *c) {
+static void draw_tool_card_at(struct pd_canvas *c, const struct pd_tool_def *t, int x, int y, int w, int h, bool lit) {
   const Look *p = look();
+  int pad = 6 * u, icon = 36 * u;
+  layered_box(c, x, y, w, h, 3 * u, p->title_layers, p->title_widths, 2, lit ? p->row_selected : p->title_fill);
+  if (lit)
+    focus_ring(c, x, y, w, h, 3 * u);
+  draw_tool_rgba(c, t->rgba, x + pad + icon / 2, y + pad + icon / 2, icon);
+  int tx = x + pad + icon + 6 * u;
+  int tw = w - pad * 2 - icon - 6 * u;
+  gba_text_w(c, tx, y + pad, t->label, main_px, main_sh, p->label, p->label_shadow, 0, tw);
+  gba_text_wrap(c, tx, y + pad + main_px + 2 * u, tw, small_px + 2 * u, small_px, small_sh, t->blurb, p->muted,
+                p->muted_shadow, 2);
+}
+static void tool_cache_free(void) {
+  for (int i = 0; i < TOOL_DEF_COUNT; i++)
+    for (int v = 0; v < 2; v++) {
+      free(toolCache[i].px[v]);
+      toolCache[i].px[v] = NULL;
+    }
+  toolCacheW = toolCacheH = 0;
+}
+static bool tool_cache_build(int w, int h) {
+  int lookId = library_native_look_serial();
+  if (toolCacheW == w && toolCacheH == h && toolCacheLook == lookId)
+    return true;
+  tool_cache_free();
+  for (int i = 0; i < TOOL_DEF_COUNT; i++)
+    for (int v = 0; v < 2; v++) {
+      uint32_t *px = malloc((size_t)w * h * 4);
+      if (!px) {
+        tool_cache_free();
+        return false;
+      }
+      memset(px, 0, (size_t)w * h * 4);
+      struct pd_canvas off;
+      pd_canvas_init(&off, w, h, px);
+      draw_tool_card_at(&off, &TOOL_DEFS[i], 0, 0, w, h, v != 0);
+      toolCache[i].px[v] = px;
+    }
+  toolCacheW = w;
+  toolCacheH = h;
+  toolCacheLook = lookId;
+  return true;
+}
+static void draw_tools(struct pd_canvas *c) {
   int cols = tools_cols(), gap = 8 * u, cards = TOOL_DEF_COUNT;
   int rows = (cards + cols - 1) / cols;
   int total = rows * (tools_card_h() + gap) - gap + 8 * u;
@@ -1296,6 +1463,9 @@ static void draw_tools(struct pd_canvas *c) {
   if (toolsScroll < 0)
     toolsScroll = 0;
 
+  int gap2 = 8 * u;
+  int cw = (content_w - (cols - 1) * gap2) / cols;
+  bool cached = tool_cache_build(cw, ch);
   pd_clip(c, content_x, page_y, content_w, page_h);
   for (int i = 0; i < cards; i++) {
     int x, y, w, h;
@@ -1303,17 +1473,10 @@ static void draw_tools(struct pd_canvas *c) {
     if (y + h < page_y || y > page_y + page_h)
       continue;
     bool lit = focus == 5 && i == toolSel;
-    int pad = 6 * u, icon = 36 * u;
-    layered_box(c, x, y, w, h, 3 * u, p->title_layers, p->title_widths, 2, lit ? p->row_selected : p->title_fill);
-    if (lit)
-      focus_ring(c, x, y, w, h, 3 * u);
-    const struct pd_tool_def *t = &TOOL_DEFS[i];
-    draw_tool_icon(c, t->rows, t->keys, t->colors, x + pad + icon / 2, y + pad + icon / 2, icon);
-    int tx = x + pad + icon + 6 * u;
-    int tw = w - pad * 2 - icon - 6 * u;
-    gba_text_w(c, tx, y + pad, t->label, main_px, main_sh, p->label, p->label_shadow, 0, tw);
-    gba_text_wrap(c, tx, y + pad + main_px + 2 * u, tw, small_px + 2 * u, small_px, small_sh, t->blurb, p->muted,
-                  p->muted_shadow, 2);
+    if (cached)
+      surface_blit(c, toolCache[i].px[lit ? 1 : 0], cw, ch, x, y, 3 * u);
+    else
+      draw_tool_card_at(c, &TOOL_DEFS[i], x, y, w, h, lit);
     hitTool[i][0] = x;
     hitTool[i][1] = y;
     hitTool[i][2] = w;
@@ -1381,6 +1544,35 @@ static void draw_sort(struct pd_canvas *c) {
     gba_text(c, x + 8 * u, ry + 3 * u, labels[i], small_px, small_sh, i == sortSel ? look()->value : look()->label,
              i == sortSel ? look()->value_shadow : look()->label_shadow);
   }
+}
+static void say(const char *s);
+static void draw_add(struct pd_canvas *c) {
+  static const char *const labels[5] = {"ADD A ROM FILE", "ADD A ROMS FOLDER", "MANAGE ROMS FOLDERS", "PATCH A ROM",
+                                        "CANCEL"};
+  int w = 360 * u, h = main_px + 12 * u + 5 * (small_px + 8 * u) + 12 * u;
+  overlay_window(c, w, h, "ADD GAMES");
+  int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
+  for (int i = 0; i < 5; i++) {
+    int ry = y + i * (small_px + 8 * u);
+    if (i == addSel)
+      pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, small_px + 6 * u, 2 * u, look()->row_selected, 255);
+    gba_text(c, x + 8 * u, ry + 3 * u, labels[i], small_px, small_sh,
+             i == addSel ? look()->value : look()->label, i == addSel ? look()->value_shadow : look()->label_shadow);
+    hitAdd[i][0] = x + 2 * u;
+    hitAdd[i][1] = ry;
+    hitAdd[i][2] = w - 4 * u;
+    hitAdd[i][3] = small_px + 6 * u;
+  }
+}
+static void add_action(int i) {
+  addOpen = false;
+  if (i == 0 || i == 1)
+    say("Put games in sdmc:/switch/pokedaisy/roms; Horizon has no file picker");
+  else if (i == 2)
+    say("Copy games into sdmc:/switch/pokedaisy/roms");
+  else if (i == 3)
+    say("PATCH A ROM needs its native engine");
+  dirty = true;
 }
 static void draw_restore(struct pd_canvas *c) {
   int count = library_native_backup_count(sel);
@@ -1493,6 +1685,8 @@ static void draw_frame(struct pd_canvas *c) {
   if (!bg || bgLook != library_native_look_serial()) {
     free(bg);
     bg = NULL;
+    panel_cache_free();
+    tool_cache_free();
     build_background();
     bgLook = library_native_look_serial();
   }
@@ -1552,6 +1746,7 @@ static void draw_frame(struct pd_canvas *c) {
   }
   draw_notice(c);
   if (menuOpen) draw_menu(c);
+  if (addOpen) draw_add(c);
   if (sortOpen) draw_sort(c);
   if (restoreOpen) draw_restore(c);
   if (deleteOpen) draw_delete(c);
@@ -1595,7 +1790,8 @@ static void header_action(int i) {
     }
 #endif
   } else if (i == 2) library_native_toggle_grid();
-  else if (i == 3) { library_native_refresh(); say("Refreshing library."); }
+  else if (i == 3) { addOpen = true; addSel = 0; }
+  else if (i == 4) { library_native_refresh(); say("Refreshing library."); }
   else helpOpen = true;
   dirty = true;
 }
@@ -1675,6 +1871,13 @@ void library_android_keys(unsigned down) {
       say(ok ? "Game deleted" : "Delete cancelled");
       dirty = true;
     }
+    return;
+  }
+  if (addOpen) {
+    if (down & LIB_B) { addOpen = false; dirty = true; }
+    else if (down & LIB_UP) { addSel = (addSel + 4) % 5; dirty = true; }
+    else if (down & LIB_DOWN) { addSel = (addSel + 1) % 5; dirty = true; }
+    else if (down & LIB_A) add_action(addSel);
     return;
   }
   if (sortOpen) {
@@ -1764,7 +1967,7 @@ void library_android_keys(unsigned down) {
   }
   if (focus == 2) {
     if (down & LIB_LEFT) { if (headerSel) headerSel--; else { focus = 3; railSel = 0; } }
-    if (down & LIB_RIGHT && headerSel < 4) headerSel++;
+    if (down & LIB_RIGHT && headerSel < 5) headerSel++;
     if (down & LIB_DOWN) focus = 1;
     if (down & LIB_A) header_action(headerSel);
     if (down & LIB_B) focus = 0;
@@ -1806,6 +2009,7 @@ void library_android_keys(unsigned down) {
     return;
   }
   int n = library_native_count();
+  if (down & LIB_X) { say("The media page is the next launcher phase"); return; }
   if (n && down & LIB_B) { menu_build(); menuOpen = true; menuSel = menu_first(); dirty = true; return; }
   if (n && down & LIB_A) { library_native_play(sel); return; }
   int cols = library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1;
@@ -1863,6 +2067,17 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       }
     }
     deleteOpen = false;
+    return;
+  }
+  if (addOpen) {
+    for (int i = 0; i < 5; i++)
+      if (in_rect(x, y, hitAdd[i])) {
+        addSel = i;
+        add_action(i);
+        return;
+      }
+    addOpen = false;
+    dirty = true;
     return;
   }
   if (sortOpen) {
@@ -1974,11 +2189,12 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       if (view_shown(v) && hitPill[v][2] > 0 && in_rect(x, y, hitPill[v])) {
         library_native_set_view(v); scroll = 0; focus = 0; dirty = true; return;
       }
-  for (int i = 0; i < 3; i++)
+  for (int i = 0; i < 4; i++)
     if (in_rect(x, y, hitLegend[i])) {
       if (i == 0 && library_native_count()) { library_native_play(sel); return; }
       if (i == 1) { menu_build(); menuOpen = true; menuSel = menu_first(); dirty = true; return; }
-      if (i == 2) {
+      if (i == 2) { say("The media page is the next launcher phase"); return; }
+      if (i == 3) {
         settingsOpen = true;
         toolsOpen = false;
         railSel = 2;
@@ -2006,6 +2222,7 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       pendingGame = i;
       pendingMenu = x >= hitMenu[i][0] && y >= hitMenu[i][1] - main_px / 2;
       pendingMove = 0;
+      pendingSince = SDL_GetTicks();
       dirty = true;
       return;
     }
@@ -2022,6 +2239,7 @@ void library_android_drag(int x, int y, int dx, int dy) {
     helpScroll -= dy;
     if (helpScroll < 0)
       helpScroll = 0;
+    dragVel = dy;
     dirty = true;
     return;
   }
@@ -2030,6 +2248,7 @@ void library_android_drag(int x, int y, int dx, int dy) {
       return;
     settingsScroll -= dy;
     if (settingsScroll < 0) settingsScroll = 0;
+    dragVel = dy;
     dirty = true;
     return;
   }
@@ -2038,6 +2257,7 @@ void library_android_drag(int x, int y, int dx, int dy) {
       return;
     toolsScroll -= dy;
     if (toolsScroll < 0) toolsScroll = 0;
+    dragVel = dy;
     dirty = true;
     return;
   }
@@ -2050,6 +2270,7 @@ void library_android_drag(int x, int y, int dx, int dy) {
       pendingGame = -1;
   }
   scroll -= dy;
+  dragVel = dy;
   game_scroll_clamp(library_native_count());
   if (focus == 2 || focus == 3 || focus == 1)
     focus = 0;
@@ -2058,6 +2279,45 @@ void library_android_drag(int x, int y, int dx, int dy) {
 void library_android_hold(int x, int y, bool held) {
   (void)x;
   (void)y;
+  Uint32 now = SDL_GetTicks();
+  if (dragHeld && !held) {
+    fling = dragVel;
+    dragVel = 0;
+  }
+  dragHeld = held;
+  if (held) {
+    if (pendingGame >= 0 && now - pendingSince >= 500) {
+      // Android's long-press opens the game menu; keep the cursor on that game.
+      pendingGame = -1;
+      pendingMenu = false;
+      menu_build();
+      menuOpen = true;
+      menuSel = menu_first();
+      fling = 0;
+      dirty = true;
+      return;
+    }
+    return;
+  }
+  if (!held && fling) {
+    if (helpOpen) {
+      helpScroll -= fling;
+      if (helpScroll < 0) helpScroll = 0;
+    } else if (settingsOpen) {
+      settingsScroll -= fling;
+      if (settingsScroll < 0) settingsScroll = 0;
+    } else if (toolsOpen) {
+      toolsScroll -= fling;
+      if (toolsScroll < 0) toolsScroll = 0;
+    } else {
+      scroll -= fling;
+      game_scroll_clamp(library_native_count());
+    }
+    fling = fling * 9 / 10;
+    if (abs(fling) <= 1)
+      fling = 0;
+    dirty = true;
+  }
   if (pendingGame >= 0 && !held) {
     int game = pendingGame;
     bool menu = pendingMenu;
@@ -2079,6 +2339,8 @@ void library_android_resize(int width, int height) {
   W = width; H = height; metrics();
   ui_kit_resize(W, H);
   icon_cache_free();
+  panel_cache_free();
+  tool_cache_free();
   free(bg); bg = NULL;
   free(frame);
   frame = malloc((size_t)W * H * 4);
@@ -2094,6 +2356,8 @@ bool library_android_init(int width, int height) {
 void library_android_shutdown(void) {
   active = false;
   icon_cache_free();
+  panel_cache_free();
+  tool_cache_free();
   free(bg); bg = NULL;
   free(frame); frame = NULL;
 }

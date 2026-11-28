@@ -40,6 +40,16 @@ Acceptance: no C/C++ changes, no build, docs cross-linked and complete.
 
 ## 2. Phase 1 - renderer + asset foundation (performance first)
 
+**Status: implemented in the Phase 1/2A block (artifact
+`dist/PokeDaisy-NX-android-classic-1.nro`).** `gen_tool_icons.py` emits the
+eight 32x32 TOOL tiles as raw RGBA atlases (`TOOL_*_RGBA[1024]`) and
+`gen_ui_atlas.py` regenerates every UI header. `library_android.c` adds
+`surface_blit`, a panel cache for `OptionTitleWindow`/`OptionListWindow` and
+normal/focused pre-rendered TOOLS card surfaces (`tool_cache_build` at the
+current column width). The first phase kept the existing TTF glyph cache
+rather than a second glyph atlas; text inside cached surfaces is drawn once.
+Dirty-rect/window-texture upload telemetry from this section is still open.
+
 Build the renderer that every later phase uses.
 
 - **Texture cache:** static UI assets uploaded once as SDL textures; nearest
@@ -66,6 +76,16 @@ Acceptance: the existing GAMES/TOOLS/SETTINGS screens render from cached
 textures; idle CPU/GPU cost is near zero; TOOLS cursor movement is instant.
 
 ## 3. Phase 2 - classic GAMES visual parity
+
+**Status: Phase 2A landed.** The official surface decision (classic frame +
+one-screen console adaptation) is recorded in
+[`AUDIT_100.md`](AUDIT_100.md) §1. Implemented in `linux/library_android.c`:
+six header actions including `ADD` with an `ADD GAMES` menu, the 16-row game
+menu (`ADD TO HOME`, `DEFAULT SAVE FOLDER`, `RESET COVER` included), the
+A/B/X/Y `ButtonLegend`, the white last-played row, support badges, 500 ms
+long-press, drag/fling with inertia and the cached TOOLS grid. `X` currently
+shows a clean notice; the media page is Phase 2B. Exact shadow/pill geometry,
+the Search dialog/strip and full blocked-state copy remain open.
 
 Reference: `LibraryScreen.kt`, `LibraryRomRow/Tile`, `QuickViewPills`,
 `LibraryNav`, `LibraryHeaderIcon`, `ButtonLegend`, `DaisyBackdrop`,

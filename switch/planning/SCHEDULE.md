@@ -6,7 +6,10 @@ sessions), **L** (1-2 weeks), **XL** (several weeks/external dependency).
 
 This schedule follows the 100% audit in [`AUDIT_100.md`](AUDIT_100.md),
 [`PARITY_GAPS.md`](PARITY_GAPS.md) and [`PORT_PLAN_100.md`](PORT_PLAN_100.md).
-Current block: **read-only audit; 0 builds, 0 C/C++ changes**.
+Current block: **Phase 1 + Phase 2A landed** in
+`dist/PokeDaisy-NX-android-classic-1.nro` (SHA-256
+`6156C45A41BB680E427F7B332DFD3388FD9EDF8F47360AD7829B53ED52A93787`), 0
+undefined symbols; hardware validation pending.
 
 ## Rules
 
@@ -24,9 +27,9 @@ Current block: **read-only audit; 0 builds, 0 C/C++ changes**.
 
 | # | Block | Size | Depends on | Result |
 |---|---|---|---|---|
-| 0 | **100% audit (this block)** | M | - | Complete inventory, behaviour spec, gap matrix, plan, legacy ledger; no build |
-| 1 | **Renderer/asset foundation** | L | 0 | Texture atlas, 9-slice windows, cached page/card surfaces, glyph/string cache, dirty-rect upload, 60fps |
-| 2 | **Classic GAMES parity** | L | 1 | Exact frame/header/rail/pills/cards/badges/empty/loading/backdrop; resolve classic vs LauncherList hybrid; touch/fling/long-press/focus |
+| 0 | **100% audit** | M | - | Done: inventory, behaviour spec, gap matrix, plan, legacy ledger |
+| 1 | **Renderer/asset foundation** | L | 0 | Phase 1 landed: RGBA tool atlas, panel cache, pre-rendered TOOLS cards; glyph atlas/dirty-rect telemetry open |
+| 2 | **Classic GAMES parity** | L | 1 | Phase 2A landed: classic frame + A/B/X/Y console adaptation, ADD header, 16-row menu, badges, touch/fling/long-press. Phase 2B: media page, Search dialog/strip, exact geometry |
 | 3 | **Launcher secondary UI + TOOLS + HELP** | L | 2 | SORT BY, Search dialog/strip, Add menu, DocsReader, full game menu/dialogs, TOOLS pages, blocked states |
 | 4 | **Full SETTINGS** | XL | 3 | All 28 screens/rows, selectors/search/group tabs/back rules |
 | 5 | **Companion shell + tabs** | XL | 1 | Dynamic bar/MORE, PARTY/DEX/MAP/ITEMS/BOXES/GUIDE/NUZLOCKE/CARD/STATES/ACHIEVEMENTS, popups |

@@ -27,6 +27,9 @@ MATERIAL = {
         "M6 19 c0 1.1 0.9 2 2 2 h8 c1.1 0 2 -0.9 2 -2 V7 H6 v12 Z "
         "M19 4 h-3.5 l-1 -1 h-5 l-1 1 H5 v2 h14 V4 Z"
     ),
+    "HOME": (
+        "M10 20 v-6 h4 v6 h5 v-8 h3 L12 3 L2 12 h3 v8 Z"
+    ),
 }
 
 COMMANDS = {

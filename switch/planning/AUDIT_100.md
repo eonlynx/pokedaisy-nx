@@ -58,12 +58,26 @@ B-opens-menu behaviour. Those are not part of the classic single-screen
 - Classic SETTINGS has **no header** and routes to `SettingsActivity`; the
   launcher list's SETTINGS is a rail section.
 
-The plan must either (a) make the Switch strictly the classic single-screen
-path, removing the launcher-list extras, or (b) explicitly declare the
-launcher list as the one-screen target and port its missing media/second-screen
-pieces as approved exceptions. The current hybrid is not 100% either way.
-This decision is tracked in [`PARITY_GAPS.md`](PARITY_GAPS.md) §1 and
-[`PORT_PLAN_100.md`](PORT_PLAN_100.md) Phase 2.
+**Official decision (approved):** the Switch launcher uses the classic
+`LibraryScreen` structure (`LibraryFrame`, left rail, full header, pills,
+`OptionListWindow`/`LibraryCard`) **and** adapts the console/dual-screen
+`LauncherScreen.kt` interaction to the single Switch screen:
+
+- the exact `ButtonLegend` faces (A/B/X/Y) sit bottom-right; A opens, B opens
+  the game menu, X reaches the media page, Y opens settings;
+- the white last-played row, console cursor/focus graph, long-press and
+  B-opens-menu behaviour are part of the target;
+- `X` opens `LauncherMediaPage` (data card + synopsis with auto-scroll)
+  adapted to one screen, not a second display.
+
+This is one screen with the console controls, not the Android two-display
+presentation: the media page replaces the second-screen `Presentation`. Every
+Android control stays visible, including the 16 `romMenuItems` rows, the six
+header actions (`SORT`, `SEARCH`, `VIEW`, `ADD`, `REFRESH`, `HELP`), the eight
+TOOLS cards and all 28 SETTINGS screens; backend-less actions keep a clean
+blocked/notice state. The classic-only rules above are superseded by this
+decision. Phase 1 (atlas/caches) and Phase 2A (GAMES + TOOLS) implement it;
+see [`PORT_PLAN_100.md`](PORT_PLAN_100.md) §§2-3.
 
 ## 2. Android module map
 

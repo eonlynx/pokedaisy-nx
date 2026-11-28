@@ -3201,6 +3201,8 @@ const struct library_native_game *library_native_at(int i) {
   nativeGame.category = g->hack ? 4 : (int)g->console;
   nativeGame.favorite = g->fav;
   nativeGame.hasSave = g->hasSave;
+  nativeGame.isNew = false; // LibraryAddedDates' NEW window is not stored by this host yet
+  nativeGame.support = g->console == C_DS ? 2 : 0; // no DS core in this NRO; GB/GBC/GBA/hacks are readable
   {
     unsigned long long best = 0;
     for (int k = 0; k < gameCount; k++)

@@ -46,8 +46,17 @@ def icon(text, obj, name, consts):
         j += 1
     pairs = re.findall(r"'(.)' to (?:Color\(0xFF([0-9A-Fa-f]{6})\)|(\w+))", obj[map_start:j])
     keys = "".join(p[0] for p in pairs)
-    colors = ", ".join("0x" + (p[1] or consts[p[2]]).upper() for p in pairs)
-    return rows, keys, colors
+    values = [(p[0], (p[1] or consts[p[2]]).upper()) for p in pairs]
+    colors = ", ".join("0x" + v for _, v in values)
+    return rows, keys, colors, values
+
+
+def rgba_of(rows, values):
+    palette = {ch: "0x" + value for ch, value in values}
+    out = []
+    for row in rows:
+        out += [palette.get(ch, "0x00000000") for ch in row]
+    return out
 
 
 def main():
@@ -65,27 +74,33 @@ def main():
     ]
     icons = {}
     for name, up in RAIL + TOOL_ICONS:
-        rows, keys, colors = icon(text, obj, name, consts)
+        rows, keys, colors, values = icon(text, obj, name, consts)
         icons[name] = up
+        rgba = rgba_of(rows, values)
         out += ["static const char *const TOOL_%s_ROWS[32] = {" % up]
         out += ['    "%s",' % r for r in rows]
         out += ["};", 'static const char *const TOOL_%s_KEYS = "%s";' % (up, keys),
-                "static const uint32_t TOOL_%s_COLORS[] = { %s };" % (up, colors), ""]
+                "static const uint32_t TOOL_%s_COLORS[] = { %s };" % (up, colors),
+                "static const uint32_t TOOL_%s_RGBA[1024] = {" % up]
+        for i in range(0, 1024, 16):
+            out.append("    " + ", ".join(rgba[i:i + 16]) + ",")
+        out += ["};", ""]
 
     activity = open(ACTIVITY, encoding="utf-8").read()
     tools = re.findall(r'LibraryTool\("([^"]+)", "([^"]+)", "([^"]+)"', activity)
     if len(tools) != 8:
         raise SystemExit("expected 8 LibraryTools, found %d" % len(tools))
     out += ["struct pd_tool_def {", "  const char *id;", "  const char *label;", "  const char *blurb;",
-            "  const char *const *rows;", "  const char *keys;", "  const uint32_t *colors;", "};",
+            "  const uint32_t *rgba;", "  const char *const *rows;", "  const char *keys;",
+            "  const uint32_t *colors;", "};",
             "#define TOOL_DEF_COUNT %d" % len(tools), "static const struct pd_tool_def TOOL_DEFS[TOOL_DEF_COUNT] = {"]
     for tool_id, label, blurb in tools:
         kotlin = next((n for n, i in TOOL_ICONS if i == tool_id), None)
         if not kotlin:
             raise SystemExit("no icon for LibraryTool %s" % tool_id)
         up = icons[kotlin]
-        out += ['    {"%s", "%s", "%s", TOOL_%s_ROWS, TOOL_%s_KEYS, TOOL_%s_COLORS},' % (
-            tool_id, label, blurb, up, up, up)]
+        out += ['    {"%s", "%s", "%s", TOOL_%s_RGBA, TOOL_%s_ROWS, TOOL_%s_KEYS, TOOL_%s_COLORS},' % (
+            tool_id, label, blurb, up, up, up, up)]
     out += ["};", "", "#endif", ""]
     open(OUT, "w", encoding="utf-8").write("\n".join(out))
     print("wrote", os.path.relpath(OUT, ROOT))
