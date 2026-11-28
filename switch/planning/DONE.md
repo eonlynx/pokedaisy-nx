@@ -138,9 +138,13 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] `launcherHeader()`: SORT, SEARCH, VIEW, REFRESH, HELP; ADD omitted
   because Horizon has no picker.
 - [x] `QuickViewPills`: exact colours, `PILL_RADIUS=5`, `7u/5u` padding,
-  `star`/`clock`, counts; empty views hidden.
+  `star`/`clock`, counts. `LibraryProjection.shown`: ALL, FAVORITES and RECENT
+  always show (even at 0); consoles/HACKS only when their count is non-zero.
 - [x] `LibraryRomRow/Tile`: 56.dp cover, `OptionListWindow` card, title + path,
-  favourite/save icons, menu dots; grid `150.dp` adaptive columns.
+  favourite/save icons, PLAYING in the value colour, menu dots; grid `150.dp`
+  adaptive columns.
+- [x] `ButtonLegend`: exact face colours (`A D83A3A`, `B E8B020`, `Y 30A050`),
+  face size, 5u/3u padding, 6u gap, centred letters and clickable entries.
 - [x] `CategoryArt.kt`: 18-cell grid, diagonal stripes and 3x5 glyphs.
 - [x] `DaisyBackdrop.kt`: page, three radial blobs (30 s drift), dot grid and
   six rotating logo petals; no custom `blur_h`.
@@ -150,9 +154,15 @@ audited on the host; **it does not** mean tested on hardware.
   3-copy shadow), 1280x720 and 1920x1080.
 - [x] HID touch: rail, header, pills, rows/grid, menu, drag; `Swkbd` search.
 - [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,162,752 bytes,
-  `B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2`,
+  `DDD96EED76A661B6F0A50265161B6313DCCC027E4931E3F86A9E18D2B3C1C417`,
   0 undefined symbols. Commit `82e6adf5`.
-- [ ] Hardware validation is pending.
+- [ ] Hardware validation is pending (`[launcher] key=...` / `[launcher]
+  pointer=...` logs).
+- [ ] Settings/Tools are still the minimal native pages, not full
+  `SettingsActivity`/`ToolsPage`; the media page belongs to the dual-screen
+  launcher (`LauncherMediaPane`, ScreenScraper), which is not a Switch target.
+- [ ] The game menu is functional but not yet the Android two-column menu with
+  every icon.
 - [ ] The Companion still has Switch-authored drawing (`companion_ui`,
   `companion_party`, `companion_settings`, `pause_ui`); it must be replaced by
   `pd_ui`/`pd_ui_party`/`pd_ui_settings` and `QuickMenu.kt` before 4C.1.
@@ -218,7 +228,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | NRO | Size | SHA-256 | Status |
 |---|---:|---|---|
-| `PokeDaisy-NX-launcher-classic.nro` | 15,162,752 | `B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2` | Launcher literal translation; hardware pending |
+| `PokeDaisy-NX-launcher-classic.nro` | 15,162,752 | `DDD96EED76A661B6F0A50265161B6313DCCC027E4931E3F86A9E18D2B3C1C417` | Launcher literal translation; hardware pending |
 | `PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | 5A build; hardware pending |
 | `PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | Previous 4C build; hardware pending |
 | `PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | Cleanup build; hardware pending |

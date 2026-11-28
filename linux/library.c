@@ -3174,6 +3174,13 @@ const struct library_native_game *library_native_at(int i) {
   nativeGame.category = g->hack ? 4 : (int)g->console;
   nativeGame.favorite = g->fav;
   nativeGame.hasSave = g->hasSave;
+  {
+    unsigned long long best = 0;
+    for (int k = 0; k < gameCount; k++)
+      if (games[k].played > best)
+        best = games[k].played;
+    nativeGame.playing = g->played != 0 && g->played == best;
+  }
   nativeGame.cover = g->coverPx;
   nativeGame.coverSize = g->coverPx ? COVER : 0;
   nativeGame.serial = g->serial;

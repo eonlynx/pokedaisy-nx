@@ -7,7 +7,7 @@ works" and to keep a record of every failure.
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-launcher-classic.nro` | Launcher literal translation: `library_android.c`, rail, TTF, HID | `B68E8DF5465F427E618F0C28CA0F3135D4B2BCA4ECF505F209F2884848EC5AE2` |
+| `dist/PokeDaisy-NX-launcher-classic.nro` | Launcher literal translation: `library_android.c`, rail, TTF, HID | `DDD96EED76A661B6F0A50265161B6313DCCC027E4931E3F86A9E18D2B3C1C417` |
 | `dist/PokeDaisy-NX-companion-5a.nro` | Companion 5A: alpha presenter, touch drag, safe swap, PARTY polish | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` |
 | `dist/PokeDaisy-NX-companion-4c.nro` | Companion 4C: native floating window, PARTY, SETTINGS | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` |
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | Pre-4C cleanup build (same behavior, dead code removed) | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` |
@@ -150,8 +150,12 @@ If exit fails, try `__nx_applet_exit_mode = 1` and an explicit
 
 - [ ] The launcher has the wide `LibraryFrame` rail: GAMES / TOOLS / SETTINGS,
   with the open item as a white block.
-- [ ] Header: SORT, SEARCH, VIEW, REFRESH, HELP; ADD is absent (no Horizon
-  picker).
+- [ ] Quick-view pills: ALL, FAVORITES and RECENT always present, even at 0;
+  GB/GBC/GBA/DS/HACKS only when non-empty.
+- [ ] List rows show title, path, favourite/save and PLAYING when the game is
+  the last played.
+- [ ] The A/B/Y legend is centred and its entries are touch targets.
+- [ ] Header SORT, SEARCH, VIEW, REFRESH, HELP; ADD absent (no picker).
 - [ ] `OptionTitleWindow`, `OptionListWindow`, pills, rows/grid, CategoryArt,
   ButtonLegend and DaisyBackdrop match the Android composables.
 - [ ] Text uses Pixel Operator at `GbaTextMetrics` sizes with the 3-copy

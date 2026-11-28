@@ -77,7 +77,7 @@ static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, h
 static int menuSel, settingsSel, toolsSel, sortSel, deleteSel, helpSel;
 static char notice[160];
 static Uint32 noticeUntil;
-static int hitHeader[5][4], hitPill[8][4], hitCard[1024][2], hitMenu[1024][2], hitRail[3][4];
+static int hitHeader[5][4], hitPill[8][4], hitCard[1024][2], hitMenu[1024][2], hitRail[3][4], hitLegend[3][4];
 static int hitHeaderN, hitPillN, hitCardN, hitRailN;
 
 static const Look *look(void) { return library_native_dark() ? &DARK : &LIGHT; }
@@ -331,6 +331,7 @@ static void icon_path(struct pd_canvas *c, const char *d, int cx, int cy, int si
 #define ICON_GRID_VIEW "M3 3 V11 H11 L11 3 L3 3 Z M9 9 L5 9 L5 5 H9 V9 Z M3 13 V21 H11 V13 L3 13 Z M9 19 L5 19 V15 H9 V19 Z M13 3 V11 H21 L21 3 H13 Z M19 9 H15 L15 5 H19 V9 Z M13 13 V21 H21 V13 H13 Z M19 19 H15 V15 H19 V19 Z"
 #define ICON_HELP "M11 18 H13 V16 H11 V18 Z M12 2 C6.48 2 2 6.48 2 12 S6.48 22 12 22 S22 17.52 22 12 S17.52 2 12 2 Z M12 20 C7.59 20 4 16.41 4 12 S7.59 4 12 4 S20 7.59 20 12 S16.41 20 12 20 Z M12 6 C9.79 6 8 7.79 8 10 H10 C10 8.9 10.9 8 12 8 S14 8.9 14 10 C14 12 11 11.75 11 15 H13 C13 12.75 16 12.5 16 10 C16 7.79 14.21 6 12 6 Z"
 #define ICON_SEARCH "M15.5 14 H14.71 L14.43 13.73 C15.41 12.59 16 11.11 16 9.5 C16 5.91 13.09 3 9.5 3 S3 5.91 3 9.5 S5.91 16 9.5 16 C11.11 16 12.59 15.41 13.73 14.43 L14 14.71 V15.5 L19 20.49 L20.49 19 L15.5 14 Z M9.5 14 C7.01 14 5 11.99 5 9.5 S7.01 5 9.5 5 S14 7.01 14 9.5 S11.99 14 9.5 14 Z"
+#define ICON_ADD "M19 13 H13 V19 H11 V13 H5 V11 H11 V5 H13 V11 H19 V13 Z"
 #define ICON_REFRESH "M17.65 6.35 C16.2 4.9 14.21 4 12 4 C7.58 4 4.01 7.58 4.01 12 S7.58 20 12 20 C15.73 20 18.84 17.45 19.73 14 H17.65 C16.83 16.33 14.61 18 12 18 C8.69 18 6 15.31 6 12 S8.69 6 12 6 C13.66 6 15.14 6.69 16.22 7.78 L13 11 H20 V4 L17.65 6.35 Z"
 #define ICON_MORE "M12 8 C13.1 8 14 7.1 14 6 S13.1 4 12 4 S10 4.9 10 6 S10.9 8 12 8 Z M12 10 C10.9 10 10 10.9 10 12 S10.9 14 12 14 S14 13.1 14 12 S13.1 10 12 10 Z M12 16 C10.9 16 10 16.9 10 18 S10.9 20 12 20 S14 19.1 14 18 S13.1 16 12 16 Z"
 
@@ -497,7 +498,7 @@ static void layout(void) {
   content_y = pills_y + pill_h + 8 * u;
   content_w = header_w;
   content_h = H - content_y - dpix(16);
-  legend_h = small_px + 8 * u;
+  legend_h = main_px + 6 * u;
   cover_sz = dpix(56);
   row_h = cover_sz + 18 * u;
   list_gap = 4 * u;
@@ -589,7 +590,7 @@ static void draw_header(struct pd_canvas *c) {
   }
 }
 
-static bool view_shown(int v) { return v == 0 || library_native_view_count_for(v) > 0; }
+static bool view_shown(int v) { return v <= 2 || library_native_view_count_for(v) > 0; }
 
 static void draw_pills(struct pd_canvas *c) {
   const Look *p = look();
@@ -635,6 +636,8 @@ static void draw_pills(struct pd_canvas *c) {
     tx += ui_kit_text_width(PILL_LABEL[v], 1, small_px) + 3 * u;
     uint32_t count = on ? ui_kit_mix(0xFFFFFF, PILL_COLOR[v], 77) : p->muted;
     gba_text(c, tx, pills_y + (pill_h - small_px) / 2, n, small_px, small_sh, count, p->muted_shadow);
+    if (focus == 1 && on)
+      focus_ring(c, x, pills_y, w, pill_h, 5 * u);
     hitPill[v][0] = x;
     hitPill[v][1] = pills_y;
     hitPill[v][2] = w;
@@ -671,9 +674,15 @@ static void draw_list_card(struct pd_canvas *c, int i, int x, int y, int w, int 
   draw_cover(c, x + pad, y + pad, cover_sz, g);
   int tx = x + pad + cover_sz + 6 * u;
   int tw = w - (tx - x) - pad - 30 * u;
-  gba_text_w(c, tx, y + pad, g->title, main_px, main_sh, p->label, p->label_shadow, 0, tw);
+  int badge = (g->favorite ? small_px + 4 * u : 0) + (g->playing ? ui_kit_text_width("PLAYING", 1, small_px) + 4 * u : 0) +
+              (g->hasSave ? small_px + 4 * u : 0);
+  int titleW = tw - badge;
+  if (titleW < 40 * u) titleW = 40 * u;
+  gba_text_w(c, tx, y + pad, g->title, main_px, main_sh, p->label, p->label_shadow, 0, titleW);
   gba_text_w(c, tx, y + pad + main_px, g->path, small_px, small_sh, p->muted, p->muted_shadow, 0, tw);
-  int ix = x + w - pad - 24 * u;
+  int titlePx = ui_kit_text_width(g->title, 1, main_px);
+  if (titlePx > titleW) titlePx = titleW;
+  int bx = tx + titlePx + 4 * u;
   if (g->favorite) {
     int cell = maxi(1, small_px / PD_ICON_STAR.h);
     for (int r = 0; r < PD_ICON_STAR.h; r++)
@@ -681,8 +690,12 @@ static void draw_list_card(struct pd_canvas *c, int i, int x, int y, int w, int 
         if (PD_ICON_STAR.rows[r][k] == '1')
           for (int yy = 0; yy < cell; yy++)
             for (int xx = 0; xx < cell; xx++)
-              ui_kit_put(c, ix + k * cell + xx, y + pad + r * cell + yy, p->favorite);
-    ix -= small_px + 4 * u;
+              ui_kit_put(c, bx + k * cell + xx, y + pad + r * cell + yy, p->favorite);
+    bx += small_px + 4 * u;
+  }
+  if (g->playing) {
+    gba_text(c, bx, y + pad + (main_px - small_px) / 2, "PLAYING", small_px, small_sh, p->value, p->value_shadow);
+    bx += ui_kit_text_width("PLAYING", 1, small_px) + 4 * u;
   }
   if (g->hasSave) {
     int cell = maxi(1, small_px / PD_ICON_DISC.h);
@@ -691,7 +704,7 @@ static void draw_list_card(struct pd_canvas *c, int i, int x, int y, int w, int 
         if (PD_ICON_DISC.rows[r][k] == '1')
           for (int yy = 0; yy < cell; yy++)
             for (int xx = 0; xx < cell; xx++)
-              ui_kit_put(c, ix + k * cell + xx, y + pad + r * cell + yy, p->label);
+              ui_kit_put(c, bx + k * cell + xx, y + pad + r * cell + yy, p->label);
   }
   icon_path(c, ICON_MORE, x + w - pad - main_px / 4, y + h / 2, main_px / 2, p->muted);
   if (on)
@@ -723,24 +736,40 @@ static void draw_grid_card(struct pd_canvas *c, int i, int x, int y, int w, int 
 
 static void draw_legend(struct pd_canvas *c) {
   const Look *p = look();
-  int w = 220 * u, h = legend_h;
-  int x = W - dpix(16) - w, y = H - dpix(16) - h;
-  option_list_window(c, x, y, w, h, p->title_fill);
-  int px = x + 8 * u;
   static const char *const letters[3] = {"A", "B", "Y"};
-  static const uint32_t colors[3] = {0xD9302E, 0xF5C524, 0x2F9E44};
+  static const uint32_t colors[3] = {0xD83A3A, 0xE8B020, 0x30A050};
   static const char *const labels[3] = {"OPEN", "OPTIONS", "SETTINGS"};
-  for (int i = 0; i < 3; i++) {
-    int r = small_px / 2;
-    ui_kit_fill_circle(c, px + r, y + h / 2, r, colors[i], 255);
-    gba_text(c, px + r, y + (h - small_px) / 2, letters[i], small_px, small_sh, 0xFFFFFF, 0x000000);
-    px += 2 * r + 4 * u;
-    gba_text(c, px, y + (h - small_px) / 2, labels[i], small_px, small_sh, p->label, p->label_shadow);
-    px += ui_kit_text_width(labels[i], 1, small_px) + 8 * u;
+  int face = main_px + 2 * u;
+  int padx = 5 * u, pady = 3 * u, gap = 6 * u, inner = 3 * u;
+  int w = padx * 2 + 3 * face + 3 * inner + gap * 2;
+  for (int i = 0; i < 3; i++) w += ui_kit_text_width(labels[i], 1, main_px);
+  int h = face + pady * 2;
+  int x = W - dpix(16) - w, y = H - dpix(16) - h;
+  for (int i = 4; i >= 1; i--) {
+    int g = i * u;
+    pixel_round_fill(c, x - g, y - g, w + 2 * g, h + 2 * g, 3 * u + g, 0x000000, 18);
   }
-}
-
-static void draw_notice(struct pd_canvas *c) {
+  pixel_round_fill(c, x, y + 2 * u, w, h, 3 * u, 0x000000, 64);
+  pixel_round_fill(c, x, y, w, h, 3 * u, p->title_fill, 240);
+  int inset = 0;
+  for (int i = 0; i < 2; i++) {
+    pixel_round_ring(c, x + inset, y + inset, w - 2 * inset, h - 2 * inset, 3 * u - inset, p->title_widths[i] * u,
+                     p->title_layers[i], 0, 240);
+    inset += p->title_widths[i] * u;
+  }
+  int px = x + padx;
+  for (int i = 0; i < 3; i++) {
+    pixel_round_fill(c, px, y + (h - face) / 2, face, face, face / 2, colors[i], 255);
+    gba_text_w(c, px + face / 2, y + (h - main_px) / 2, letters[i], main_px, main_sh, 0xFFFFFF, 0x000000, 1, 0);
+    int lx = px + face + inner;
+    gba_text(c, lx, y + (h - main_px) / 2, labels[i], main_px, main_sh, p->label, p->label_shadow);
+    hitLegend[i][0] = px;
+    hitLegend[i][1] = y;
+    hitLegend[i][2] = face + inner + ui_kit_text_width(labels[i], 1, main_px);
+    hitLegend[i][3] = h;
+    px = lx + ui_kit_text_width(labels[i], 1, main_px) + gap;
+  }
+}static void draw_notice(struct pd_canvas *c) {
   if (!notice[0] || SDL_GetTicks() >= noticeUntil)
     return;
   const Look *p = look();
@@ -858,6 +887,7 @@ static void draw_frame(struct pd_canvas *c) {
   if (bg)
     memcpy(c->px, bg, (size_t)W * H * 4);
   draw_rail(c);
+  draw_rail(c);
   draw_header(c);
   draw_pills(c);
   int n = library_native_count();
@@ -964,6 +994,8 @@ static void menu_action(void) {
 }
 
 void library_android_keys(unsigned down) {
+  if (down)
+    fprintf(stderr, "[launcher] key=0x%x focus=%d\n", down, focus);
   if (!active || !down)
     return;
   if (helpOpen || infoOpen) {
@@ -1145,6 +1177,12 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
       if (view_shown(v) && hitPill[v][2] > 0 && in_rect(x, y, hitPill[v])) {
         library_native_set_view(v); scroll = 0; dirty = true; return;
       }
+  for (int i = 0; i < 3; i++)
+    if (in_rect(x, y, hitLegend[i])) {
+      if (i == 0 && library_native_count()) { library_native_play(sel); return; }
+      if (i == 1) { menuOpen = true; menuSel = 0; dirty = true; return; }
+      if (i == 2) { settingsOpen = true; settingsSel = 0; dirty = true; return; }
+    }
   int count = library_native_count();
   for (int i = scroll * (library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1); i < count; i++) {
     int cx, cy, cw, ch;
