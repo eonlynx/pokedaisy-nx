@@ -83,7 +83,7 @@ All three are in `dist/` (git-ignored; they are build outputs, not sources).
 | `dist/PokeDaisy-NX-pre4c-audit.nro` | 15,125,888 | `DC3A1BC267988DFFE27457E96DFD67858D6EEEBDED11398BD974E1FBCAF80B08` | yes (`clkrst` + HID, cleanup build) |
 | `dist/PokeDaisy-NX-companion-4c.nro` | 15,158,656 | `FD3FE047780F7B95DAD0738B48A00A85B035CF30FE8FD9E9D1FE065DDD834058` | yes (`clkrst` + HID, native Companion 4C) |
 | `dist/PokeDaisy-NX-companion-5a.nro` | 15,162,752 | `5A4D61B604C36E4466592E16194BE68FE0383D9BAF7ECCB789A6C5A46FB9624C` | yes (`clkrst` + HID, 5A alpha/touch/safety pass) |
-| `dist/PokeDaisy-NX-launcher-classic.nro` | 15,162,752 | `DDD96EED76A661B6F0A50265161B6313DCCC027E4931E3F86A9E18D2B3C1C417` | yes (`clkrst` + HID, `library_android.c` literal launcher: rail, TTF, HID) |
+| `dist/PokeDaisy-NX-launcher-classic.nro` | 15,166,848 | `673F17C551813B10217BC54CCCCEE45D892473F7044C8D9546F6AD846C250447` | yes (`clkrst` + HID, `library_android.c` literal launcher: rail, TTF, HID) |
 
 The base NRO is byte-identical to the pre-merge one (`BB64E04F...`).
 

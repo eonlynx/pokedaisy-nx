@@ -481,7 +481,8 @@ static void build_background(void) {
 
 /* ---- layout ---- */
 static int header_x, header_y, header_w, header_h, pills_y, pill_h, content_x, content_y, content_w, content_h;
-static int legend_h, row_h, cover_sz, list_gap;
+static int legend_h, row_h, cover_sz, list_gap, search_y, search_h;
+static int hitSearch[2][4];
 static void layout(void) {
   metrics();
   int label_w = ui_kit_text_width("SETTINGS", 1, small_px);
@@ -492,7 +493,10 @@ static void layout(void) {
   header_w = W - header_x - dpix(16);
   int row = main_px * 5 / 4;
   header_h = maxi(main_px, row) + 12 * u;
-  pills_y = header_y + header_h + 8 * u;
+  row_h = dpix(56) + 18 * u;
+  search_y = header_y + header_h + 8 * u;
+  search_h = row;
+  pills_y = search_y + (library_native_search()[0] ? search_h + 4 * u : 0);
   pill_h = small_px + 10 * u;
   content_x = header_x;
   content_y = pills_y + pill_h + 8 * u;
@@ -500,7 +504,6 @@ static void layout(void) {
   content_h = H - content_y - dpix(16);
   legend_h = main_px + 6 * u;
   cover_sz = dpix(56);
-  row_h = cover_sz + 18 * u;
   list_gap = 4 * u;
 }
 
@@ -592,8 +595,32 @@ static void draw_header(struct pd_canvas *c) {
 
 static bool view_shown(int v) { return v <= 2 || library_native_view_count_for(v) > 0; }
 
-static void draw_pills(struct pd_canvas *c) {
+static void draw_search(struct pd_canvas *c) {
+  const char *q = library_native_search();
+  if (!q[0])
+    return;
   const Look *p = look();
+  int clear_w = ui_kit_text_width("CLEAR", 1, main_px) + 16 * u;
+  int query_w = header_w - clear_w - 4 * u;
+  layered_box(c, header_x, search_y, query_w, search_h, 3 * u, p->title_layers, p->title_widths, 2, p->title_fill);
+  char buf[96];
+  snprintf(buf, sizeof buf, "SEARCH: %s", q);
+  gba_text_w(c, header_x + 8 * u, search_y + (search_h - main_px) / 2, buf, main_px, main_sh, p->label, p->label_shadow, 0,
+             query_w - 16 * u);
+  int cx = header_x + query_w + 4 * u;
+  layered_box(c, cx, search_y, clear_w, search_h, 3 * u, p->title_layers, p->title_widths, 2, p->title_fill);
+  gba_text_w(c, cx + clear_w / 2, search_y + (search_h - main_px) / 2, "CLEAR", main_px, main_sh, p->value, p->value_shadow,
+             1, clear_w - 8 * u);
+  hitSearch[0][0] = header_x;
+  hitSearch[0][1] = search_y;
+  hitSearch[0][2] = query_w;
+  hitSearch[0][3] = search_h;
+  hitSearch[1][0] = cx;
+  hitSearch[1][1] = search_y;
+  hitSearch[1][2] = clear_w;
+  hitSearch[1][3] = search_h;
+}
+static void draw_pills(struct pd_canvas *c) {  const Look *p = look();
   int x = content_x;
   int view = library_native_view();
   hitPillN = 0;
@@ -889,6 +916,7 @@ static void draw_frame(struct pd_canvas *c) {
   draw_rail(c);
   draw_rail(c);
   draw_header(c);
+  draw_search(c);
   draw_pills(c);
   int n = library_native_count();
   sel = library_native_selected();
@@ -1172,6 +1200,18 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     }
   for (int i = 0; i < hitHeaderN; i++)
     if (in_rect(x, y, hitHeader[i])) { header_action(i); return; }
+  if (library_native_search()[0])
+    for (int i = 0; i < 2; i++)
+      if (in_rect(x, y, hitSearch[i])) {
+        if (i == 0)
+          header_action(1);
+        else {
+          library_native_set_search("");
+          scroll = 0;
+          dirty = true;
+        }
+        return;
+      }
   for (int n = 0; n < hitPillN; n++)
     for (int v = 0; v < 8; v++)
       if (view_shown(v) && hitPill[v][2] > 0 && in_rect(x, y, hitPill[v])) {

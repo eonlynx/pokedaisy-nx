@@ -272,8 +272,8 @@ Translated composables:
 - Header icons rasterised from `LibraryIcons.kt` / Material ImageVector path
   data, not drawn with circles or `?`.
 
-Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,162,752 bytes,
-`DDD96EED76A661B6F0A50265161B6313DCCC027E4931E3F86A9E18D2B3C1C417`,
+Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,166,848 bytes,
+`673F17C551813B10217BC54CCCCEE45D892473F7044C8D9546F6AD846C250447`,
 0 undefined symbols, commit `54b2b8e8`.
 
 Remaining audit: `companion_ui`/`companion_party`/`companion_settings` and
