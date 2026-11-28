@@ -6,9 +6,9 @@ sessions), **L** (1-2 weeks), **XL** (several weeks/external dependency).
 
 This schedule follows the 100% audit in [`AUDIT_100.md`](AUDIT_100.md),
 [`PARITY_GAPS.md`](PARITY_GAPS.md) and [`PORT_PLAN_100.md`](PORT_PLAN_100.md).
-Current block: **Phase 1 + Phase 2A landed** in
-`dist/PokeDaisy-NX-android-classic-1.nro` (SHA-256
-`6156C45A41BB680E427F7B332DFD3388FD9EDF8F47360AD7829B53ED52A93787`), 0
+Current block: **Phase 2B + Phase 3 launcher UI landed** in
+`dist/PokeDaisy-NX-android-classic-2.nro` (SHA-256
+`02161206952BEA0C080682123A5A332E69219279868428471129AC1D35E6818C`), 0
 undefined symbols; hardware validation pending.
 
 ## Rules
@@ -29,8 +29,8 @@ undefined symbols; hardware validation pending.
 |---|---|---|---|---|
 | 0 | **100% audit** | M | - | Done: inventory, behaviour spec, gap matrix, plan, legacy ledger |
 | 1 | **Renderer/asset foundation** | L | 0 | Phase 1 landed: RGBA tool atlas, panel cache, pre-rendered TOOLS cards; glyph atlas/dirty-rect telemetry open |
-| 2 | **Classic GAMES parity** | L | 1 | Phase 2A landed: classic frame + A/B/X/Y console adaptation, ADD header, 16-row menu, badges, touch/fling/long-press. Phase 2B: media page, Search dialog/strip, exact geometry |
-| 3 | **Launcher secondary UI + TOOLS + HELP** | L | 2 | SORT BY, Search dialog/strip, Add menu, DocsReader, full game menu/dialogs, TOOLS pages, blocked states |
+| 2 | **Classic GAMES parity** | L | 1 | Phase 2A+2B landed: classic frame + A/B/X/Y console adaptation, ADD header, 16-row menu, badges, touch/fling/long-press, one-screen media page. Screen-by-screen shadow audit open |
+| 3 | **Launcher secondary UI + TOOLS + HELP** | L | 2 | Phase 3 launcher pieces landed: SORT BY, Search dialog/strip + live filter, offline DocsReader, Add menu, blocked notices. Full subdialogs/TOOLS backends open |
 | 4 | **Full SETTINGS** | XL | 3 | All 28 screens/rows, selectors/search/group tabs/back rules |
 | 5 | **Companion shell + tabs** | XL | 1 | Dynamic bar/MORE, PARTY/DEX/MAP/ITEMS/BOXES/GUIDE/NUZLOCKE/CARD/STATES/ACHIEVEMENTS, popups |
 | 6 | **Quick Menu + HUD + touch** | XL | 5 | RING/GRID, 15 actions, HUD parts/layouts/looks/sizes, status/battle panels, touch editor |

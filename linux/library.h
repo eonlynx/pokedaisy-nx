@@ -98,12 +98,14 @@ struct library_native_game {
   int category;       // 0 GB, 1 GBC, 2 GBA, 3 DS, 4 HACK
   bool favorite, hasSave, playing, isNew;
   int support;        // 0 FULL, 1 PARTIAL, 2 UNSUPPORTED, 3 BLOCKED
+  unsigned long long played; // YYYYMMDDhhmmss, 0 = never (LAST PLAYED)
   const uint32_t *cover; // COVER x COVER ARGB pixels, NULL while it loads
   int coverSize;
   unsigned serial;    // changes when the cover/hasSave state changes
 };
 int library_native_count(void);
 const struct library_native_game *library_native_at(int i);
+const char *library_native_data_dir(void);
 int library_native_selected(void);
 void library_native_select(int i);
 void library_native_play(int i);

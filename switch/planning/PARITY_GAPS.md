@@ -21,35 +21,35 @@ rules are in [`UI_BEHAVIOUR_SPEC.md`](UI_BEHAVIOUR_SPEC.md).
 | Classic `LibraryScreen` | `LibraryScreen.kt` | PARTIAL: rail, header, pills, list/grid, legend | Exact frames, metrics, colors, animation |
 | `LibraryFrame` backdrop | `DaisyBackdrop.kt` | PARTIAL: static blobs/petals | Animated backdrop, cached textures |
 | `LibraryNav` rail | `LibraryTools.kt` | PARTIAL: generated icons; widths/centering approximate | `NAV_RAIL_ITEM=76dp`, `NAV_ICON=36`, open block, NEW dot |
-| Header SORT | `LibraryScreen.kt:441-452` | PARTIAL: opens a 3-row selector | `SORT BY` OptionSelector |
-| Header SEARCH | `LibrarySearchDialog`/`SearchStrip` | PARTIAL: `Swkbd` only | Dialog + strip, filter, clear |
+| Header SORT | `LibraryScreen.kt:441-452` | DONE: `SORT BY` OptionSelector, marker, CANCEL, exact scrim | Exact pixel button |
+| Header SEARCH | `LibrarySearchDialog`/`SearchStrip` | DONE: dialog + strip, live name/file filter (all words, accents), `Swkbd`, clear | Exact pixel button |
 | Header VIEW | `LibraryScreen.kt` | DONE | Exact pixel button |
-| Header ADD | `LibraryScreen.kt` | MISSING/BLOCKED (no Horizon picker) | Keep button; Android Add menu; blocked/dedicated-folder state |
+| Header ADD | `LibraryScreen.kt` | DONE: `ADD GAMES` menu; no Horizon picker, clean notice | Keep button; Android Add menu; blocked/dedicated-folder state |
 | Header REFRESH | `LibraryActivity.refreshLibrary` | PARTIAL: reload + notices | Result counts/empty/error states |
-| Header HELP | `SettingsActivity.HELP` / `DocsReader` | PARTIAL: controls page | Full manual reader |
+| Header HELP | `SettingsActivity.HELP` / `DocsReader` | DONE offline: real manual, sections, PREVIOUS/NEXT, history, Atkinson, touch/fling | Full manual reader |
 | SETTINGS header | `LibraryScreen.kt:438` sets `showHeader=false`; the rail opens `SettingsActivity` | MISMATCH: current SETTINGS page draws a page header | Remove header on SETTINGS; title/back per `AppPageTitle` |
-| Button legend | only `LauncherList` (`LibraryActivity.kt:1978-1992`); classic has none | MISMATCH: current classic GAMES draws A/B/Y legend | Classic: remove; LauncherList: exact legend |
-| B on a game | classic: no menu; menu from dots/long press. LauncherList: B opens menu | MISMATCH: current B opens menu | Follow chosen reference |
-| Last-played row | classic `selected = game.playing` white fill | PARTIAL/MISSING: only cursor white | Draw `PLAYING`/last-played row fill |
+| Button legend | `LauncherList` + official one-screen decision (`LibraryActivity.kt:1978-1992`) | DONE: exact A/B/X/Y faces; media view uses A PLAY / X LIST / B BACK | Exact legend |
+| B on a game | LauncherList: B opens menu (official decision) | DONE | Keep |
+| Last-played row | classic `selected = game.playing` white fill | DONE: white last-played row, PLAYING badge | Keep |
 | N3DS pill | `LibraryView` order includes N3DS; shown when count > 0 | MISSING (no 3DS backend; hidden when 0) | Add when/if N3DS games exist |
 | Classic D-pad | Compose focus, UP via `upTo` | PARTIAL: custom focus graph | Match classic focus or declare LauncherList target |
-| Classic search strip | only with non-blank query; hidden on TOOLS | PARTIAL | Exact |
+| Classic search strip | only with non-blank query; hidden on TOOLS | DONE: dialog + strip, live filter | Exact |
 | Classic empty texts | exact strings in `LibraryScreen.kt:467-485` | PARTIAL | Exact |
-| LauncherList media | dual-screen only | ANDROID-ONLY/optional | Decision required |
-| QuickViewPills | `QuickViewPills.kt` | PARTIAL: colors/counts | Exact stripes, frame, focus, star/clock |
+| LauncherList media | dual-screen only | DONE one-screen (approved): cover/fanart + gradient, box art, 3:2 screen, facts, story auto-scroll, touch | ScreenScraper fetcher is the remaining backend |
+| QuickViewPills | `QuickViewPills.kt` | DONE: exact stripes, category shadows, open/idle text, 4 dp focus | Exact |
 | Rows | `LibraryRomRow` | PARTIAL | Exact 56dp cover, badges, path, menu dots |
 | Tiles | `LibraryRomTile` | PARTIAL | Exact cover frame, badges, adaptive 150dp |
 | Empty states | `LibraryScreen.kt:467-473` | PARTIAL | Exact empty/search text and window |
 | Loading cover | `GameLoadingCover` | MISSING | Dim + rocking ball |
-| Long press | `LibraryCard` | MISSING | Opens game menu |
-| Touch drag/fling | lazy grid/list | PARTIAL: 1:1 drag, no fling | Momentum, bounds, auto-scroll |
+| Long press | `LibraryCard` | DONE: 500 ms opens the game menu | Exact |
+| Touch drag/fling | lazy grid/list | DONE: 1:1 drag + momentum on GAMES/TOOLS/SETTINGS/HELP/media story | Exact |
 | D-pad focus | Compose focus | PARTIAL | Exact header/rail/pill/card order |
 | L/R tabs | launcher keys/Compose | MISSING/PARTIAL | Android's tab/page behavior |
-| Sort BY | `LibraryNavigationDialogs.kt` | PARTIAL: functional | Exact OptionSelector visual |
-| Search dialog/strip | `LibraryActivity` | PARTIAL | Exact |
-| Add menu | `LibraryActivity.addMenu` | MISSING/BLOCKED | Exact menu; picker exception |
-| Help manual | `DocsReader` | PARTIAL | Exact docs UI |
-| Media/dual page | `LauncherScreen.kt` | ANDROID-ONLY (approved one-screen exception) | Optional one-screen media page if approved |
+| Sort BY | `LibraryNavigationDialogs.kt` | DONE: exact OptionSelector visual | Exact |
+| Search dialog/strip | `LibraryActivity` | DONE | Exact |
+| Add menu | `LibraryActivity.addMenu` | DONE visual; picker blocked | Exact menu; picker exception |
+| Help manual | `DocsReader` | DONE offline (generated manual) | Online refresh is backend |
+| Media/dual page | `LauncherScreen.kt` | DONE one-screen media page | Optional ScreenScraper fetcher |
 | Setup/first run | `SetupScreen.kt`/`SetupFlow` | MISSING | Exact flow |
 | What's New/support/seasonal | `WhatsNewWindow`, `SupportWindow`, `SeasonalThemeWindow` | MISSING | Exact overlays |
 | CO-OP UI | `Coop*` | MISSING/BLOCKED | Exact pages; transport later |
@@ -66,45 +66,45 @@ rules are in [`UI_BEHAVIOUR_SPEC.md`](UI_BEHAVIOUR_SPEC.md).
 | RENAME | always | DONE (`Swkbd`) | file rename |
 | REPLACE COVER | always | BLOCKED/muted | CoverPicker/network |
 | SET COVER | always | BLOCKED/muted | image picker |
-| RESET COVER | manual cover only | MISSING | cover store |
+| RESET COVER | manual cover only | BLOCKED/muted (row drawn, clean notice) | cover store |
 | LINK PLAY | not GB/GBC/NDS | BLOCKED/muted | `pk_link.c`/UI |
 | LOAD SAVE | always | BLOCKED/muted | save picker |
 | RESTORE BACKUP | always | DONE/partial picker | backups |
 | SAVE EDITOR | GBA/editable DS/Gen5 | BLOCKED/muted | save editor |
 | SAVE FOLDER | always | BLOCKED/muted | per-game folder |
-| DEFAULT SAVE FOLDER | custom folder | MISSING | per-game folder |
+| DEFAULT SAVE FOLDER | custom folder | BLOCKED/muted (row drawn) | per-game folder |
 | CHEATS | always | BLOCKED/muted | cheats UI |
-| ADD TO HOME | always (Android) | ANDROID-ONLY/optional forwarder; **not drawn** currently | NCA |
+| ADD TO HOME | always (Android) | BLOCKED/muted (row drawn; Android-only action) | NCA |
 | HIDE | always | DONE | hidden store |
 | DELETE | not linked | DONE with confirmation | file delete |
 
-Dialog specifics still missing/partial: two-column widths/row heights (partial),
-square surface/border (partial), DropdownMenu anchoring (done in latest code),
-icon set (generated, partial), danger colors, `opens` return-focus, and all
-blocked states.
+Dialog specifics: two-column widths/row heights (partial), square surface/border
+(partial), DropdownMenu anchoring (done), icon set (generated, partial), danger
+colors, `opens` return-focus, and full subdialogs remain open. Disabled rows
+are drawn muted and a tap shows a clean "not available on Switch yet" notice.
 
 ## 3. Library secondary dialogs
 
 | Dialog | Android code | Switch now |
 |---|---|---|
-| SORT BY | `LibraryNavigationDialogs.kt` | PARTIAL |
-| Search | `LibrarySearchDialog`/`SearchStrip` | PARTIAL |
-| Add games | `addMenu` | MISSING/BLOCKED |
-| HELP/docs | `DocsReader` | PARTIAL |
+| SORT BY | `LibraryNavigationDialogs.kt` | DONE: OptionSelector rows, red marker, CANCEL, 480 dp, 0xE6 scrim |
+| Search | `LibrarySearchDialog`/`SearchStrip` | DONE: dialog + strip, live name/file filter (all words, accents), `Swkbd`, clear |
+| Add games | `addMenu` | DONE visual: Add Choice rows + CANCEL; Horizon has no picker, each row shows its clean notice |
+| HELP/docs | `DocsReader` | DONE offline: generated `docs/manual/` (33 pages/4 sections), contents, PREVIOUS/NEXT, history, Atkinson, touch/fling. No online refresh |
 | INFO | `GameInfo.kt` | PARTIAL |
 | RENAME | `RenameDialog` | PARTIAL |
 | DELETE confirmation | `LibraryActivity` | DONE/partial visual |
 | RESTORE BACKUP | `showBackups`/`BackupPick` | PARTIAL |
 | LOAD SAVE | `readPickedSave`/`LoadSaveConfirm` | MISSING/BLOCKED |
-| SET/REPLACE/RESET COVER | `CoverPicker.kt` | MISSING/BLOCKED |
-| PATCH A ROM | `RomPatchFlow.kt` | MISSING |
-| SPRITE PACK | `SpritePackFlow.kt` | MISSING |
+| SET/REPLACE/RESET COVER | `CoverPicker.kt` | BLOCKED/muted with clean notice |
+| PATCH A ROM | `RomPatchFlow.kt` | MISSING/BLOCKED notice |
+| SPRITE PACK | `SpritePackFlow.kt` | MISSING/BLOCKED notice |
 | Game loading | `GameLoadingCover` | MISSING |
 | Setup | `SetupScreen.kt` | MISSING |
 | What's New | `WhatsNewWindow.kt` | MISSING |
 | Support | `SupportWindow.kt` | MISSING |
 | Seasonal theme | `SeasonalThemeWindow.kt` | MISSING |
-| Toast/notice/error | `Toast`, `LibraryDialogs` | PARTIAL (native notice) |
+| Toast/notice/error | `Toast`, `LibraryDialogs` | PARTIAL (native notice, disabled game rows say what is not available) |
 
 ## 4. TOOLS
 

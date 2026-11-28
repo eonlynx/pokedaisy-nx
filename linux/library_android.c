@@ -11,6 +11,7 @@
 
 #include "library.h"
 #include "library_icons.h"
+#include "manual_docs.h"
 #include "pd_canvas.h"
 #include "pd_icons_gen.h"
 #include "pd_library_internal.h"
@@ -25,6 +26,8 @@
 #endif
 
 #include <math.h>
+#include <ctype.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,6 +45,7 @@ typedef struct {
   uint32_t title_layers[2], list_layers[5];
   int title_widths[2], list_widths[5];
   uint32_t title_fill, list_fill, row_selected, label, label_shadow, muted, muted_shadow;
+  uint32_t title_text, title_shadow;
   uint32_t value, value_shadow, favorite, new_badge, frame_dark, frame_light;
   uint32_t blob[3];
 } Look;
@@ -51,6 +55,7 @@ static const Look LIGHT = {
     {0x63737B, 0xCED6D6}, {0x293131, 0x8C8CCE, 0x736B84, 0xDED6DE, 0xFFFFFF},
     {2, 1}, {1, 1, 2, 1, 2},
     0xFFFFFF, 0xE0DFDF, 0xFFFFFF, 0x575656, 0xBCBBB4, 0x8C8C94, 0xD6D6D6,
+    0x636363, 0xD6D6CE,
     0xCB0707, 0xE0A564, 0xE0A010, 0x2F9E44, 0x293131, 0x8C8CCE,
     {0xFFD2CC, 0xFFF0B0, 0xD6E2FF}};
 static const Look DARK = {
@@ -58,6 +63,7 @@ static const Look DARK = {
     {0x0B0D11, 0x465061}, {0x050608, 0x6F6FB8, 0x3B3653, 0x242932, 0x2D333E},
     {2, 1}, {1, 1, 2, 1, 2},
     0x262B34, 0x1D2128, 0x353C49, 0xCDD1D9, 0x3A404B, 0x8F95A3, 0x2C313A,
+    0xE3E6EC, 0x3F4652,
     0xFF6A5C, 0x6E2A22, 0xF2C24A, 0x3FAF57, 0x050608, 0x6F6FB8,
     {0x6A2F45, 0x6A4418, 0x233A7A}};
 
@@ -65,6 +71,8 @@ static const uint32_t PILL_COLOR[8] = {0x4A5670, 0xE0A010, 0x2F7FD8, 0x8A8A94,
                                        0xF5C524, 0x6A35A8, 0x1FB8AA, 0xD9302E};
 static const uint32_t PILL_STRIPE[8] = {0x404B63, 0xCC9008, 0x2670C4, 0x7A7A84,
                                         0xE6B312, 0x5A2A94, 0x17A396, 0xC22422};
+static const uint32_t PILL_SHADOW[8] = {0x1C2233, 0x6E4A00, 0x0C315E, 0x3A3A42,
+                                        0x8A5A00, 0x24093F, 0x0A4C46, 0x5C0A0A};
 static const char *const PILL_LABEL[8] = {"ALL", "FAVORITES", "RECENT", "GB", "GBC", "GBA", "DS", "HACKS"};
 
 /* GbaTextMetrics: u = one GBA pixel; dp is the Android density that gives it. */
@@ -79,11 +87,15 @@ static int bgLook = -1;
 static bool active, dirty;
 static int sel, scroll, focus, headerSel, railSel;
 static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen, restoreOpen, addOpen;
-static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel, restoreSel, addSel;
+static bool mediaOpen, searchOpen;
+static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel, restoreSel, addSel, searchSel;
 static int gmAction[20], gmEnabled[20], gmCount; // the game menu's rows, rebuilt for the selected game
 static int hitGameMenu[20][4], hitGameMenuItemN;
 static int hitRestore[20][4], hitRestoreN, restoreFirst;
 static int hitAdd[5][4];
+static int hitSort[4][4], hitSearchDialog[3][4], hitMediaLegend[3][4], hitDocsBack[4];
+static int hitDocsRow[96][4], hitDocsRowPage[96], hitDocsRowN;
+static int hitDocsPrev[4], hitDocsNext[4];
 // romMenuItems()' order, as far as this host can draw it (ADD TO HOME is Android's; a linked folder is Android's).
 enum { GM_FAVORITE, GM_INFO, GM_RENAME, GM_REPLACE, GM_SET_COVER, GM_RESET_COVER, GM_LINK, GM_LOAD, GM_RESTORE,
        GM_EDITOR, GM_FOLDER, GM_DEFAULT_SAVE, GM_CHEATS, GM_ADD_HOME, GM_HIDE, GM_DELETE };
@@ -99,6 +111,28 @@ static Uint32 noticeUntil;
 static int hitHeader[6][4], hitPill[8][4], hitCard[1024][2], hitMenu[1024][2], hitRail[3][4], hitLegend[4][4];
 static int hitSetting[64][2], hitTool[TOOL_DEF_COUNT][4];
 static int hitHeaderN, hitPillN, hitCardN, hitRailN, hitSettingN;
+
+/* The media page (LauncherMediaPage): its backdrop, its facts and its story scroll. */
+static uint32_t *mediaBg;
+static int mediaBgSel = -1, mediaBgLook = -1, mediaBgW, mediaBgH;
+static unsigned mediaBgSerial;
+static float mediaStoryTime, mediaStoryOffset;
+static bool mediaStoryTouch;
+static char mediaFacts[8][192];
+static int mediaFactCount;
+
+/* DocsReader: the manual's contents or one page, with its own back stack and text line cache. */
+static int docPage = -1;             // -1 = contents
+static int docSel, docScroll, docBodyScroll, docBodyMax;
+static int docHistory[48], docHistN;
+static int docLinePage = -1, docLineW;
+struct doc_line { const char *text; unsigned char kind; unsigned char pad; };
+static struct doc_line *docLines;
+static int docLineN, docLineCap;
+static char *docLineStore;
+static char *docStoreNext, *docStoreEnd;
+static const int DOC_FONT = 2;       // ui_kit: Atkinson Hyperlegible
+
 
 /* Pre-rendered 32x32 tool-card surfaces and panels. The frame path only blits. */
 struct tool_card_cache { uint32_t *px[2]; };
@@ -161,8 +195,7 @@ static void gba_text(struct pd_canvas *c, int x, int y, const char *text, int px
 /* GbaText(maxLines = 2): whole words, the second line cut with "...". Widths are measured once per word, not once
  * per character: the old growing-prefix loop called TTF_SizeUTF8 for every letter of every TOOLS card. */
 static void gba_text_wrap(struct pd_canvas *c, int x, int y, int maxw, int line_h, int px, int sh, const char *text,
-                          uint32_t color, uint32_t shadow, int max_lines) {
-  if (!text || !*text || max_lines < 1)
+                          uint32_t color, uint32_t shadow, int max_lines) {  if (!text || !*text || max_lines < 1)
     return;
   char rest[512];
   snprintf(rest, sizeof rest, "%s", text);
@@ -223,6 +256,111 @@ static void gba_text_wrap(struct pd_canvas *c, int x, int y, int maxw, int line_
     gba_text_w(c, x, y + line * line_h, out, px, sh, color, shadow, 0, maxw);
     p = word;
   }
+}
+
+/* ---- media facts (GameMedia.info, the Android media folder's info.json) ---- */
+static char mediaReleased[48], mediaDeveloper[96], mediaPublisher[96], mediaGenre[96];
+static char mediaPlayers[48], mediaRating[32], mediaSynopsis[4096], mediaName[128];
+static bool mediaInfoLoaded, mediaInfoFound;
+static char mediaInfoFor[300];
+
+static void utf8_put(char *out, int cap, int *n, unsigned c) {
+  if (c < 0x80) {
+    if (*n + 1 < cap) out[(*n)++] = (char)c;
+  } else if (c < 0x800) {
+    if (*n + 2 < cap) {
+      out[(*n)++] = (char)(0xC0 | (c >> 6));
+      out[(*n)++] = (char)(0x80 | (c & 0x3F));
+    }
+  } else if (c < 0x10000) {
+    if (*n + 3 < cap) {
+      out[(*n)++] = (char)(0xE0 | (c >> 12));
+      out[(*n)++] = (char)(0x80 | ((c >> 6) & 0x3F));
+      out[(*n)++] = (char)(0x80 | (c & 0x3F));
+    }
+  }
+}
+
+/* One quoted string from the flat info.json Android writes; missing or mistyped = "". */
+static void json_string(const char *json, const char *key, char *out, int cap) {
+  out[0] = 0;
+  char pat[64];
+  snprintf(pat, sizeof pat, "\"%s\"", key);
+  const char *p = strstr(json, pat);
+  if (!p)
+    return;
+  p = strchr(p + strlen(pat), ':');
+  if (!p)
+    return;
+  p++;
+  while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+    p++;
+  if (*p != '"')
+    return;
+  p++;
+  int n = 0;
+  while (*p && *p != '"' && n + 1 < cap) {
+    if (*p == '\\' && p[1]) {
+      p++;
+      if (*p == 'n') out[n++] = '\n';
+      else if (*p == 'r') out[n++] = '\r';
+      else if (*p == 't') out[n++] = '\t';
+      else if (*p == 'u' && isxdigit((unsigned char)p[1])) {
+        unsigned c = 0;
+        for (int i = 1; i <= 4 && isxdigit((unsigned char)p[i]); i++) {
+          char h = p[i];
+          c = c * 16 + (unsigned)(h <= '9' ? h - '0' : (tolower((unsigned char)h) - 'a' + 10));
+        }
+        p += 4;
+        utf8_put(out, cap, &n, c);
+      } else out[n++] = *p;
+      p++;
+    } else {
+      out[n++] = *p++;
+    }
+  }
+  out[n] = 0;
+}
+
+static void media_info_load(const struct library_native_game *g) {
+  const char *forwho = g ? g->file : "";
+  if (mediaInfoLoaded && !strcmp(mediaInfoFor, forwho))
+    return;
+  snprintf(mediaInfoFor, sizeof mediaInfoFor, "%s", forwho);
+  mediaInfoLoaded = true;
+  mediaInfoFound = false;
+  mediaReleased[0] = mediaDeveloper[0] = mediaPublisher[0] = mediaGenre[0] = 0;
+  mediaPlayers[0] = mediaRating[0] = mediaSynopsis[0] = mediaName[0] = 0;
+  if (!g)
+    return;
+  char path[PATH_MAX];
+  snprintf(path, sizeof path, "%s/media/%s/info.json", library_native_data_dir(), g->file);
+  FILE *f = fopen(path, "rb");
+  if (!f)
+    return;
+  char buf[16384];
+  size_t n = fread(buf, 1, sizeof buf - 1, f);
+  fclose(f);
+  buf[n] = 0;
+  mediaInfoFound = strstr(buf, "\"found\":false") == NULL;
+  if (!mediaInfoFound)
+    return;
+  json_string(buf, "name", mediaName, sizeof mediaName);
+  json_string(buf, "synopsis", mediaSynopsis, sizeof mediaSynopsis);
+  json_string(buf, "released", mediaReleased, sizeof mediaReleased);
+  json_string(buf, "developer", mediaDeveloper, sizeof mediaDeveloper);
+  json_string(buf, "publisher", mediaPublisher, sizeof mediaPublisher);
+  json_string(buf, "genre", mediaGenre, sizeof mediaGenre);
+  json_string(buf, "players", mediaPlayers, sizeof mediaPlayers);
+  json_string(buf, "rating", mediaRating, sizeof mediaRating);
+}
+
+static void format_played(unsigned long long stamp, char *out, int cap) {
+  out[0] = 0;
+  if (!stamp)
+    return;
+  unsigned long long day = stamp / 1000000ULL;
+  snprintf(out, cap, "%04llu-%02llu-%02llu", day / 10000ULL % 10000ULL, day / 100ULL % 100ULL, day % 100ULL);
 }
 
 /* ---- pixel corners: PixelShapes.kt, not smooth arcs ---- */
@@ -300,7 +438,9 @@ static void layered_box(struct pd_canvas *c, int x, int y, int w, int h, int rad
   pixel_round_fill(c, x + inset, y + inset, w - 2 * inset, h - 2 * inset, radius - inset, fill, 255);
 }
 static void focus_ring(struct pd_canvas *c, int x, int y, int w, int h, int radius) {
-  pixel_round_ring(c, x, y, w, h, radius, 2 * u, 0xFFB238, 0, 255);
+  // gbaFocusRing: a 4 dp ring, flush with the element's own outline.
+  int t = maxi(1, dpix(4));
+  pixel_round_ring(c, x, y, w, h, radius, t, 0xFFB238, 0, 255);
 }
 
 /* A pre-rendered surface blit; the card/panel caches never re-run text or frames per frame.
@@ -770,7 +910,8 @@ static void option_title_window(struct pd_canvas *c, int x, int y, int w, int h,
   int logo_cell = maxi(1, main_px / 32);
   ui_art_at(c, &PD_LOGO, x + 12 * u, y + (h - 32 * logo_cell) / 2, logo_cell);
   int tx = x + 12 * u + 32 * logo_cell + 6 * u;
-  gba_text(c, tx, y + (h - main_px) / 2, title, main_px, main_sh, p->label, p->label_shadow);
+  gba_text_w(c, tx, y + (h - main_px) / 2, title, main_px, main_sh, p->label, p->label_shadow, 0,
+             x + w - tx - 8 * u);
 }
 static void option_list_window(struct pd_canvas *c, int x, int y, int w, int h, uint32_t fill) {
   const Look *p = look();
@@ -906,7 +1047,58 @@ static void draw_search(struct pd_canvas *c) {
   hitSearch[1][2] = clear_w;
   hitSearch[1][3] = search_h;
 }
-static void draw_pills(struct pd_canvas *c) {  const Look *p = look();
+static void search_keyboard(void) {
+#ifdef __SWITCH__
+  char q[64];
+  SwkbdConfig kbd;
+  if (R_SUCCEEDED(swkbdCreate(&kbd, 0))) {
+    swkbdConfigMakePresetDefault(&kbd);
+    swkbdConfigSetType(&kbd, SwkbdType_Normal);
+    swkbdConfigSetGuideText(&kbd, "SEARCH GAMES");
+    swkbdConfigSetInitialText(&kbd, library_native_search());
+    swkbdConfigSetStringLenMax(&kbd, sizeof q - 1);
+    if (R_SUCCEEDED(swkbdShow(&kbd, q, sizeof q))) {
+      library_native_set_search(q);
+      scroll = 0;
+      sel = 0;
+    }
+    swkbdClose(&kbd);
+  }
+#endif
+}
+
+/* LibrarySearchDialog: SEARCH, its field, CLEAR and DONE. The field opens the system keyboard. */
+static void overlay_window(struct pd_canvas *c, int w, int h, const char *title);
+static void draw_search_dialog(struct pd_canvas *c) {
+  const Look *p = look();
+  int w = mini(dpix(520), W - 32 * u);
+  int rh = main_px + 12 * u;
+  int h = main_px + 12 * u + 3 * rh + 12 * u;
+  overlay_window(c, w, h, "SEARCH");
+  int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
+  const char *q = library_native_search();
+  for (int i = 0; i < 3; i++) {
+    int ry = y + i * rh;
+    if (i == searchSel)
+      pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, rh - 2 * u, 2 * u, p->row_selected, 255);
+    if (i == 0) {
+      icon_path(c, ICON_SEARCH, x + 8 * u + main_px / 2, ry + rh / 2, main_px, p->muted);
+      gba_text_w(c, x + 8 * u + main_px + 4 * u, ry + (rh - main_px) / 2, q[0] ? q : "SEARCH GAMES", main_px, main_sh,
+                 q[0] ? p->label : p->muted, q[0] ? p->label_shadow : p->muted_shadow, 0, w - 20 * u - main_px);
+    } else {
+      gba_text(c, x + 8 * u, ry + (rh - main_px) / 2, i == 1 ? "CLEAR" : "DONE", main_px, main_sh,
+               i == 2 ? p->value : p->label, i == 2 ? p->value_shadow : p->label_shadow);
+    }
+    if (i < 2)
+      pd_fill(c, x + 6 * u, ry + rh - u, w - 12 * u, u, p->muted_shadow);
+    hitSearchDialog[i][0] = x + 2 * u;
+    hitSearchDialog[i][1] = ry;
+    hitSearchDialog[i][2] = w - 4 * u;
+    hitSearchDialog[i][3] = rh - 2 * u;
+  }
+}
+static void draw_pills(struct pd_canvas *c) {
+  const Look *p = look();
   int x = content_x;
   int view = library_native_view();
   hitPillN = 0;
@@ -920,12 +1112,14 @@ static void draw_pills(struct pd_canvas *c) {  const Look *p = look();
             ui_kit_text_width(n, 1, small_px);
     bool on = v == view;
     if (on) {
+      // QuickViewPills: CategoryArt's backdrop, two shades in 2u diagonal stripes, clipped to the pill.
       pixel_round_fill(c, x, pills_y, w, pill_h, 5 * u, PILL_COLOR[v], 255);
-      for (int yy = 3 * u; yy < pill_h - 3 * u; yy++)
-        for (int xx = 3 * u; xx < w - 3 * u; xx++)
-          if (((xx / (2 * u)) + (yy / (2 * u))) % 4 < 1)
+      for (int yy = 0; yy < pill_h; yy++)
+        for (int xx = 0; xx < w; xx++)
+          if (pixel_inside(w, pill_h, 5 * u, xx, yy) &&
+              ((xx / (2 * u)) + (yy / (2 * u))) % 4 < 1)
             ui_kit_blend(c, x + xx, pills_y + yy, PILL_STRIPE[v], 255);
-      pixel_round_ring(c, x, pills_y, w, pill_h, 5 * u, 2 * u, p->label_shadow, 0, 255);
+      pixel_round_ring(c, x, pills_y, w, pill_h, 5 * u, 2 * u, PILL_SHADOW[v], 0, 255);
     } else {
       pixel_round_fill(c, x, pills_y, w, pill_h, 5 * u, p->title_fill, 255);
       pixel_round_ring(c, x, pills_y, w, pill_h, 5 * u, 3 * u, PILL_COLOR[v], 0, 255);
@@ -943,12 +1137,14 @@ static void draw_pills(struct pd_canvas *c) {  const Look *p = look();
                            on ? 0xFFFFFF : PILL_COLOR[v]);
       tx += icon_w;
     }
-    uint32_t ink = on ? 0xFFFFFF : (library_native_dark() ? p->label : PILL_COLOR[v]);
-    gba_text(c, tx, pills_y + (pill_h - small_px) / 2, PILL_LABEL[v], small_px, small_sh, ink,
-             on ? p->value_shadow : p->label_shadow);
+    // QuickViewPill: white on the open pill; the category shadow on a light idle one, the window's text on dark.
+    uint32_t ink = on ? 0xFFFFFF : (library_native_dark() ? p->title_text : PILL_SHADOW[v]);
+    uint32_t sh = on ? PILL_SHADOW[v] : p->title_shadow;
+    gba_text(c, tx, pills_y + (pill_h - small_px) / 2, PILL_LABEL[v], small_px, small_sh, ink, sh);
     tx += ui_kit_text_width(PILL_LABEL[v], 1, small_px) + 3 * u;
-    uint32_t count = on ? ui_kit_mix(0xFFFFFF, PILL_COLOR[v], 77) : p->muted;
-    gba_text(c, tx, pills_y + (pill_h - small_px) / 2, n, small_px, small_sh, count, p->muted_shadow);
+    uint32_t count = on ? ui_kit_mix(PILL_COLOR[v], 0xFFFFFF, 178) : p->muted;
+    gba_text(c, tx, pills_y + (pill_h - small_px) / 2, n, small_px, small_sh, count,
+             on ? 0xFFFFFFFF : p->muted_shadow);
     if (focus == 1 && on)
       focus_ring(c, x, pills_y, w, pill_h, 5 * u);
     hitPill[v][0] = x;
@@ -1077,15 +1273,13 @@ static void draw_grid_card(struct pd_canvas *c, int i, int x, int y, int w, int 
   hitMenu[i][1] = y + h - pad - small_px;
 }
 
-static void draw_legend(struct pd_canvas *c) {
+static void draw_legend_n(struct pd_canvas *c, const char *const *letters, const char *const *labels,
+                          const uint32_t *colors, int n) {
   const Look *p = look();
-  static const char *const letters[4] = {"A", "B", "X", "Y"};
-  static const uint32_t colors[4] = {0xD83A3A, 0xE8B020, 0x3A6AD8, 0x30A050};
-  static const char *const labels[4] = {"OPEN", "OPTIONS", "SWAP", "SETTINGS"};
   int face = main_px + 2 * u;
   int padx = 5 * u, pady = 3 * u, gap = 6 * u, inner = 3 * u;
-  int w = padx * 2 + 4 * face + 4 * inner + gap * 3;
-  for (int i = 0; i < 4; i++) w += ui_kit_text_width(labels[i], 1, main_px);
+  int w = padx * 2 + n * face + n * inner + (n - 1) * gap;
+  for (int i = 0; i < n; i++) w += ui_kit_text_width(labels[i], 1, main_px);
   int h = face + pady * 2;
   int x = W - dpix(16) - w, y = H - dpix(16) - h;
   for (int i = 4; i >= 1; i--) {
@@ -1101,7 +1295,7 @@ static void draw_legend(struct pd_canvas *c) {
     inset += p->title_widths[i] * u;
   }
   int px = x + padx;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < n; i++) {
     pixel_round_fill(c, px, y + (h - face) / 2, face, face, face / 2, colors[i], 255);
     gba_text_w(c, px + face / 2, y + (h - main_px) / 2, letters[i], main_px, main_sh, 0xFFFFFF, 0x000000, 1, 0);
     int lx = px + face + inner;
@@ -1112,6 +1306,18 @@ static void draw_legend(struct pd_canvas *c) {
     hitLegend[i][3] = h;
     px = lx + ui_kit_text_width(labels[i], 1, main_px) + gap;
   }
+}
+static void draw_legend(struct pd_canvas *c) {
+  static const char *const letters[4] = {"A", "B", "X", "Y"};
+  static const uint32_t colors[4] = {0xD83A3A, 0xE8B020, 0x3A6AD8, 0x30A050};
+  static const char *const labels[4] = {"OPEN", "OPTIONS", "SWAP", "SETTINGS"};
+  draw_legend_n(c, letters, labels, colors, 4);
+}
+static void draw_media_legend(struct pd_canvas *c) {
+  static const char *const letters[3] = {"A", "X", "B"};
+  static const uint32_t colors[3] = {0xD83A3A, 0x3A6AD8, 0xE8B020};
+  static const char *const labels[3] = {"PLAY", "LIST", "BACK"};
+  draw_legend_n(c, letters, labels, colors, 3);
 }static void draw_notice(struct pd_canvas *c) {
   Uint32 now = SDL_GetTicks();
   const char *text = notice[0] && now < noticeUntil ? notice
@@ -1127,11 +1333,251 @@ static void draw_legend(struct pd_canvas *c) {
 }
 
 /* ---- overlays ---- */
-static void dim(struct pd_canvas *c) {
+static void media_bg_free(void) {
+  free(mediaBg);
+  mediaBg = NULL;
+  mediaBgSel = -1;
+}
+
+/* The media backdrop: fanart (here the cover, the only art the Switch library has) cropped to
+   fill, under LauncherMediaPage's 0x66 -> 0xB3 -> 0xE6 black gradient. Built once per game. */
+static void media_bg_build(const struct library_native_game *g) {
+  int lookId = library_native_look_serial();
+  if (mediaBg && mediaBgSel == sel && mediaBgLook == lookId && mediaBgW == W && mediaBgH == H &&
+      mediaBgSerial == (g ? g->serial : 0))
+    return;
+  media_bg_free();
+  mediaBg = malloc((size_t)W * H * 4);
+  if (!mediaBg)
+    return;
+  if (bg) {
+    memcpy(mediaBg, bg, (size_t)W * H * 4);
+  } else {
+    uint32_t page = look()->page;
+    for (int i = 0; i < W * H; i++)
+      mediaBg[i] = page;
+  }
+  if (g && g->cover && g->coverSize > 0) {
+    int side = g->coverSize;
+    float sx = (float)W / (float)side, sy = (float)H / (float)side;
+    float scale = sx > sy ? sx : sy;
+    int dw = (int)(side * scale + 0.5f), dh = dw;
+    int ox = (W - dw) / 2, oy = (H - dh) / 2;
+    for (int y = 0; y < H; y++) {
+      int syy = (y - oy) * side / dw;
+      if (syy < 0) syy = 0;
+      if (syy >= side) syy = side - 1;
+      for (int x = 0; x < W; x++) {
+        int sxx = (x - ox) * side / dw;
+        if (sxx < 0) sxx = 0;
+        if (sxx >= side) sxx = side - 1;
+        mediaBg[y * W + x] = g->cover[syy * side + sxx] & 0xFFFFFF;
+      }
+    }
+  }
+  for (int y = 0; y < H; y++) {
+    int a = 0x66 + (0xE6 - 0x66) * y / (H ? H - 1 : 1);
+    for (int x = 0; x < W; x++)
+      mediaBg[y * W + x] = ui_kit_mix(mediaBg[y * W + x], 0x000000, a);
+  }
+  mediaBgSel = sel;
+  mediaBgLook = lookId;
+  mediaBgW = W;
+  mediaBgH = H;
+  mediaBgSerial = g ? g->serial : 0;
+}
+
+static void draw_image_fit(struct pd_canvas *c, int x, int y, int w, int h, const struct library_native_game *g) {
+  if (!g || !g->cover || g->coverSize <= 0 || w <= 0 || h <= 0)
+    return;
+  int side = g->coverSize;
+  int dim = mini(w, h);
+  int dw = dim, dh = dim;
+  int ox = x + (w - dw) / 2, oy = y + (h - dh) / 2;
+  for (int yy = 0; yy < dh; yy++) {
+    int sy = yy * side / dh;
+    for (int xx = 0; xx < dw; xx++) {
+      int sx = xx * side / dw;
+      ui_kit_put(c, ox + xx, oy + yy, g->cover[sy * side + sx] & 0xFFFFFF);
+    }
+  }
+}
+
+static void draw_media(struct pd_canvas *c) {
+  const Look *p = look();
+  const struct library_native_game *g = library_native_at(sel);
+  if (!g)
+    return;
+  media_bg_build(g);
+  if (mediaBg)
+    memcpy(c->px, mediaBg, (size_t)W * H * 4);
+  int pad = dpix(16), gap = 4 * u, colgap = 6 * u;
+  int leftW = (W - 2 * pad) * 40 / 100;
+  int rightX = pad + leftW + colgap, rightW = W - pad - rightX;
+  int rightH = H - 2 * pad;
+  int logoH = rightH * 20 / 100;
+  if (logoH > dpix(140)) logoH = dpix(140);
+  if (logoH < main_px + 12 * u) logoH = main_px + 12 * u;
+  const char *title = mediaName[0] ? mediaName : (g->title ? g->title : "");
+  option_title_window(c, rightX, pad, rightW, logoH, title);
+  int midY = pad + logoH + gap;
+  int midH = (H - pad - midY - gap) * 55 / 100;
+  int screenW = (rightW - gap) / 2;
+  int screenH = midH;
+  // Screen: a 3:2 framed picture, black behind (ContentScale.Fit).
+  int sw = screenW, sh = sw * 2 / 3;
+  if (sh > screenH) { sh = screenH; sw = sh * 3 / 2; }
+  int sx = rightX + (screenW - sw) / 2, sy = midY + (screenH - sh) / 2;
+  layered_box(c, sx, sy, sw, sh, 3 * u, p->title_layers, p->title_widths, 2, 0x000000);
+  pd_clip(c, sx, sy, sw, sh);
+  draw_image_fit(c, sx, sy, sw, sh, g);
+  pd_unclip(c);
+  // Box art down the left, whole in its frame; the screen without art.
+  int boxSide = mini(leftW, H - 2 * pad);
+  int bx = pad + (leftW - boxSide) / 2, by = pad + (H - 2 * pad - boxSide) / 2;
+  draw_cover(c, bx, by, boxSide, g);
+  // FactsWindow.
+  int factsX = rightX + screenW + gap, factsW = rightW - screenW - gap;
+  option_list_window(c, factsX, midY, factsW, midH, p->list_fill);
+  media_info_load(g);
+  mediaFactCount = 0;
+#define MF_ADD(label, value) do { \
+    if ((value) && (value)[0] && mediaFactCount < 8) { \
+      snprintf(mediaFacts[mediaFactCount], sizeof mediaFacts[0], "%s", (value)); \
+      mediaFactLabels[mediaFactCount] = (label); \
+      mediaFactCount++; \
+    } \
+  } while (0)
+  static const char *mediaFactLabels[8];
+  MF_ADD("RELEASED", mediaReleased);
+  MF_ADD("DEVELOPER", mediaDeveloper);
+  MF_ADD("PUBLISHER", mediaPublisher);
+  MF_ADD("GENRE", mediaGenre);
+  MF_ADD("PLAYERS", mediaPlayers);
+  char rating[48];
+  snprintf(rating, sizeof rating, "%s", mediaRating);
+  bool digits = mediaRating[0] != 0;
+  for (const char *r = mediaRating; *r; r++)
+    if (!isdigit((unsigned char)*r))
+      digits = false;
+  if (digits)
+    snprintf(rating, sizeof rating, "%s / 20", mediaRating);
+  MF_ADD("RATING", rating);
+  char played[32];
+  format_played(g->played, played, sizeof played);
+  MF_ADD("LAST PLAYED", played[0] ? played : "NEVER");
+  MF_ADD("SAVE", g->hasSave ? "YES" : "NONE");
+#undef MF_ADD
+  int frh = small_px + 4 * u;
+  int fit = maxi(1, (midH - 8 * u) / frh);
+  int show = mediaFactCount < fit ? mediaFactCount : fit;
+  int fy = midY + (midH - show * frh) / 2;
+  for (int i = 0; i < show; i++) {
+    int ry = fy + i * frh;
+    gba_text_w(c, factsX + 8 * u, ry + (frh - small_px) / 2, mediaFactLabels[i], small_px, small_sh, p->muted,
+               p->muted_shadow, 0, factsW * 46 / 100);
+    gba_text_w(c, factsX + factsW * 46 / 100, ry + (frh - small_px) / 2, mediaFacts[i], small_px, small_sh, p->value,
+               p->value_shadow, 0, factsW * 54 / 100 - 8 * u);
+  }
+  // Story: AutoScroll, 3000 ms at each end, 40 ms a pixel.
+  int storyY = midY + midH + gap, storyH = H - pad - storyY;
+  option_list_window(c, rightX, storyY, rightW, storyH, p->list_fill);
+  const char *story = mediaInfoFound && mediaSynopsis[0] ? mediaSynopsis
+                       : "ScreenScraper has nothing for this game yet.";
+  int tw = rightW - 16 * u, th = storyH - 12 * u;
+  int readPx = maxi(12, small_px * 5 / 8);
+  int readLh = readPx * 3 / 2;
+  int total = 0;
+  // count the wrapped lines first, so the scroll knows its overflow
+  {
+    char probe[4096];
+    snprintf(probe, sizeof probe, "%s", story);
+    char *p2 = probe;
+    while (*p2) {
+      int used = 0;
+      while (*p2) {
+        while (*p2 == ' ') p2++;
+        if (!*p2) break;
+        char *e = p2;
+        while (*e && *e != ' ') e++;
+        char word[256];
+        int n = (int)(e - p2);
+        if (n > 255) n = 255;
+        memcpy(word, p2, n);
+        word[n] = 0;
+        char cand[512];
+        snprintf(cand, sizeof cand, "%s%s%s", used ? " " : "", used ? "" : "", word);
+        (void)cand;
+        int add = (used ? ui_kit_text_width(" ", DOC_FONT, readPx) : 0) + ui_kit_text_width(word, DOC_FONT, readPx);
+        if (used && used + add > tw) break;
+        used += add;
+        p2 = e;
+      }
+      total += readLh;
+      if (!*p2) break;
+    }
+  }
+  int overflow = maxi(0, total - th);
+  int offset = 0;
+  if (overflow > 0) {
+    if (mediaStoryTouch) {
+      offset = (int)mediaStoryOffset;
+      if (offset < 0) offset = 0;
+      if (offset > overflow) offset = overflow;
+    } else {
+      int cycle = 6000 + overflow * 40;
+      int t = (int)(SDL_GetTicks() % (Uint32)cycle);
+      if (t < 3000) offset = 0;
+      else if (t < 3000 + overflow * 40) offset = (t - 3000) / 40;
+      else if (t < cycle - 3000) offset = overflow;
+      else offset = overflow - (t - (cycle - 3000)) / 40;
+    }
+  }
+  int ty = storyY + 6 * u - offset;
+  pd_clip(c, rightX + 8 * u, storyY + 6 * u, tw, th);
+  {
+    char body[4096];
+    snprintf(body, sizeof body, "%s", story);
+    char *p2 = body;
+    while (*p2) {
+      int used = 0;
+      char line[1024] = {0};
+      while (*p2) {
+        while (*p2 == ' ') p2++;
+        if (!*p2) break;
+        char *e = p2;
+        while (*e && *e != ' ') e++;
+        char word[256];
+        int n = (int)(e - p2);
+        if (n > 255) n = 255;
+        memcpy(word, p2, n);
+        word[n] = 0;
+        char cand[1024];
+        snprintf(cand, sizeof cand, "%s %s", line, word);
+        if (used && ui_kit_text_width(cand, DOC_FONT, readPx) > tw) break;
+        char next[1024];
+        snprintf(next, sizeof next, "%s%s%s", line, used ? " " : "", word);
+        snprintf(line, sizeof line, "%s", next);
+        used = 1;
+        p2 = e;
+      }
+      if (ty + readLh > storyY && ty < storyY + storyH)
+        ui_kit_text_draw(c, rightX + 8 * u, ty, line, DOC_FONT, readPx, p->label, p->label_shadow, 0);
+      ty += readLh;
+      if (!*p2) break;
+    }
+  }
+  pd_unclip(c);
+  draw_media_legend(c);
+}
+
+/* ---- overlays ---- */
+static void dim_alpha(struct pd_canvas *c, int alpha) {
   for (int y = 0; y < H; y++)
     for (int x = 0; x < W; x++)
-      ui_kit_blend(c, x, y, 0x000000, 120);
+      ui_kit_blend(c, x, y, 0x000000, alpha);
 }
+static void dim(struct pd_canvas *c) { dim_alpha(c, 230); }
 static void overlay_window(struct pd_canvas *c, int w, int h, const char *title) {
   dim(c);
   int x = (W - w) / 2, y = (H - h) / 2;
@@ -1238,6 +1684,8 @@ static void draw_menu(struct pd_canvas *c) {
   menu_build();
   if (!gmCount)
     return;
+  // LauncherMenuOverlay's MENU_SCRIM: the list dimmed, still readable.
+  dim_alpha(c, 115);
   int row_h = maxi(dpix(48), main_px + 16 * u), icon = dpix(24), pad = dpix(16);
   int half = (gmCount + 1) / 2;
   int cw[2] = {0, 0};
@@ -1533,16 +1981,31 @@ static int settings_total_height(void) {
 }
 
 static void draw_sort(struct pd_canvas *c) {
-  static const char *const labels[3] = {"NAME", "LAST PLAYED", "DATE ADDED"};
-  int w = 260 * u, h = main_px + 12 * u + 3 * (small_px + 8 * u) + 12 * u;
+  static const char *const labels[4] = {"NAME", "LAST PLAYED", "DATE ADDED", "CANCEL"};
+  const Look *p = look();
+  int w = mini(dpix(480), W - 32 * u);
+  int rh = main_px + 12 * u;
+  int h = main_px + 12 * u + 4 * rh + 12 * u;
   overlay_window(c, w, h, "SORT BY");
   int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
-  for (int i = 0; i < 3; i++) {
-    int ry = y + i * (small_px + 8 * u);
+  int current = library_native_sort();
+  for (int i = 0; i < 4; i++) {
+    int ry = y + i * rh;
+    bool on = i < 3 && i == current;
     if (i == sortSel)
-      pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, small_px + 6 * u, 2 * u, look()->row_selected, 255);
-    gba_text(c, x + 8 * u, ry + 3 * u, labels[i], small_px, small_sh, i == sortSel ? look()->value : look()->label,
-             i == sortSel ? look()->value_shadow : look()->label_shadow);
+      pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, rh - 2 * u, 2 * u, p->row_selected, 255);
+    gba_text(c, x + 8 * u, ry + (rh - main_px) / 2, labels[i], main_px, main_sh, i == 3 ? p->muted : p->label,
+             i == 3 ? p->muted_shadow : p->label_shadow);
+    if (on) {
+      int tx = x + w * 58 / 100, ty = ry + rh / 2;
+      ui_kit_fill_tri(c, tx, ty - 3 * u, tx, ty + 3 * u, tx + 4 * u, ty, p->value, 255);
+    }
+    if (i < 3)
+      pd_fill(c, x + 6 * u, ry + rh - u, w - 12 * u, u, p->muted_shadow);
+    hitSort[i][0] = x + 2 * u;
+    hitSort[i][1] = ry;
+    hitSort[i][2] = w - 4 * u;
+    hitSort[i][3] = rh - 2 * u;
   }
 }
 static void say(const char *s);
@@ -1558,6 +2021,10 @@ static void draw_add(struct pd_canvas *c) {
       pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, small_px + 6 * u, 2 * u, look()->row_selected, 255);
     gba_text(c, x + 8 * u, ry + 3 * u, labels[i], small_px, small_sh,
              i == addSel ? look()->value : look()->label, i == addSel ? look()->value_shadow : look()->label_shadow);
+    if (i == 0) {
+      int tx = x + w * 58 / 100, ty = ry + (small_px + 6 * u) / 2;
+      ui_kit_fill_tri(c, tx, ty - 3 * u, tx, ty + 3 * u, tx + 4 * u, ty, look()->value, 255);
+    }
     hitAdd[i][0] = x + 2 * u;
     hitAdd[i][1] = ry;
     hitAdd[i][2] = w - 4 * u;
@@ -1566,10 +2033,12 @@ static void draw_add(struct pd_canvas *c) {
 }
 static void add_action(int i) {
   addOpen = false;
-  if (i == 0 || i == 1)
-    say("Put games in sdmc:/switch/pokedaisy/roms; Horizon has no file picker");
+  if (i == 0)
+    say("ADD A ROM FILE needs Android's picker; put games in sdmc:/switch/pokedaisy/roms");
+  else if (i == 1)
+    say("ADD A ROMS FOLDER needs Android's folder picker");
   else if (i == 2)
-    say("Copy games into sdmc:/switch/pokedaisy/roms");
+    say("MANAGE ROMS FOLDERS is Android-only; copy games into sdmc:/switch/pokedaisy/roms");
   else if (i == 3)
     say("PATCH A ROM needs its native engine");
   dirty = true;
@@ -1616,55 +2085,366 @@ static void draw_delete(struct pd_canvas *c) {
              i == 0 ? look()->value_shadow : look()->label_shadow);
   }
 }
-static void draw_help(struct pd_canvas *c) {
-  const Look *p = look();
-  struct help_line { const char *text; bool group; };
-  static const struct help_line rows[] = {
-      {"GAMES", true},      {"A  OPEN A GAME", false},   {"B  GAME OPTIONS", false},
-      {"Y  SETTINGS", false}, {"D-PAD  MOVE", false},     {"DRAG  SCROLL THE LIST", false},
-      {"TOOLS", true},      {"A  OPEN A TOOL", false},    {"B  BACK TO GAMES", false},
-      {"SETTINGS", true},   {"UP / DOWN  MOVE", false},   {"LEFT / RIGHT  CHANGE A VALUE", false},
-      {"A  OPEN / CHANGE", false}, {"GAME OPTIONS", true}, {"A  PICK A ROW", false},
-      {"B  BACK", false},   {"HELP", true},               {"The full manual is on the website.", false},
-  };
-  const int n = (int)(sizeof rows / sizeof *rows);
-  int row_h = main_px + 8 * u, back_h = main_px + 10 * u;
-  int list_y = page_y + 6 * u + back_h;
-  int list_h = page_h - back_h - 12 * u;
-  int total = 8 * u;
-  for (int i = 0; i < n; i++)
-    total += rows[i].group ? row_h + 6 * u : row_h;
-  int maxScroll = maxi(0, total - list_h);
-  if (helpScroll < 0)
-    helpScroll = 0;
-  if (helpScroll > maxScroll)
-    helpScroll = maxScroll;
+/* ---- DocsReader: the Android manual, offline ------------------------------------------------ */
+static int doc_read_px(void) { return maxi(12, small_px * 5 / 8); }
+static int doc_read_lh(void) { return doc_read_px() * 3 / 2; }
 
-  option_list_window(c, content_x, page_y, content_w, page_h, p->list_fill);
-  // The back row stays at the top; the manual rows scroll under it.
-  int bx = content_x + 10 * u, bw = content_w - 20 * u;
-  pixel_round_fill(c, bx, page_y + 4 * u, bw, back_h - 2 * u, 2 * u, p->row_selected, 255);
-  gba_text(c, bx + 8 * u, page_y + 4 * u + (back_h - 2 * u - main_px) / 2, "B  BACK", main_px, main_sh, p->label,
-           p->label_shadow);
-  hitHelpBack[0] = bx;
-  hitHelpBack[1] = page_y + 4 * u;
-  hitHelpBack[2] = bw;
-  hitHelpBack[3] = back_h - 2 * u;
+static void doc_lines_free(void) {
+  free(docLines);
+  docLines = NULL;
+  free(docLineStore);
+  docLineStore = NULL;
+  docLineN = docLineCap = 0;
+  docLinePage = -1;
+}
 
-  pd_clip(c, content_x + 4 * u, list_y, content_w - 8 * u, list_h);
-  int y = list_y + 4 * u - helpScroll;
-  for (int i = 0; i < n; i++) {
-    if (rows[i].group) {
-      y += 6 * u;
-      gba_text(c, content_x + 10 * u, y, rows[i].text, main_px, main_sh, p->value, p->value_shadow);
-      y += row_h;
-    } else {
-      gba_text(c, content_x + 10 * u, y, rows[i].text, small_px, small_sh, p->label, p->label_shadow);
-      y += row_h;
+static struct doc_line *doc_line_next(void) {
+  if (docLineN >= docLineCap) {
+    int cap = docLineCap ? docLineCap * 2 : 512;
+    struct doc_line *p = realloc(docLines, (size_t)cap * sizeof *p);
+    if (!p)
+      return NULL;
+    docLines = p;
+    docLineCap = cap;
+  }
+  struct doc_line *l = &docLines[docLineN++];
+  l->text = NULL;
+  l->kind = 2;
+  l->pad = 0;
+  return l;
+}
+
+static void doc_wrap_block(const char *text, int maxw, int kind, int font, int px) {
+  while (*text == ' ')
+    text++;
+  while (*text) {
+    if (docStoreNext >= docStoreEnd - 4)
+      return;
+    struct doc_line *line = doc_line_next();
+    if (!line)
+      return;
+    line->kind = (unsigned char)kind;
+    line->text = docStoreNext;
+    char *store = docStoreNext;
+    int used = 0;
+    if (kind == 3) {
+      if (docStoreNext + 2 < docStoreEnd) {
+        store[used++] = '-';
+        store[used++] = ' ';
+      }
     }
+    while (*text) {
+      while (*text == ' ')
+        text++;
+      if (!*text)
+        break;
+      const char *word = text;
+      while (*text && *text != ' ')
+        text++;
+      char tmp[512];
+      size_t n = (size_t)(text - word);
+      if (n >= sizeof tmp)
+        n = sizeof tmp - 1;
+      memcpy(tmp, word, n);
+      tmp[n] = 0;
+      char cand[1024];
+      size_t cn = (size_t)used < sizeof cand - 2 ? (size_t)used : sizeof cand - 2;
+      memcpy(cand, store, cn);
+      if (cn) cand[cn++] = ' ';
+      snprintf(cand + cn, sizeof cand - cn, "%s", tmp);
+      if (cn > 1 && ui_kit_text_width(cand, font, px) > maxw)
+        break;
+      if (used) store[used++] = ' ';
+      size_t wl = strlen(tmp);
+      if (docStoreNext + used + (int)wl + 2 >= docStoreEnd)
+        wl = 0;
+      memcpy(store + used, tmp, wl);
+      used += (int)wl;
+      store[used] = 0;
+    }
+    if (!used) {
+      docLineN--;
+      break;
+    }
+    store[used] = 0;
+    docStoreNext += used + 1;
+  }
+}
+
+static void doc_lines_build(int page, int maxw) {
+  if (docLinePage == page && docLineW == maxw)
+    return;
+  doc_lines_free();
+  docLinePage = page;
+  docLineW = maxw;
+  if (page < 0 || page >= PD_DOC_PAGE_COUNT)
+    return;
+  const struct pd_doc_page *p = &PD_DOC_PAGES[page];
+  size_t total = 256;
+  total += strlen(p->title) + strlen(p->summary) + 64;
+  for (int i = 0; i < p->block_count; i++)
+    total += (p->blocks[i].text ? strlen(p->blocks[i].text) : 0) * 2 + 32;
+  docLineStore = malloc(total);
+  if (!docLineStore)
+    return;
+  docStoreNext = docLineStore;
+  docStoreEnd = docLineStore + total;
+  int rp = doc_read_px();
+  const char *secTitle = "";
+  for (int s = 0; s < PD_DOC_SECTION_COUNT; s++)
+    if (!strcmp(PD_DOC_SECTIONS[s].id, p->section))
+      secTitle = PD_DOC_SECTIONS[s].title;
+  struct doc_line *h;
+  if ((h = doc_line_next())) { h->kind = 8; h->text = secTitle; }
+  if (p->title && p->title[0])
+    doc_wrap_block(p->title, maxw, 7, 0, main_px);
+  if (p->summary && p->summary[0])
+    doc_wrap_block(p->summary, maxw, 9, DOC_FONT, rp);
+  if ((h = doc_line_next())) { h->kind = 6; h->text = NULL; h->pad = 4; }
+  for (int i = 0; i < p->block_count; i++) {
+    const struct pd_doc_block *b = &p->blocks[i];
+    if (b->kind == 5) {
+      struct doc_line *l = doc_line_next();
+      if (l) { l->kind = 5; l->text = NULL; }
+      continue;
+    }
+    if (!b->text || !b->text[0])
+      continue;
+    struct doc_line *gap = doc_line_next();
+    if (gap) {
+      gap->kind = 6;
+      gap->text = NULL;
+      gap->pad = (unsigned char)(b->kind == 0 ? 10 : b->kind == 1 ? 6 : b->kind == 4 ? 4 : 2);
+    }
+    int font = (b->kind == 0 || b->kind == 1) ? 0 : DOC_FONT;
+    int px = b->kind == 0 ? main_px : b->kind == 1 ? small_px : rp;
+    doc_wrap_block(b->text, maxw, b->kind, font, px);
+  }
+}
+
+static int doc_line_h(const struct doc_line *l) {
+  switch (l->kind) {
+  case 0: return main_px + 6 * u;
+  case 1: return small_px + 4 * u;
+  case 2: return doc_read_lh();
+  case 3: return doc_read_lh();
+  case 4: return doc_read_lh();
+  case 5: return 10 * u;
+  case 7: return main_px + 4 * u;
+  case 8: return small_px + 4 * u;
+  case 9: return doc_read_lh();
+  default: return (l->pad ? l->pad : 2) * u;
+  }
+}
+
+static int docs_contents_rows(void) {
+  int n = 1; // B BACK
+  for (int s = 0; s < PD_DOC_SECTION_COUNT; s++) n += 1 + PD_DOC_SECTIONS[s].count;
+  return n;
+}
+
+/* The contents' rows: 0 is B BACK, a section title is -1, anything else is a page index. */
+static int docs_row_page(int row) {
+  if (row <= 0)
+    return -1;
+  int r = 1;
+  for (int s = 0; s < PD_DOC_SECTION_COUNT; s++) {
+    if (r == row)
+      return -1;
+    r++;
+    if (row < r + PD_DOC_SECTIONS[s].count)
+      return PD_DOC_SECTIONS[s].first + (row - r);
+    r += PD_DOC_SECTIONS[s].count;
+  }
+  return -1;
+}
+
+static int docs_page_row(int page) {
+  int r = 1;
+  for (int s = 0; s < PD_DOC_SECTION_COUNT; s++) {
+    r++;
+    for (int k = 0; k < PD_DOC_SECTIONS[s].count; k++)
+      if (PD_DOC_SECTIONS[s].first + k == page)
+        return r + k;
+    r += PD_DOC_SECTIONS[s].count;
+  }
+  return 1;
+}
+
+static void doc_open(int page) {
+  if (page < 0 || page >= PD_DOC_PAGE_COUNT)
+    return;
+  if (docPage >= 0 && docPage != page && docHistN < (int)(sizeof docHistory / sizeof *docHistory))
+    docHistory[docHistN++] = docPage;
+  docPage = page;
+  docBodyScroll = 0;
+  docSel = docs_page_row(page);
+  doc_lines_free();
+  dirty = true;
+}
+
+static void doc_back(void) {
+  if (docPage >= 0) {
+    int leaving = docPage;
+    docPage = docHistN ? docHistory[--docHistN] : -1;
+    docBodyScroll = 0;
+    docSel = docPage >= 0 ? docs_page_row(docPage) : docs_page_row(leaving);
+    doc_lines_free();
+    dirty = true;
+  } else {
+    helpOpen = false;
+    dirty = true;
+  }
+}
+
+static void draw_docs(struct pd_canvas *c) {
+  const Look *p = look();
+  const int inner_x = content_x + 8 * u;
+  const int inner_y = page_y;
+  const int inner_w = content_w - 16 * u;
+  const int inner_h = page_h;
+  option_list_window(c, content_x, page_y, content_w, page_h, p->list_fill);
+  int back_h = small_px + 8 * u;
+  pixel_round_fill(c, inner_x, page_y + 4 * u, inner_w, back_h, 2 * u, p->row_selected, 255);
+  gba_text(c, inner_x + 6 * u, page_y + 4 * u + (back_h - small_px) / 2, "B  BACK", small_px, small_sh, p->label,
+           p->label_shadow);
+  hitDocsBack[0] = inner_x;
+  hitDocsBack[1] = page_y + 4 * u;
+  hitDocsBack[2] = inner_w;
+  hitDocsBack[3] = back_h;
+
+  if (docPage < 0) {
+    int list_y = inner_y + back_h + 8 * u;
+    int list_h = inner_h - back_h - 12 * u;
+    int row_h = main_px + 8 * u;
+    int total = 0;
+    for (int s = 0; s < PD_DOC_SECTION_COUNT; s++)
+      total += row_h + 6 * u + PD_DOC_SECTIONS[s].count * row_h;
+    int maxScroll = maxi(0, total - list_h);
+    if (docScroll < 0) docScroll = 0;
+    if (docScroll > maxScroll) docScroll = maxScroll;
+    if (docSel > 0) {
+      int sy = 0, r = 1;
+      for (int s = 0; s < PD_DOC_SECTION_COUNT && !sy; s++) {
+        sy += 6 * u;
+        if (r == docSel) break;
+        sy += row_h;
+        r++;
+        if (docSel < r + PD_DOC_SECTIONS[s].count) {
+          sy += (docSel - r) * row_h;
+          break;
+        }
+        sy += PD_DOC_SECTIONS[s].count * row_h;
+        r += PD_DOC_SECTIONS[s].count;
+      }
+      if (sy < docScroll)
+        docScroll = sy;
+      if (sy + row_h > docScroll + list_h)
+        docScroll = sy + row_h - list_h;
+      if (docScroll < 0) docScroll = 0;
+      if (docScroll > maxScroll) docScroll = maxScroll;
+    }
+    hitDocsRowN = 0;
+    pd_clip(c, inner_x, list_y, inner_w, list_h);
+    int y = list_y - docScroll;
+    int row = 1;
+    for (int s = 0; s < PD_DOC_SECTION_COUNT; s++) {
+      const struct pd_doc_section *sec = &PD_DOC_SECTIONS[s];
+      y += 6 * u;
+      gba_text(c, inner_x + 6 * u, y, sec->title, main_px, main_sh, p->value, p->value_shadow);
+      y += row_h;
+      for (int k = 0; k < sec->count; k++) {
+        int pi = sec->first + k;
+        if (pi < 0 || pi >= PD_DOC_PAGE_COUNT)
+          continue;
+        bool lit = docSel == row;
+        if (lit)
+          pixel_round_fill(c, inner_x + 2 * u, y, inner_w - 4 * u, row_h - 2 * u, 2 * u, p->row_selected, 255);
+        gba_text_w(c, inner_x + 6 * u, y + (row_h - small_px) / 2, PD_DOC_PAGES[pi].title, small_px, small_sh,
+                   lit ? p->label : p->label, lit ? p->label_shadow : p->label_shadow, 0, inner_w - 12 * u);
+        if (y + row_h >= list_y && y < list_y + list_h && hitDocsRowN < 96) {
+          hitDocsRow[hitDocsRowN][0] = inner_x + 2 * u;
+          hitDocsRow[hitDocsRowN][1] = y;
+          hitDocsRow[hitDocsRowN][2] = inner_w - 4 * u;
+          hitDocsRow[hitDocsRowN][3] = row_h - 2 * u;
+          hitDocsRowPage[hitDocsRowN] = pi;
+          hitDocsRowN++;
+        }
+        y += row_h;
+        row++;
+      }
+    }
+    pd_unclip(c);
+    return;
+  }
+
+  const struct pd_doc_page *pg = &PD_DOC_PAGES[docPage];
+  int list_y = inner_y + back_h + 6 * u;
+  int list_h = inner_h - back_h - 20 * u;
+  int text_w = inner_w - 16 * u;
+  doc_lines_build(docPage, text_w);
+  int total = 0;
+  for (int i = 0; i < docLineN; i++)
+    total += doc_line_h(&docLines[i]);
+  int foot_h = main_px + 10 * u;
+  int body_h = list_h - foot_h - 8 * u;
+  int maxScroll = maxi(0, total - body_h);
+  if (docBodyScroll < 0) docBodyScroll = 0;
+  if (docBodyScroll > maxScroll) docBodyScroll = maxScroll;
+
+  pd_clip(c, inner_x, list_y, inner_w, body_h);
+  int y = list_y - docBodyScroll;
+  int rp = doc_read_px();
+  for (int i = 0; i < docLineN; i++) {
+    const struct doc_line *l = &docLines[i];
+    int h = doc_line_h(l);
+    if (y + h >= list_y && y < list_y + body_h) {
+      if (l->kind == 5) {
+        if (y >= list_y)
+          pd_fill(c, inner_x + 8 * u, y + 4 * u, inner_w - 16 * u, u, p->muted_shadow);
+      } else if (l->text && l->text[0]) {
+        int font = (l->kind == 0 || l->kind == 1 || l->kind == 7 || l->kind == 8) ? 0 : DOC_FONT;
+        int px = (l->kind == 0 || l->kind == 7) ? main_px : (l->kind == 1 || l->kind == 8) ? small_px : rp;
+        uint32_t col = (l->kind == 1 || l->kind == 8) ? p->value : p->label;
+        uint32_t sh = (l->kind == 1 || l->kind == 8) ? p->value_shadow : p->label_shadow;
+        if (l->kind == 4 || l->kind == 9)
+          col = p->muted, sh = p->muted_shadow;
+        ui_kit_text_draw(c, inner_x + 8 * u, y, l->text, font, px, col, sh, 0);
+      }
+    }
+    y += h;
   }
   pd_unclip(c);
+
+  // PREVIOUS / NEXT at the foot, as the Android page's PageFoot.
+  int prev = docPage - 1, next = docPage + 1;
+  int fy = page_y + page_h - foot_h - 6 * u;
+  int fw = (inner_w - 12 * u) / 2;
+  if (prev >= 0) {
+    layered_box(c, inner_x + 4 * u, fy, fw, foot_h, 3 * u, p->title_layers, p->title_widths, 2, p->title_fill);
+    gba_text(c, inner_x + 10 * u, fy + 3 * u, "PREVIOUS", small_px, small_sh, p->value, p->value_shadow);
+    gba_text_w(c, inner_x + 10 * u, fy + 3 * u + small_px + u, PD_DOC_PAGES[prev].title, small_px, small_sh, p->label,
+               p->label_shadow, 0, fw - 12 * u);
+    hitDocsPrev[0] = inner_x + 4 * u;
+    hitDocsPrev[1] = fy;
+    hitDocsPrev[2] = fw;
+    hitDocsPrev[3] = foot_h;
+  } else
+    memset(hitDocsPrev, 0, sizeof hitDocsPrev);
+  if (next < PD_DOC_PAGE_COUNT) {
+    int nx = inner_x + 8 * u + fw;
+    layered_box(c, nx, fy, fw, foot_h, 3 * u, p->title_layers, p->title_widths, 2, p->title_fill);
+    gba_text(c, nx + fw - 10 * u, fy + 3 * u, "NEXT", small_px, small_sh, p->value, p->value_shadow);
+    gba_text_w(c, nx + 10 * u, fy + 3 * u + small_px + u, PD_DOC_PAGES[next].title, small_px, small_sh, p->label,
+               p->label_shadow, 0, fw - 12 * u);
+    hitDocsNext[0] = nx;
+    hitDocsNext[1] = fy;
+    hitDocsNext[2] = fw;
+    hitDocsNext[3] = foot_h;
+  } else
+    memset(hitDocsNext, 0, sizeof hitDocsNext);
 }
+
 static void draw_info(struct pd_canvas *c) {
   const struct library_native_game *g = library_native_at(sel);
   if (!g)
@@ -1692,10 +2472,18 @@ static void draw_frame(struct pd_canvas *c) {
   }
   if (bg)
     memcpy(c->px, bg, (size_t)W * H * 4);
+  if (mediaOpen) {
+    draw_media(c);
+    hitPillN = hitCardN = hitRailN = hitHeaderN = hitSettingN = 0;
+    memset(hitSearch, 0, sizeof hitSearch);
+    draw_notice(c);
+    dirty = false;
+    return;
+  }
   draw_rail(c);
   if (helpOpen) {
     draw_page_title(c, "HELP");
-    draw_help(c);
+    draw_docs(c);
     hitPillN = hitCardN = 0;
     memset(hitLegend, 0, sizeof hitLegend);
   } else if (settingsOpen) {
@@ -1748,6 +2536,7 @@ static void draw_frame(struct pd_canvas *c) {
   if (menuOpen) draw_menu(c);
   if (addOpen) draw_add(c);
   if (sortOpen) draw_sort(c);
+  if (searchOpen) draw_search_dialog(c);
   if (restoreOpen) draw_restore(c);
   if (deleteOpen) draw_delete(c);
   if (infoOpen) draw_info(c);
@@ -1758,6 +2547,10 @@ static void draw_frame(struct pd_canvas *c) {
 /* ---- input ---- */
 static void say(const char *s) {
   snprintf(notice, sizeof notice, "%s", s);
+  noticeUntil = SDL_GetTicks() + 2500;
+}
+static void sayf(const char *fmt, const char *arg) {
+  snprintf(notice, sizeof notice, fmt, arg);
   noticeUntil = SDL_GetTicks() + 2500;
 }
 static int visible_at(int idx) {
@@ -1775,24 +2568,20 @@ static void header_action(int i) {
     sortSel = library_native_sort();
   }
   else if (i == 1) {
-#ifdef __SWITCH__
-    char q[64];
-    SwkbdConfig kbd;
-    if (R_SUCCEEDED(swkbdCreate(&kbd, 0))) {
-      swkbdConfigMakePresetDefault(&kbd);
-      swkbdConfigSetType(&kbd, SwkbdType_Normal);
-      swkbdConfigSetGuideText(&kbd, "SEARCH GAMES");
-      swkbdConfigSetInitialText(&kbd, library_native_search());
-      swkbdConfigSetStringLenMax(&kbd, sizeof q - 1);
-      if (R_SUCCEEDED(swkbdShow(&kbd, q, sizeof q)))
-        library_native_set_search(q);
-      swkbdClose(&kbd);
-    }
-#endif
+    searchOpen = true;
+    searchSel = 0;
   } else if (i == 2) library_native_toggle_grid();
   else if (i == 3) { addOpen = true; addSel = 0; }
   else if (i == 4) { library_native_refresh(); say("Refreshing library."); }
-  else helpOpen = true;
+  else {
+    helpOpen = true;
+    docPage = -1;
+    docHistN = 0;
+    docSel = 2;
+    docScroll = 0;
+    docBodyScroll = 0;
+    doc_lines_free();
+  }
   dirty = true;
 }
 static void menu_action(void) {
@@ -1852,10 +2641,70 @@ void library_android_keys(unsigned down) {
     fprintf(stderr, "[launcher] key=0x%x focus=%d\n", down, focus);
   if (!active || !down)
     return;
+  if (mediaOpen) {
+    if (down & (LIB_B | LIB_X)) { mediaOpen = false; dirty = true; }
+    else if (down & LIB_A) { if (library_native_count()) library_native_play(sel); }
+    else if (down & LIB_Y) {
+      mediaOpen = false;
+      settingsOpen = true;
+      toolsOpen = false;
+      railSel = 2;
+      focus = 4;
+      settingsSel = settings_first();
+      dirty = true;
+    } else if (down & (LIB_LEFT | LIB_RIGHT)) {
+      int n = library_native_count();
+      int next = sel + ((down & LIB_LEFT) ? -1 : 1);
+      if (next >= 0 && next < n) {
+        library_native_select(next);
+        sel = next;
+        mediaStoryTouch = false;
+        mediaStoryOffset = 0;
+        dirty = true;
+      }
+    }
+    return;
+  }
+  if (searchOpen) {
+    if (down & LIB_B) { searchOpen = false; dirty = true; }
+    else if (down & LIB_UP) { searchSel = (searchSel + 2) % 3; dirty = true; }
+    else if (down & LIB_DOWN) { searchSel = (searchSel + 1) % 3; dirty = true; }
+    else if (down & LIB_A) {
+      if (searchSel == 0) search_keyboard();
+      else if (searchSel == 1) { library_native_set_search(""); scroll = 0; sel = 0; searchSel = 0; }
+      else searchOpen = false;
+      dirty = true;
+    }
+    return;
+  }
   if (helpOpen) {
-    if (down & (LIB_B | LIB_MENU)) { helpOpen = false; dirty = true; }
-    else if (down & LIB_UP) { helpScroll -= main_px + 8 * u; if (helpScroll < 0) helpScroll = 0; dirty = true; }
-    else if (down & LIB_DOWN) { helpScroll += main_px + 8 * u; dirty = true; }
+    if (down & (LIB_B | LIB_MENU)) {
+      doc_back();
+    } else if (docPage < 0) {
+      if (down & (LIB_UP | LIB_DOWN)) {
+        int dir = (down & LIB_UP) ? -1 : 1;
+        int rows = docs_contents_rows();
+        int row = docSel;
+        for (int i = 0; i < rows; i++) {
+          row = (row + dir + rows) % rows;
+          if (row == 0 || docs_row_page(row) >= 0)
+            break;
+        }
+        docSel = row;
+        dirty = true;
+      } else if (down & LIB_A) {
+        int page = docs_row_page(docSel);
+        if (docSel == 0)
+          doc_back();
+        else if (page >= 0)
+          doc_open(page);
+      }
+    } else {
+      if (down & LIB_UP) { docBodyScroll -= main_px + 8 * u; if (docBodyScroll < 0) docBodyScroll = 0; dirty = true; }
+      else if (down & LIB_DOWN) { docBodyScroll += main_px + 8 * u; dirty = true; }
+      else if (down & LIB_LEFT) { if (docPage > 0) doc_open(docPage - 1); }
+      else if (down & LIB_RIGHT) { if (docPage + 1 < PD_DOC_PAGE_COUNT) doc_open(docPage + 1); }
+    }
     return;
   }
   if (infoOpen) {
@@ -1882,10 +2731,11 @@ void library_android_keys(unsigned down) {
   }
   if (sortOpen) {
     if (down & LIB_B) { sortOpen = false; dirty = true; }
-    else if (down & LIB_UP) { sortSel = (sortSel + 2) % 3; dirty = true; }
-    else if (down & LIB_DOWN) { sortSel = (sortSel + 1) % 3; dirty = true; }
+    else if (down & LIB_UP) { sortSel = (sortSel + 3) % 4; dirty = true; }
+    else if (down & LIB_DOWN) { sortSel = (sortSel + 1) % 4; dirty = true; }
     else if (down & LIB_A) {
-      library_native_set_sort(sortSel);
+      if (sortSel < 3)
+        library_native_set_sort(sortSel);
       sortOpen = false;
       dirty = true;
     }
@@ -2009,7 +2859,17 @@ void library_android_keys(unsigned down) {
     return;
   }
   int n = library_native_count();
-  if (down & LIB_X) { say("The media page is the next launcher phase"); return; }
+  if (down & LIB_X) {
+    if (n) {
+      sel = library_native_selected();
+      mediaOpen = true;
+      mediaStoryTouch = false;
+      mediaStoryOffset = 0;
+      dirty = true;
+    } else
+      say("No games to show");
+    return;
+  }
   if (n && down & LIB_B) { menu_build(); menuOpen = true; menuSel = menu_first(); dirty = true; return; }
   if (n && down & LIB_A) { library_native_play(sel); return; }
   int cols = library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1;
@@ -2027,9 +2887,19 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
   if (!active)
     return;
   if (wheel) {
-    if (helpOpen) {
-      helpScroll -= wheel * (main_px + 8 * u);
-      if (helpScroll < 0) helpScroll = 0;
+    if (mediaOpen) {
+      mediaStoryOffset -= wheel * (small_px * 3 / 2 * 3);
+      if (mediaStoryOffset < 0) mediaStoryOffset = 0;
+      mediaStoryTouch = true;
+      dirty = true;
+    } else if (helpOpen) {
+      if (docPage < 0) {
+        docScroll -= wheel * (main_px + 8 * u);
+        if (docScroll < 0) docScroll = 0;
+      } else {
+        docBodyScroll -= wheel * (doc_read_lh() * 3);
+        if (docBodyScroll < 0) docBodyScroll = 0;
+      }
     } else if (settingsOpen) {
       settingsScroll -= wheel * setting_row_h;
       if (settingsScroll < 0) settingsScroll = 0;
@@ -2045,8 +2915,42 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
   }
   if (!click)
     return;
+  if (mediaOpen) {
+    for (int i = 0; i < 3; i++)
+      if (in_rect(x, y, hitLegend[i])) {
+        if (i == 0) { if (library_native_count()) library_native_play(sel); }
+        else mediaOpen = false;
+        dirty = true;
+        return;
+      }
+    return;
+  }
+  if (searchOpen) {
+    for (int i = 0; i < 3; i++)
+      if (in_rect(x, y, hitSearchDialog[i])) {
+        searchSel = i;
+        if (i == 0) search_keyboard();
+        else if (i == 1) { library_native_set_search(""); scroll = 0; sel = 0; searchSel = 0; }
+        else searchOpen = false;
+        dirty = true;
+        return;
+      }
+    searchOpen = false;
+    dirty = true;
+    return;
+  }
   if (helpOpen) {
-    if (in_rect(x, y, hitHelpBack)) { helpOpen = false; dirty = true; }
+    if (in_rect(x, y, hitDocsBack)) { doc_back(); return; }
+    if (docPage < 0) {
+      for (int i = 0; i < hitDocsRowN; i++)
+        if (in_rect(x, y, hitDocsRow[i])) {
+          doc_open(hitDocsRowPage[i]);
+          return;
+        }
+    } else {
+      if (hitDocsPrev[2] && in_rect(x, y, hitDocsPrev)) { doc_open(docPage - 1); return; }
+      if (hitDocsNext[2] && in_rect(x, y, hitDocsNext)) { doc_open(docPage + 1); return; }
+    }
     return;
   }
   if (infoOpen) { infoOpen = false; dirty = true; return; }
@@ -2081,11 +2985,16 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     return;
   }
   if (sortOpen) {
-    int w = 260 * u, h = main_px + 12 * u + 3 * (small_px + 8 * u) + 12 * u;
+    int w = mini(dpix(480), W - 32 * u);
+    int rh = main_px + 12 * u;
+    int h = main_px + 12 * u + 4 * rh + 12 * u;
     int bx = (W - w) / 2, by = (H - h) / 2 + main_px + 12 * u;
-    for (int i = 0; i < 3; i++)
-      if (y >= by + i * (small_px + 8 * u) && y < by + (i + 1) * (small_px + 8 * u)) {
-        sortSel = i; library_native_set_sort(i); sortOpen = false; dirty = true; return;
+    for (int i = 0; i < 4; i++)
+      if (y >= by + i * rh && y < by + (i + 1) * rh) {
+        if (i < 3) library_native_set_sort(i);
+        sortOpen = false;
+        dirty = true;
+        return;
       }
     sortOpen = false;
     return;
@@ -2162,6 +3071,9 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
         if (gmEnabled[i]) {
           menuSel = i;
           menu_action();
+        } else {
+          const struct library_native_game *g = library_native_at(sel);
+          sayf("%s is not available on Switch yet", menu_label(gmAction[i], g));
         }
         return;
       }
@@ -2175,9 +3087,10 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     for (int i = 0; i < 2; i++)
       if (in_rect(x, y, hitSearch[i])) {
         focus = 2;
-        if (i == 0)
-          header_action(1);
-        else {
+        if (i == 0) {
+          searchOpen = true;
+          searchSel = 0;
+        } else {
           library_native_set_search("");
           scroll = 0;
           dirty = true;
@@ -2193,7 +3106,16 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     if (in_rect(x, y, hitLegend[i])) {
       if (i == 0 && library_native_count()) { library_native_play(sel); return; }
       if (i == 1) { menu_build(); menuOpen = true; menuSel = menu_first(); dirty = true; return; }
-      if (i == 2) { say("The media page is the next launcher phase"); return; }
+      if (i == 2) {
+        if (library_native_count()) {
+          sel = library_native_selected();
+          mediaOpen = true;
+          mediaStoryTouch = false;
+          mediaStoryOffset = 0;
+          dirty = true;
+        }
+        return;
+      }
       if (i == 3) {
         settingsOpen = true;
         toolsOpen = false;
@@ -2233,12 +3155,24 @@ void library_android_drag(int x, int y, int dx, int dy) {
   if (!active || !dy)
     return;
   layout();
+  if (mediaOpen) {
+    mediaStoryOffset -= dy;
+    if (mediaStoryOffset < 0) mediaStoryOffset = 0;
+    mediaStoryTouch = true;
+    dragVel = dy;
+    dirty = true;
+    return;
+  }
   if (helpOpen) {
     if (x < content_x || x >= content_x + content_w || y < page_y || y >= page_y + page_h)
       return;
-    helpScroll -= dy;
-    if (helpScroll < 0)
-      helpScroll = 0;
+    if (docPage < 0) {
+      docScroll -= dy;
+      if (docScroll < 0) docScroll = 0;
+    } else {
+      docBodyScroll -= dy;
+      if (docBodyScroll < 0) docBodyScroll = 0;
+    }
     dragVel = dy;
     dirty = true;
     return;
@@ -2300,9 +3234,18 @@ void library_android_hold(int x, int y, bool held) {
     return;
   }
   if (!held && fling) {
-    if (helpOpen) {
-      helpScroll -= fling;
-      if (helpScroll < 0) helpScroll = 0;
+    if (mediaOpen) {
+      mediaStoryOffset -= fling;
+      if (mediaStoryOffset < 0) mediaStoryOffset = 0;
+      mediaStoryTouch = true;
+    } else if (helpOpen) {
+      if (docPage < 0) {
+        docScroll -= fling;
+        if (docScroll < 0) docScroll = 0;
+      } else {
+        docBodyScroll -= fling;
+        if (docBodyScroll < 0) docBodyScroll = 0;
+      }
     } else if (settingsOpen) {
       settingsScroll -= fling;
       if (settingsScroll < 0) settingsScroll = 0;
@@ -2341,6 +3284,8 @@ void library_android_resize(int width, int height) {
   icon_cache_free();
   panel_cache_free();
   tool_cache_free();
+  media_bg_free();
+  doc_lines_free();
   free(bg); bg = NULL;
   free(frame);
   frame = malloc((size_t)W * H * 4);
@@ -2358,6 +3303,8 @@ void library_android_shutdown(void) {
   icon_cache_free();
   panel_cache_free();
   tool_cache_free();
+  media_bg_free();
+  doc_lines_free();
   free(bg); bg = NULL;
   free(frame); frame = NULL;
 }

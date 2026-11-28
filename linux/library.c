@@ -1315,22 +1315,105 @@ static int work(void *unused) {
 /* ---- the views and the order ---- */
 
 /* [needle] in [hay], any case (letters and digits; "pokemon" finds Pokémon by its other letters). */
-static bool name_has(const char *hay, const char *needle) {
-  size_t n = strlen(needle);
-  for (const char *h = hay; *h; h++) {
-    size_t i = 0;
-    while (i < n && h[i] && tolower((unsigned char)h[i]) == tolower((unsigned char)needle[i]))
-      i++;
-    if (i == n)
-      return true;
+static unsigned utf8_cp(const unsigned char **p) {
+  unsigned c = **p;
+  if (c < 0x80) {
+    (*p)++;
+    return c;
   }
-  return false;
+  if ((c & 0xE0) == 0xC0 && ((*p)[1] & 0xC0) == 0x80) {
+    unsigned v = ((c & 0x1F) << 6) | ((*p)[1] & 0x3F);
+    *p += 2;
+    return v;
+  }
+  if ((c & 0xF0) == 0xE0 && ((*p)[1] & 0xC0) == 0x80 && ((*p)[2] & 0xC0) == 0x80) {
+    unsigned v = ((c & 0x0F) << 12) | (((*p)[1] & 0x3F) << 6) | ((*p)[2] & 0x3F);
+    *p += 3;
+    return v;
+  }
+  (*p)++;
+  return '?';
+}
+
+/* stripAccents(), for the manual's searchable names: Latin-1 and Latin Extended-A to ASCII. */
+static char fold_cp(unsigned c) {
+  if (c < 0x80)
+    return (char)tolower(c);
+  if (c >= 0xC0 && c <= 0xC5) return 'a';
+  if (c == 0xC7) return 'c';
+  if (c >= 0xC8 && c <= 0xCB) return 'e';
+  if (c >= 0xCC && c <= 0xCF) return 'i';
+  if (c == 0xD0) return 'd';
+  if (c == 0xD1) return 'n';
+  if (c >= 0xD2 && c <= 0xD6) return 'o';
+  if (c == 0xD8) return 'o';
+  if (c >= 0xD9 && c <= 0xDC) return 'u';
+  if (c == 0xDD) return 'y';
+  if (c >= 0xE0 && c <= 0xE5) return 'a';
+  if (c == 0xE7) return 'c';
+  if (c >= 0xE8 && c <= 0xEB) return 'e';
+  if (c >= 0xEC && c <= 0xEF) return 'i';
+  if (c == 0xF0) return 'd';
+  if (c == 0xF1) return 'n';
+  if (c >= 0xF2 && c <= 0xF6) return 'o';
+  if (c == 0xF8) return 'o';
+  if (c >= 0xF9 && c <= 0xFC) return 'u';
+  if (c == 0xFD || c == 0xFF) return 'y';
+  if (c >= 0x100 && c <= 0x105) return 'a';
+  if (c >= 0x106 && c <= 0x10D) return 'c';
+  if (c >= 0x10E && c <= 0x111) return 'd';
+  if (c >= 0x112 && c <= 0x11B) return 'e';
+  if (c >= 0x11C && c <= 0x123) return 'g';
+  if (c >= 0x124 && c <= 0x127) return 'h';
+  if (c >= 0x128 && c <= 0x131) return 'i';
+  if (c == 0x138) return 'k';
+  if (c >= 0x139 && c <= 0x142) return 'l';
+  if (c >= 0x143 && c <= 0x14B) return 'n';
+  if (c >= 0x14C && c <= 0x151) return 'o';
+  if (c >= 0x152 && c <= 0x153) return 'o';
+  if (c >= 0x154 && c <= 0x159) return 'r';
+  if (c >= 0x15A && c <= 0x161) return 's';
+  if (c >= 0x162 && c <= 0x167) return 't';
+  if (c >= 0x168 && c <= 0x173) return 'u';
+  if (c >= 0x174 && c <= 0x175) return 'w';
+  if (c >= 0x176 && c <= 0x178) return 'y';
+  if (c >= 0x179 && c <= 0x17E) return 'z';
+  return 0;
+}
+
+static void fold_text(const char *src, char *out, size_t cap) {
+  size_t n = 0;
+  const unsigned char *p = (const unsigned char *)src;
+  while (*p && n + 2 < cap) {
+    unsigned c = utf8_cp(&p);
+    if (c == ' ' || c == '-') {
+      out[n++] = ' ';
+      continue;
+    }
+    char f = fold_cp(c);
+    if (f && (isalnum((unsigned char)f) || f == ' '))
+      out[n++] = f;
+  }
+  out[n] = 0;
+}
+
+/* matchesLibrarySearch(): every word in the query must be in the title or the file, accents and case ignored. */
+static bool name_has_words(const char *a, const char *b, const char *query) {
+  char q[128], fa[512], fb[512];
+  fold_text(query, q, sizeof q);
+  fold_text(a ? a : "", fa, sizeof fa);
+  fold_text(b ? b : "", fb, sizeof fb);
+  char *save = NULL;
+  for (char *word = strtok_r(q, " ", &save); word; word = strtok_r(NULL, " ", &save))
+    if (!strstr(fa, word) && !strstr(fb, word))
+      return false;
+  return true;
 }
 
 static bool in_view(const struct game *g, int v) {
   if (g->hidden)
     return false;
-  if (search[0] && !name_has(g->title, search) && !name_has(g->file, search))
+  if (search[0] && !name_has_words(g->title, g->file, search))
     return false;
   switch (v) {
   case V_ALL: return true;
@@ -3203,6 +3286,7 @@ const struct library_native_game *library_native_at(int i) {
   nativeGame.hasSave = g->hasSave;
   nativeGame.isNew = false; // LibraryAddedDates' NEW window is not stored by this host yet
   nativeGame.support = g->console == C_DS ? 2 : 0; // no DS core in this NRO; GB/GBC/GBA/hacks are readable
+  nativeGame.played = g->played;
   {
     unsigned long long best = 0;
     for (int k = 0; k < gameCount; k++)
@@ -3215,6 +3299,7 @@ const struct library_native_game *library_native_at(int i) {
   nativeGame.serial = g->serial;
   return &nativeGame;
 }
+const char *library_native_data_dir(void) { return dataDir; }
 int library_native_selected(void) { return selected; }
 void library_native_select(int i) {
   if (i >= 0 && i < shownCount) {

@@ -77,7 +77,8 @@ header actions (`SORT`, `SEARCH`, `VIEW`, `ADD`, `REFRESH`, `HELP`), the eight
 TOOLS cards and all 28 SETTINGS screens; backend-less actions keep a clean
 blocked/notice state. The classic-only rules above are superseded by this
 decision. Phase 1 (atlas/caches) and Phase 2A (GAMES + TOOLS) implement it;
-see [`PORT_PLAN_100.md`](PORT_PLAN_100.md) §§2-3.
+Phase 2B/3 add the one-screen media page, Search dialog/strip, SORT selector
+and the offline DocsReader; see [`PORT_PLAN_100.md`](PORT_PLAN_100.md) §§2-4.
 
 ## 2. Android module map
 

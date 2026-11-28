@@ -77,15 +77,19 @@ textures; idle CPU/GPU cost is near zero; TOOLS cursor movement is instant.
 
 ## 3. Phase 2 - classic GAMES visual parity
 
-**Status: Phase 2A landed.** The official surface decision (classic frame +
-one-screen console adaptation) is recorded in
+**Status: Phase 2A + 2B landed.** The official surface decision (classic frame
++ one-screen console adaptation) is recorded in
 [`AUDIT_100.md`](AUDIT_100.md) §1. Implemented in `linux/library_android.c`:
 six header actions including `ADD` with an `ADD GAMES` menu, the 16-row game
 menu (`ADD TO HOME`, `DEFAULT SAVE FOLDER`, `RESET COVER` included), the
 A/B/X/Y `ButtonLegend`, the white last-played row, support badges, 500 ms
-long-press, drag/fling with inertia and the cached TOOLS grid. `X` currently
-shows a clean notice; the media page is Phase 2B. Exact shadow/pill geometry,
-the Search dialog/strip and full blocked-state copy remain open.
+long-press, drag/fling with inertia and the cached TOOLS grid. Phase 2B adds
+the one-screen `LauncherMediaPage` on `X`: cover/fanart backdrop with the
+Android gradient, box art, title window, 3:2 screen, `FactsWindow` (optional
+`media/<rom>/info.json` facts, `LAST PLAYED`, `SAVE`), story with 3000 ms
+auto-scroll and `A PLAY / X LIST / B BACK`; touch legend and synopsis drag are
+live. The Switch has no ScreenScraper fetcher, so the image is the library
+cover and `info.json` is read when the player supplies it.
 
 Reference: `LibraryScreen.kt`, `LibraryRomRow/Tile`, `QuickViewPills`,
 `LibraryNav`, `LibraryHeaderIcon`, `ButtonLegend`, `DaisyBackdrop`,
@@ -111,6 +115,19 @@ Acceptance: a code-derived visual checklist passes at 720p/1080p; every touch
 and D-pad path matches the behaviour spec.
 
 ## 4. Phase 3 - launcher secondary UI and TOOLS
+
+**Status: Phase 3 launcher pieces landed.** `SORT BY` is the Android
+`OptionSelector` (white row, red left marker, divider, `CANCEL`, 480 dp cap,
+`0xE6` scrim). `SEARCH` is the Android dialog (field, `CLEAR`, `DONE`,
+`Swkbd` for typing) plus the live search strip; filtering is name/file, all
+words, case and accent insensitive. `HELP` now opens the `DocsReader`: the real
+`docs/manual/` pages generated into `linux/manual_docs.h` (33 pages, 4
+sections, 2411 blocks), contents, sections, `PREVIOUS`/`NEXT`, back stack,
+Atkinson reading text and drag/fling. Pills now use the exact stripe clipping,
+category shadows and idle/open text colours; `gbaFocusRing` is 4 dp and
+`GbaText` keeps its three pixel-shadow copies. Disabled game-menu rows now
+show a clean notice when tapped. The full game subdialogs and the remaining
+TOOLS backends are still open.
 
 Tasks:
 
