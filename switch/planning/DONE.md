@@ -144,7 +144,8 @@ audited on the host; **it does not** mean tested on hardware.
 - [x] Build: `dist/PokeDaisy-NX-launcher-classic.nro`, 15,125,888 bytes, SHA-256
   `BA51E39C89BD01F65B8146D94ABD546CD1C650DB18A9913A0340351B0EC57AC5`,
   0 undefined symbols. The earlier `F9ED8D72...` build was superseded by the
-  row correction above; commit `70857d4c`.
+  row correction above; commit `70857d4c` for the row, `78ff9ae6` for the
+  full-width Android screenshot layout and `BA51E39C...` artifact.
 - [ ] Hardware validation is pending.
 - [ ] Audit `pause_ui` and the 4C Companion against existing `pd_ui` /
   `GbaPartySlot` / `QuickMenu` assets before 4C.1.
@@ -208,6 +209,7 @@ audited on the host; **it does not** mean tested on hardware.
 
 | Commit | Description |
 |---|---|
+| `78ff9ae6` | Launcher: full-width Android screenshot layout, no Switch rail, SORT/VIEW/ADD/REFRESH/HELP/SETTINGS. |
 | `70857d4c` | Launcher rows: Android path under the title, 54-px list row, 44-px cover. |
 | `6baff8ea` | Launcher correction: reuse `linux/library.c`, remove `launcher_ui.c`, Android header actions, `Swkbd` search, touch drag. |
 | `23263c8d` | Companion 5A: alpha presenter, touch router, safe party swap, unified volume/mute, PARTY INFO/EXP/palette. |
