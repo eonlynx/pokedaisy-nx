@@ -1,9 +1,10 @@
 /*
  * library_android.c - a literal C translation of PokeDaisy's Android library.
  *
- * The composables are: LibraryFrame, LibraryNav, OptionTitleWindow,
- * OptionListWindow, QuickViewPills, LibraryRomRow, LibraryRomTile,
- * CategoryArt, ButtonLegend, DaisyBackdrop, GbaText and GbaTextMetrics.
+ * The composables are: LibraryFrame, LibraryNav, LibraryTools.ToolsPage/
+ * ToolCard, OptionTitleWindow, OptionListWindow, GroupedRows/SettingRow,
+ * QuickViewPills, LibraryRomRow, LibraryRomTile, CategoryArt, ButtonLegend,
+ * DaisyBackdrop, GbaText and GbaTextMetrics.
  * Data/actions come from linux/library.c via library_native_*().
  */
 #include "library_android.h"
@@ -72,14 +73,17 @@ static float dp;
 static int railW;
 static uint32_t *bg;
 static Uint32 bgTick;
+static int bgLook = -1;
 static bool active, dirty;
 static int sel, scroll, focus, headerSel, railSel;
 static bool menuOpen, settingsOpen, toolsOpen, sortOpen, infoOpen, deleteOpen, helpOpen;
-static int menuSel, settingsSel, toolsSel, sortSel, deleteSel, helpSel;
+static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel;
+static int settingsScroll, toolsScroll;
 static char notice[160];
 static Uint32 noticeUntil;
 static int hitHeader[5][4], hitPill[8][4], hitCard[1024][2], hitMenu[1024][2], hitRail[3][4], hitLegend[3][4];
-static int hitHeaderN, hitPillN, hitCardN, hitRailN;
+static int hitSetting[64][2], hitTool[TOOL_DEF_COUNT][4];
+static int hitHeaderN, hitPillN, hitCardN, hitRailN, hitSettingN;
 
 static const Look *look(void) { return library_native_dark() ? &DARK : &LIGHT; }
 static int dpix(float v) { return (int)(v * dp + 0.5f); }
@@ -127,6 +131,52 @@ static void gba_text_w(struct pd_canvas *c, int x, int y, const char *text, int 
 static void gba_text(struct pd_canvas *c, int x, int y, const char *text, int px, int sh, uint32_t color,
                      uint32_t shadow) {
   gba_text_w(c, x, y, text, px, sh, color, shadow, 0, 0);
+}
+
+/* GbaText(maxLines = 2): whole words, the second line cut with "...". */
+static void gba_text_wrap(struct pd_canvas *c, int x, int y, int maxw, int line_h, int px, int sh, const char *text,
+                          uint32_t color, uint32_t shadow, int max_lines) {
+  if (!text || !*text || max_lines < 1)
+    return;
+  char rest[512];
+  snprintf(rest, sizeof rest, "%s", text);
+  char *p = rest;
+  for (int line = 0; line < max_lines && *p; line++) {
+    while (*p == ' ')
+      p++;
+    char out[512] = {0};
+    int used = 0, last_space = -1, last_fit = 0;
+    for (char *q = p; *q; q++) {
+      if (*q == ' ' && q != p) {
+        last_space = used;
+      }
+      out[used++] = *q;
+      out[used] = 0;
+      if (ui_kit_text_width(out, 1, px) > maxw) {
+        if (last_space > 0 && line + 1 < max_lines) {
+          used = last_space;
+          out[used] = 0;
+          p += last_space + 1;
+        } else {
+          p = q; // the rest goes on the next line (the last one is cut below)
+        }
+        last_fit = 1;
+        break;
+      }
+    }
+    if (!last_fit)
+      p += strlen(p);
+    if (line + 1 == max_lines && *p) {
+      size_t n = strlen(out);
+      while (n > 3 && ui_kit_text_width(out, 1, px) > maxw - ui_kit_text_width("...", 1, px)) {
+        out[--n] = 0;
+        if (n && out[n - 1] == ' ')
+          out[--n] = 0;
+      }
+      snprintf(out + n, sizeof out - n, "...");
+    }
+    gba_text(c, x, y + line * line_h, out, px, sh, color, shadow);
+  }
 }
 
 /* ---- pixel corners: PixelShapes.kt, not smooth arcs ---- */
@@ -510,6 +560,7 @@ static void build_background(void) {
 
 /* ---- layout ---- */
 static int header_x, header_y, header_w, header_h, pills_y, pill_h, content_x, content_y, content_w, content_h;
+static int page_y, page_h, setting_row_h, group_h;
 static int legend_h, row_h, cover_sz, list_gap, search_y, search_h;
 static int hitSearch[2][4];
 static void layout(void) {
@@ -531,6 +582,11 @@ static void layout(void) {
   content_y = pills_y + pill_h + 8 * u;
   content_w = header_w;
   content_h = H - content_y - dpix(16);
+  // The SETTINGS and TOOLS pages have no pills: their list starts under the title.
+  page_y = header_y + header_h + 8 * u;
+  page_h = H - page_y - dpix(16);
+  setting_row_h = main_px + 10 * u;
+  group_h = main_px + 10 * u;
   legend_h = main_px + 6 * u;
   cover_sz = dpix(56);
   list_gap = 4 * u;
@@ -893,31 +949,213 @@ static void draw_menu(struct pd_canvas *c) {
              i == 4 ? look()->value_shadow : look()->label_shadow);
   }
 }
-static void draw_settings(struct pd_canvas *c) {
-  int rows = 2 + (library_native_hidden_count() > 0 ? 1 : 0);
-  int w = 320 * u, h = main_px + 12 * u + rows * (small_px + 8 * u) + 12 * u;
-  overlay_window(c, w, h, "SETTINGS");
-  int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
-  const char *labels[3] = {"DARK MODE", "HIDDEN GAMES", "SHOW HIDDEN"};
-  for (int i = 0; i < rows; i++) {
-    int ry = y + i * (small_px + 8 * u);
-    if (i == settingsSel)
-      pixel_round_fill(c, x + 2 * u, ry, w - 4 * u, small_px + 6 * u, 2 * u, look()->row_selected, 255);
-    gba_text(c, x + 8 * u, ry + 3 * u, labels[i], small_px, small_sh, look()->label, look()->label_shadow);
-    if (i == 0)
-      gba_text(c, x + w - 8 * u - ui_kit_text_width(library_native_dark() ? "ON" : "OFF", 1, small_px), ry + 3 * u,
-               library_native_dark() ? "ON" : "OFF", small_px, small_sh, look()->value, look()->value_shadow);
+static void draw_page_title(struct pd_canvas *c, const char *title) {
+  option_title_window(c, header_x, header_y, header_w, header_h, title);
+  hitHeaderN = 0;
+  memset(hitSearch, 0, sizeof hitSearch);
+}
+
+static bool setting_focusable(int row);
+static bool setting_opens_page(int row);
+static int settings_total_height(void);
+static int settings_row_y(int wanted) {
+  int count = library_native_setting_count(), y = 8 * u;
+  const char *last = "";
+  for (int i = 0; i < count; i++) {
+    if (i == count - 2 && !library_native_hidden_count())
+      continue;
+    const char *g = library_native_setting_group(i);
+    if (strcmp(last, g)) {
+      y += group_h;
+      last = g;
+    }
+    if (i == wanted)
+      return y;
+    y += setting_row_h;
   }
+  return -1;
+}
+static void draw_settings(struct pd_canvas *c) {
+  const Look *p = look();
+  int count = library_native_setting_count();
+  if (count < 2)
+    return;
+  int total = settings_total_height();
+  int maxScroll = maxi(0, total - page_h + 8 * u);
+  if (settingsSel < 0 || settingsSel >= count || !setting_focusable(settingsSel)) {
+    settingsSel = 0;
+    while (settingsSel < count - 1 && !setting_focusable(settingsSel))
+      settingsSel++;
+  }
+  int cursorY = settings_row_y(settingsSel);
+  if (cursorY >= 0) {
+    if (cursorY - 4 * u < settingsScroll)
+      settingsScroll = cursorY - 4 * u;
+    if (cursorY + setting_row_h + 4 * u > settingsScroll + page_h)
+      settingsScroll = cursorY + setting_row_h + 4 * u - page_h;
+  }
+  if (settingsScroll < 0)
+    settingsScroll = 0;
+  if (settingsScroll > maxScroll)
+    settingsScroll = maxScroll;
+
+  option_list_window(c, content_x, page_y, content_w, page_h, p->list_fill);
+  pd_clip(c, content_x + 4 * u, page_y + 4 * u, content_w - 8 * u, page_h - 8 * u);
+  int x = content_x + 10 * u, rw = content_w - 20 * u;
+  int y = page_y + 6 * u - settingsScroll;
+  const char *last = "";
+  hitSettingN = 0;
+  for (int i = 0; i < count; i++) {
+    if (i == count - 2 && !library_native_hidden_count())
+      continue;
+    const char *g = library_native_setting_group(i);
+    if (strcmp(last, g)) {
+      gba_text(c, x + 2 * u, y + 3 * u, g, main_px, main_sh, p->value, p->value_shadow);
+      y += group_h;
+      last = g;
+    }
+    char label[64], value[64];
+    library_native_setting_row(i, label, sizeof label, value, sizeof value);
+    bool lit = focus == 4 && i == settingsSel;
+    bool can = library_native_setting_steppable(i);
+    if (lit)
+      pixel_round_fill(c, x, y, rw, setting_row_h - 2 * u, 2 * u, p->row_selected, 255);
+    int ty = y + (setting_row_h - 2 * u - main_px) / 2;
+    gba_text(c, x + 8 * u, ty, label, main_px, main_sh, can ? p->label : p->muted,
+             can ? p->label_shadow : p->muted_shadow);
+    int cw = setting_opens_page(i) ? 8 * u : 0;
+    gba_text_w(c, x + rw - 10 * u - cw, ty, value, main_px, main_sh, can ? p->value : p->muted,
+               can ? p->value_shadow : p->muted_shadow, 2, rw / 2);
+    if (cw)
+      pd_triangle(c, x + rw - 10 * u, ty + main_px / 4, main_px / 2, PD_RIGHT, p->value);
+    hitSetting[hitSettingN][0] = i;
+    hitSetting[hitSettingN][1] = y;
+    hitSettingN++;
+    y += setting_row_h;
+  }
+  pd_unclip(c);
+}
+
+/* TOOLS: ToolsPage's cards (TOOL_CARD_MIN = 300.dp, 8 GBA-pixel gaps), as many
+ * columns as fit, every card as tall as the tallest, a generated ToolIcon each. */
+static int tools_cols(void) {
+  int gap = 8 * u;
+  int cols = (content_w + gap) / (dpix(300) + gap);
+  if (cols < 1)
+    cols = 1;
+  if (cols > TOOL_DEF_COUNT)
+    cols = TOOL_DEF_COUNT;
+  return cols;
+}
+static int tools_card_h(void) {
+  int pad = 6 * u, icon = 36 * u;
+  int text_h = main_px + 2 * u + small_px * 2;
+  return pad * 2 + maxi(icon, text_h);
+}
+static void tools_card_rect(int i, int cols, int *x, int *y, int *w, int *h) {
+  int gap = 8 * u;
+  int cw = (content_w - (cols - 1) * gap) / cols;
+  int ch = tools_card_h();
+  int first = toolsScroll;
+  *x = content_x + (i % cols) * (cw + gap);
+  *y = page_y + (i / cols) * (ch + gap) - first;
+  *w = cw;
+  *h = ch;
 }
 static void draw_tools(struct pd_canvas *c) {
-  int w = 320 * u, h = main_px + 12 * u + (small_px + 8 * u) + 12 * u;
-  overlay_window(c, w, h, "TOOLS");
-  int x = (W - w) / 2, y = (H - h) / 2 + main_px + 12 * u;
-  pixel_round_fill(c, x + 2 * u, y, w - 4 * u, small_px + 6 * u, 2 * u, look()->row_selected, 255);
-  gba_text(c, x + 8 * u, y + 3 * u, "ADD GAMES", small_px, small_sh, look()->label, look()->label_shadow);
-  gba_text(c, x + w - 8 * u - ui_kit_text_width("SD/roms", 1, small_px), y + 3 * u, "SD/roms", small_px, small_sh,
-           look()->value, look()->value_shadow);
+  const Look *p = look();
+  int cols = tools_cols(), gap = 8 * u, cards = TOOL_DEF_COUNT;
+  int rows = (cards + cols - 1) / cols;
+  int total = rows * (tools_card_h() + gap) - gap + 8 * u;
+  int maxScroll = maxi(0, total - page_h + 8 * u);
+  if (toolSel < 0 || toolSel >= cards)
+    toolSel = 0;
+  if (toolsScroll < 0)
+    toolsScroll = 0;
+  if (toolsScroll > maxScroll)
+    toolsScroll = maxScroll;
+  int ch = tools_card_h();
+  int cy = (toolSel / cols) * (ch + gap) + 8 * u;
+  if (cy < toolsScroll)
+    toolsScroll = cy;
+  if (cy + ch + 8 * u > toolsScroll + page_h)
+    toolsScroll = cy + ch + 8 * u - page_h;
+  if (toolsScroll < 0)
+    toolsScroll = 0;
+
+  pd_clip(c, content_x, page_y + 4 * u, content_w, page_h - 8 * u);
+  for (int i = 0; i < cards; i++) {
+    int x, y, w, h;
+    tools_card_rect(i, cols, &x, &y, &w, &h);
+    if (y + h < page_y || y > page_y + page_h)
+      continue;
+    bool lit = focus == 5 && i == toolSel;
+    int pad = 6 * u, icon = 36 * u;
+    layered_box(c, x, y, w, h, 3 * u, p->title_layers, p->title_widths, 2, lit ? p->row_selected : p->title_fill);
+    if (lit)
+      focus_ring(c, x, y, w, h, 3 * u);
+    const struct pd_tool_def *t = &TOOL_DEFS[i];
+    draw_tool_icon(c, t->rows, t->keys, t->colors, x + pad + icon / 2, y + pad + icon / 2, icon);
+    int tx = x + pad + icon + 6 * u;
+    int tw = w - pad * 2 - icon - 6 * u;
+    gba_text_w(c, tx, y + pad, t->label, main_px, main_sh, p->label, p->label_shadow, 0, tw);
+    gba_text_wrap(c, tx, y + pad + main_px + 2 * u, tw, small_px + 2 * u, small_px, small_sh, t->blurb, p->muted,
+                  p->muted_shadow, 2);
+    hitTool[i][0] = x;
+    hitTool[i][1] = y;
+    hitTool[i][2] = w;
+    hitTool[i][3] = h;
+  }
+  pd_unclip(c);
 }
+
+/* SETTINGS' rows: the app's plus the host's (library_native_setting_*), in the
+ * app's grouped list: group titles, one white cursor row, values at the right. */
+static bool setting_focusable(int row) {
+  int count = library_native_setting_count();
+  if (row < 0 || row >= count)
+    return false;
+  if (row == count - 1) // VERSION: shown in the footer, nothing to change
+    return false;
+  if (row == count - 2) // HIDDEN GAMES: only when there is something to restore
+    return library_native_hidden_count() > 0;
+  return library_native_setting_steppable(row);
+}
+static int settings_first(void) {
+  int count = library_native_setting_count();
+  for (int i = 0; i < count; i++)
+    if (setting_focusable(i))
+      return i;
+  return 0;
+}
+static int settings_move(int from, int dir) {
+  int count = library_native_setting_count();
+  for (int i = from + dir; i >= 0 && i < count; i += dir)
+    if (setting_focusable(i))
+      return i;
+  return from;
+}
+static bool setting_opens_page(int row) {
+  char label[64], value[64];
+  library_native_setting_row(row, label, sizeof label, value, sizeof value);
+  return !strcmp(label, "SAVES FOLDER") || !strcmp(label, "KEYBOARD") || !strcmp(label, "HOTKEYS");
+}
+static int settings_total_height(void) {
+  int count = library_native_setting_count(), total = 8 * u;
+  const char *last = "";
+  for (int i = 0; i < count; i++) {
+    if (i == count - 2 && !library_native_hidden_count())
+      continue;
+    const char *g = library_native_setting_group(i);
+    if (strcmp(last, g)) {
+      total += group_h;
+      last = g;
+    }
+    total += setting_row_h;
+  }
+  return total;
+}
+
 static void draw_sort(struct pd_canvas *c) {
   int w = 260 * u, h = main_px + 12 * u + 2 * (small_px + 8 * u) + 12 * u;
   overlay_window(c, w, h, "SORT");
@@ -967,45 +1205,59 @@ static void draw_info(struct pd_canvas *c) {
 static void draw_frame(struct pd_canvas *c) {
   const Look *p = look();
   layout();
-  if (!bg)
+  if (!bg || bgLook != library_native_look_serial()) {
+    free(bg);
+    bg = NULL;
     build_background();
+    bgLook = library_native_look_serial();
+  }
   if (bg)
     memcpy(c->px, bg, (size_t)W * H * 4);
   draw_rail(c);
-  draw_header(c);
-  draw_search(c);
-  draw_pills(c);
-  int n = library_native_count();
-  sel = library_native_selected();
-  if (sel >= n) sel = n ? n - 1 : 0;
-  if (sel < 0) sel = 0;
-  int cols = library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1;
-  int rowpix = library_native_grid() ? (content_w / cols) + 3 * u + small_px + 18 * u + list_gap : row_h + list_gap;
-  int visible = content_h / (rowpix ? rowpix : 1);
-  if (visible < 1) visible = 1;
-  if (n) {
-    int row = sel / cols;
-    if (row < scroll) scroll = row;
-    if (row >= scroll + visible) scroll = row - visible + 1;
+  if (settingsOpen) {
+    draw_page_title(c, "SETTINGS");
+    draw_settings(c);
+    hitPillN = hitCardN = 0;
+    memset(hitLegend, 0, sizeof hitLegend);
+  } else if (toolsOpen) {
+    draw_page_title(c, "TOOLS");
+    draw_tools(c);
+    hitPillN = hitCardN = 0;
+    memset(hitLegend, 0, sizeof hitLegend);
+  } else {
+    draw_header(c);
+    draw_search(c);
+    draw_pills(c);
+    int n = library_native_count();
+    sel = library_native_selected();
+    if (sel >= n) sel = n ? n - 1 : 0;
+    if (sel < 0) sel = 0;
+    int cols = library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1;
+    int rowpix = library_native_grid() ? (content_w / cols) + 3 * u + small_px + 18 * u + list_gap : row_h + list_gap;
+    int visible = content_h / (rowpix ? rowpix : 1);
+    if (visible < 1) visible = 1;
+    if (n) {
+      int row = sel / cols;
+      if (row < scroll) scroll = row;
+      if (row >= scroll + visible) scroll = row - visible + 1;
+    }
+    if (scroll < 0) scroll = 0;
+    hitCardN = 0;
+    for (int i = scroll * cols; i < n; i++) {
+      int x, y, w, h;
+      card_rect(i, &x, &y, &w, &h);
+      if (y >= content_y + content_h)
+        break;
+      if (library_native_grid())
+        draw_grid_card(c, i, x, y, w, h);
+      else
+        draw_list_card(c, i, x, y, w, h);
+      hitCardN++;
+    }
+    draw_legend(c);
   }
-  if (scroll < 0) scroll = 0;
-  hitCardN = 0;
-  for (int i = scroll * cols; i < n; i++) {
-    int x, y, w, h;
-    card_rect(i, &x, &y, &w, &h);
-    if (y >= content_y + content_h)
-      break;
-    if (library_native_grid())
-      draw_grid_card(c, i, x, y, w, h);
-    else
-      draw_list_card(c, i, x, y, w, h);
-    hitCardN++;
-  }
-  draw_legend(c);
   draw_notice(c);
   if (menuOpen) draw_menu(c);
-  if (settingsOpen) draw_settings(c);
-  if (toolsOpen) draw_tools(c);
   if (sortOpen) draw_sort(c);
   if (deleteOpen) draw_delete(c);
   if (helpOpen) draw_help(c);
@@ -1109,23 +1361,47 @@ void library_android_keys(unsigned down) {
     return;
   }
   if (toolsOpen) {
-    if (down & (LIB_A | LIB_B)) {
-      if (down & LIB_A) say("Put games in sdmc:/switch/pokedaisy/roms");
+    focus = 5;
+    int cols = tools_cols();
+    if (down & LIB_B) {
       toolsOpen = false;
-      dirty = true;
+      railSel = 0;
+      focus = 3;
+    } else if (down & LIB_LEFT) {
+      if (toolSel > 0) toolSel--;
+    } else if (down & LIB_RIGHT) {
+      if (toolSel + 1 < TOOL_DEF_COUNT) toolSel++;
+    } else if (down & LIB_UP) {
+      if (toolSel - cols >= 0) toolSel -= cols;
+      else { focus = 3; railSel = 1; }
+    } else if (down & LIB_DOWN) {
+      if (toolSel + cols < TOOL_DEF_COUNT) toolSel += cols;
+    } else if (down & LIB_A) {
+      library_native_tool_run(toolSel);
     }
+    dirty = true;
     return;
   }
   if (settingsOpen) {
-    int rows = 2 + (library_native_hidden_count() > 0 ? 1 : 0);
-    if (down & LIB_B) { settingsOpen = false; dirty = true; }
-    else if (down & LIB_UP) { settingsSel = (settingsSel + rows - 1) % rows; dirty = true; }
-    else if (down & LIB_DOWN) { settingsSel = (settingsSel + 1) % rows; dirty = true; }
-    else if (down & LIB_A) {
-      if (settingsSel == 0) library_native_toggle_dark();
-      else if (settingsSel == 1 && library_native_hidden_count()) library_native_show_hidden();
-      dirty = true;
+    focus = 4;
+    if (down & LIB_B) {
+      settingsOpen = false;
+      railSel = 0;
+      focus = 3;
+    } else if (down & LIB_UP) {
+      int first = settings_first();
+      if (settingsSel == first) { focus = 3; railSel = 2; }
+      else settingsSel = settings_move(settingsSel, -1);
+    } else if (down & LIB_DOWN) {
+      settingsSel = settings_move(settingsSel, 1);
+    } else if (down & LIB_LEFT) {
+      if (library_native_setting_steppable(settingsSel)) library_native_setting_step(settingsSel, -1);
+    } else if (down & LIB_RIGHT) {
+      if (library_native_setting_steppable(settingsSel)) library_native_setting_step(settingsSel, 1);
+    } else if (down & LIB_A) {
+      if (library_native_setting_steppable(settingsSel)) library_native_setting_step(settingsSel, 1);
     }
+    dirty = true;
     return;
   }
   if (menuOpen) {
@@ -1136,7 +1412,15 @@ void library_android_keys(unsigned down) {
     else if (down & LIB_A) menu_action();
     return;
   }
-  if (down & LIB_Y) { settingsOpen = true; settingsSel = 0; dirty = true; return; }
+  if (down & LIB_Y) {
+    settingsOpen = true;
+    toolsOpen = false;
+    railSel = 2;
+    focus = 4;
+    settingsSel = settings_first();
+    dirty = true;
+    return;
+  }
   if (focus == 2) {
     if (down & LIB_LEFT) { if (headerSel) headerSel--; else { focus = 3; railSel = 0; } }
     if (down & LIB_RIGHT && headerSel < 4) headerSel++;
@@ -1149,12 +1433,23 @@ void library_android_keys(unsigned down) {
   if (focus == 3) {
     if (down & LIB_UP) { railSel = (railSel + 2) % 3; dirty = true; }
     else if (down & LIB_DOWN) { railSel = (railSel + 1) % 3; dirty = true; }
-    else if (down & LIB_RIGHT) { focus = 2; dirty = true; }
-    else if (down & LIB_B) { focus = 0; dirty = true; }
+    else if (down & LIB_RIGHT) { focus = settingsOpen ? 4 : toolsOpen ? 5 : 2; dirty = true; }
+    else if (down & LIB_B) { settingsOpen = toolsOpen = false; focus = 0; dirty = true; }
     else if (down & LIB_A) {
       if (railSel == 0) { settingsOpen = false; toolsOpen = false; focus = 0; }
-      else if (railSel == 1) { toolsOpen = true; settingsOpen = false; }
-      else { settingsOpen = true; toolsOpen = false; settingsSel = 0; }
+      else if (railSel == 1) {
+        toolsOpen = true;
+        settingsOpen = false;
+        focus = 5;
+        toolSel = 0;
+        toolsScroll = 0;
+      } else {
+        settingsOpen = true;
+        toolsOpen = false;
+        focus = 4;
+        settingsSel = settings_first();
+        settingsScroll = 0;
+      }
       dirty = true;
     }
     return;
@@ -1186,7 +1481,20 @@ static int in_rect(int x, int y, const int r[4]) {
 void library_android_pointer(int x, int y, bool click, int wheel) {
   if (!active)
     return;
-  if (wheel) { scroll -= wheel; if (scroll < 0) scroll = 0; dirty = true; return; }
+  if (wheel) {
+    if (settingsOpen) {
+      settingsScroll -= wheel * setting_row_h;
+      if (settingsScroll < 0) settingsScroll = 0;
+    } else if (toolsOpen) {
+      toolsScroll -= wheel * (tools_card_h() + 8 * u);
+      if (toolsScroll < 0) toolsScroll = 0;
+    } else {
+      scroll -= wheel;
+      if (scroll < 0) scroll = 0;
+    }
+    dirty = true;
+    return;
+  }
   if (!click)
     return;
   if (helpOpen || infoOpen) { helpOpen = infoOpen = false; dirty = true; return; }
@@ -1219,20 +1527,51 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     sortOpen = false;
     return;
   }
-  if (toolsOpen) { toolsOpen = false; say("Put games in sdmc:/switch/pokedaisy/roms"); return; }
-  if (settingsOpen) {
-    int rows = 2 + (library_native_hidden_count() > 0 ? 1 : 0);
-    int w = 320 * u, h = main_px + 12 * u + rows * (small_px + 8 * u) + 12 * u;
-    int bx = (W - w) / 2, by = (H - h) / 2 + main_px + 12 * u;
-    for (int i = 0; i < rows; i++)
-      if (y >= by + i * (small_px + 8 * u) && y < by + (i + 1) * (small_px + 8 * u)) {
-        settingsSel = i;
-        if (i == 0) library_native_toggle_dark();
-        else if (i == 1 && library_native_hidden_count()) library_native_show_hidden();
+  // The rail stays live on the TOOLS and SETTINGS pages; a tap outside their content does nothing.
+  for (int i = 0; i < hitRailN; i++)
+    if (in_rect(x, y, hitRail[i])) {
+      railSel = i;
+      if (i == 0) {
+        settingsOpen = toolsOpen = false;
+        focus = 0;
+      } else if (i == 1) {
+        toolsOpen = true;
+        settingsOpen = false;
+        focus = 5;
+        toolSel = 0;
+        toolsScroll = 0;
+      } else {
+        settingsOpen = true;
+        toolsOpen = false;
+        focus = 4;
+        settingsSel = settings_first();
+        settingsScroll = 0;
+      }
+      dirty = true;
+      return;
+    }
+  if (toolsOpen) {
+    for (int i = 0; i < TOOL_DEF_COUNT; i++)
+      if (in_rect(x, y, hitTool[i])) {
+        toolSel = i;
+        focus = 5;
+        library_native_tool_run(i);
         dirty = true;
         return;
       }
-    settingsOpen = false;
+    return;
+  }
+  if (settingsOpen) {
+    for (int k = 0; k < hitSettingN; k++)
+      if (y >= hitSetting[k][1] && y < hitSetting[k][1] + setting_row_h) {
+        int row = hitSetting[k][0];
+        settingsSel = row;
+        focus = 4;
+        if (library_native_setting_steppable(row))
+          library_native_setting_step(row, 1);
+        dirty = true;
+        return;
+      }
     return;
   }
   if (menuOpen) {
@@ -1246,16 +1585,6 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     menuOpen = false;
     return;
   }
-  for (int i = 0; i < hitRailN; i++)
-    if (in_rect(x, y, hitRail[i])) {
-      railSel = i;
-      focus = 0;
-      if (i == 0) { settingsOpen = false; toolsOpen = false; }
-      else if (i == 1) { toolsOpen = true; settingsOpen = false; }
-      else { settingsOpen = true; toolsOpen = false; settingsSel = 0; }
-      dirty = true;
-      return;
-    }
   for (int i = 0; i < hitHeaderN; i++)
     if (in_rect(x, y, hitHeader[i])) { focus = 2; headerSel = i; header_action(i); return; }
   if (library_native_search()[0])
@@ -1280,7 +1609,16 @@ void library_android_pointer(int x, int y, bool click, int wheel) {
     if (in_rect(x, y, hitLegend[i])) {
       if (i == 0 && library_native_count()) { library_native_play(sel); return; }
       if (i == 1) { menuOpen = true; menuSel = 0; dirty = true; return; }
-      if (i == 2) { settingsOpen = true; settingsSel = 0; dirty = true; return; }
+      if (i == 2) {
+        settingsOpen = true;
+        toolsOpen = false;
+        railSel = 2;
+        focus = 4;
+        settingsSel = settings_first();
+        settingsScroll = 0;
+        dirty = true;
+        return;
+      }
     }
   int count = library_native_count();
   for (int i = scroll * (library_native_grid() ? maxi(1, (content_w + list_gap) / (dpix(150) + list_gap)) : 1); i < count; i++) {
@@ -1306,6 +1644,18 @@ void library_android_drag(int dx, int dy) {
   if (!active || !dy)
     return;
   layout();
+  if (settingsOpen) {
+    settingsScroll -= dy;
+    if (settingsScroll < 0) settingsScroll = 0;
+    dirty = true;
+    return;
+  }
+  if (toolsOpen) {
+    toolsScroll -= dy;
+    if (toolsScroll < 0) toolsScroll = 0;
+    dirty = true;
+    return;
+  }
   int step = library_native_grid() ? (content_w / maxi(1, (content_w + list_gap) / (dpix(150) + list_gap))) + 3 * u + small_px + 18 * u + list_gap : row_h + list_gap;
   if (step <= 0) return;
   scroll -= dy / step;

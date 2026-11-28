@@ -118,6 +118,8 @@ void library_native_sort_next(void);
 void library_native_set_sort(int s);
 bool library_native_dark(void);
 void library_native_toggle_dark(void);
+/* Changes when the launcher's palette changes (theme or dark mode): rebuild DaisyBackdrop. */
+int library_native_look_serial(void);
 void library_native_settings_open(void);
 void library_native_refresh(void);
 void library_native_toggle_favorite(int i);
@@ -133,5 +135,15 @@ int library_native_hidden_count(void);
 void library_native_show_hidden(void);
 const char *library_native_notice(void);
 unsigned library_native_notice_until(void);
+
+/* ---- SETTINGS rows (the app's own and the host's), for a host-drawn page ---- */
+int library_native_setting_count(void);
+const char *library_native_setting_group(int row);
+void library_native_setting_row(int row, char *label, int label_len, char *value, int value_len);
+/* A row whose A / LEFT / RIGHT does something (CONTROLLER and VERSION only show a value). */
+bool library_native_setting_steppable(int row);
+void library_native_setting_step(int row, int dir);
+/* A TOOLS card's action (index in LibraryActivity's tools list); false while it has no Switch backend. */
+bool library_native_tool_run(int index);
 
 #endif

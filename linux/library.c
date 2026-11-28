@@ -3230,6 +3230,7 @@ void library_native_set_sort(int s) {
   }
 }
 bool library_native_dark(void) { return settings.darkMode; }
+int library_native_look_serial(void) { return settings.theme * 2 + (settings.darkMode ? 1 : 0); }
 void library_native_toggle_dark(void) {
   settings.darkMode = !settings.darkMode;
   look_save();
@@ -3387,4 +3388,29 @@ void library_native_show_hidden(void) {
 }
 const char *library_native_notice(void) { return notice; }
 unsigned library_native_notice_until(void) { return noticeUntil; }
+int library_native_setting_count(void) { return settings_rows(); }
+const char *library_native_setting_group(int row) { return setting_group(row); }
+void library_native_setting_row(int row, char *label, int label_len, char *value, int value_len) {
+  setting_label(row, label, label_len, value, value_len);
+}
+bool library_native_setting_steppable(int row) {
+  if (row < 0 || row >= settings_rows())
+    return false;
+  if (row == settings_rows() - 1) // VERSION: no updater on this host
+    return false;
+  if (row == SET_OWN + host_rows() + 1) // HIDDEN GAMES: only with something to restore
+    return library_native_hidden_count() > 0;
+  if (row >= SET_OWN && row - SET_OWN < host_rows() && !strcmp(host->label(row - SET_OWN), "CONTROLLER"))
+    return false; // shows the pad; nothing to change
+  return true;
+}
+void library_native_setting_step(int row, int dir) { setting_step(row, dir); }
+
+/* The TOOLS cards: each opens its Android page when that page has a Switch backend
+ * (PATCH, LINK, EDIT, TRADE, PALPARK, TRANSFER, COLLECTION, SPRITES, in the app's
+ * order). None is ported yet, so the view keeps the cards but no card acts. */
+bool library_native_tool_run(int index) {
+  (void)index;
+  return false;
+}
 
