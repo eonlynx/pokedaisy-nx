@@ -140,6 +140,24 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
 - [ ] Full MOVE_ADVICE/battle HUD panels, status-bar OFF/GAME/COMPANION,
   performance overlay and touch-controls preset/editor; hardware validation.
 
+## Companion - Phase 6B (native tabs, zero 320x240 rescale)
+
+- [x] `companion_tabs.c` draws ITEMS, DEX, MAP, GUIDE, BATTLE, BOXES, CARD,
+  STATES and NUZLOCKE natively with `ui_kit` at the window's resolution.
+- [x] ITEMS: pockets, item list/counts, description and USE/GIVE buttons.
+- [x] DEX: ALL/SEEN/CAUGHT filters, species list and type/status detail.
+- [x] MAP: place, native map panel/cursor, PLACES/FLY/TAKE OFF.
+- [x] GUIDE: native page/section/entry text (Atkinson reading font).
+- [x] BATTLE: battler cards, HP, types and moves; INFO/SUGGESTIONS buttons.
+- [x] BOXES, CARD, STATES (10 slots/thumbs) and NUZLOCKE native views.
+- [x] Status Bar selector OFF/GAME/COMPANION and FPS/frame overlay.
+- [x] Build: `dist/PokeDaisy-NX-android-classic-6.nro`, 15,744,384 bytes,
+  SHA-256 `B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE`,
+  0 undefined symbols. Protected NROs untouched (`classic-5` stays `B720A43E...`).
+- [ ] Full evolution/area/move dex detail, native map art/places, GUIDE
+  scrolling, battle effectivity/suggestions, USE/GIVE field bridge, NUZ edit
+  popups and hardware validation.
+
 ## Port foundation
 
 - [x] Single NRO with the mGBA libretro core linked statically

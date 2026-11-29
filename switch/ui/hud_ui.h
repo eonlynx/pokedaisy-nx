@@ -13,5 +13,9 @@ void hud_ui_present(SDL_Renderer *renderer, int width, int height, SDL_Rect fram
 bool hud_ui_pointer(int x, int y, bool click);
 /* Virtual D-pad/A/B bits in RETRO_DEVICE_ID_JOYPAD order, while a touch is held. */
 unsigned hud_ui_virtual_keys(void);
+/* OFF / GAME / COMPANION status bar, shared with Companion SETTINGS. */
+int hud_ui_status_mode(void);
+const char *hud_ui_status_name(void);
+void hud_ui_status_next(void);
 
 #endif

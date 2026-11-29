@@ -230,6 +230,16 @@ bar (game/place/money/clock and the Switch battery). The touch pad overlays a
 D-pad/A/B and injects those keys into the core input. The full Android
 MOVE_ADVICE/battle panels and the touch-controls editor remain open.
 
+**Phase 6B status:** the remaining Companion tabs no longer use the
+320x240 `pd_ui` canvas. `companion_tabs.c` draws ITEMS, DEX, MAP, GUIDE,
+BATTLE, BOXES, CARD, STATES and NUZLOCKE natively through `ui_kit` at the
+window's resolution, using `pd_snapshot`/`pd_ui`/`pd_guide`/`pd_card` data.
+ITEMS shows pockets/list/description and USE/GIVE buttons; DEX filters/list/
+types; MAP place/cursor/PLACES/FLY/TAKE OFF; GUIDE entry pages; BATTLE cards/
+moves; BOXES/CARD/STATES/NUZLOCKE their save data. Status Bar now cycles
+OFF/GAME/COMPANION and the performance overlay reads `showPerf`. Actions whose
+field/engine bridge is not linked yet show a clean notice.
+
 - QuickMenu RING/GRID, 15 actions, blocked reasons, fly/repel/heal submenus,
   open/close animation, L3 hotkey, touch.
 - HUD: 8 parts, 4 layouts, 4 looks, 3 sizes, status bar, performance overlay,

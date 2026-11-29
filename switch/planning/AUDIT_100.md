@@ -80,7 +80,8 @@ decision. Phase 1 (atlas/caches) and Phase 2A (GAMES + TOOLS) implement it;
 Phase 2B/3 add the one-screen media page, Search dialog/strip, SORT selector
 and the offline DocsReader; see [`PORT_PLAN_100.md`](PORT_PLAN_100.md) §§2-4.
 Phase 5/6 add the Companion shell and the native Quick Menu/HUD/status bar
-(§§6-7).
+(§§6-7); Phase 6B removes the 320x240 tab canvas in favour of native
+`ui_kit` tab bodies.
 
 ## 2. Android module map
 

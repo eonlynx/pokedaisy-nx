@@ -27,6 +27,9 @@ static int popup;      // 0 none, else HUD_* target / 100 summary
 static int selected_slot = -1;
 static uint32_t popupSerial;
 static bool nativeOn;
+static int statusMode = 1; // 0 OFF, 1 GAME, 2 COMPANION
+static Uint32 lastPresent;
+static float fpsShown;
 
 static bool dark(void) {
   const struct pd_settings *s = pd_core_settings();
@@ -247,6 +250,11 @@ bool hud_ui_available(void) {
   const struct pd_snapshot *q = pd_core_snapshot();
   return s && s->hud && q && q->valid;
 }
+int hud_ui_status_mode(void) { return statusMode; }
+const char *hud_ui_status_name(void) {
+  return statusMode == 0 ? "OFF" : statusMode == 2 ? "COMPANION" : "GAME";
+}
+void hud_ui_status_next(void) { statusMode = (statusMode + 1) % 3; }
 
 void hud_ui_present(SDL_Renderer *renderer, int width, int height, SDL_Rect frame) {
   if (!renderer || width <= 0 || height <= 0)
@@ -267,8 +275,20 @@ void hud_ui_present(SDL_Renderer *renderer, int width, int height, SDL_Rect fram
   const int u = ui_kit_scale();
   hitN = 0;
   int x0 = frame.x, y0 = frame.y, ww = frame.w, hh = frame.h;
-  int statusH = 20 * u;
-  draw_status(sf, width, x0 + 8 * u, y0 + 6 * u, ww - 16 * u, q, g);
+  int statusH = statusMode != 0 ? 20 * u : 0;
+  if (statusMode != 0)
+    draw_status(sf, width, x0 + 8 * u, y0 + 6 * u, ww - 16 * u, q, g);
+  if (s->showPerf) {
+    Uint32 now = SDL_GetTicks();
+    if (lastPresent && now > lastPresent) {
+      float inst = 1000.0f / (float)(now - lastPresent);
+      fpsShown = fpsShown ? fpsShown * 0.9f + inst * 0.1f : inst;
+    }
+    lastPresent = now;
+    char perf[64];
+    snprintf(perf, sizeof perf, "FPS %.0f   FRAME %.1fms", fpsShown, fpsShown > 0 ? 1000.0f / fpsShown : 0.0f);
+    ui_surface_text(sf, x0 + ww - 12 * u, y0 + 8 * u, perf, 0, 7 * u, accent_color(), 0, 2);
+  }
   int top = y0 + statusH + 10 * u;
   int layout = s->hudLayout;
   int pw = mini(150 * u, ww / 3), ph = mini(120 * u, hh / 2);

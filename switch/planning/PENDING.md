@@ -16,7 +16,7 @@ Open spikes and unanswered questions are tracked in
 
 Sizes: **S** / **M** / **L** / **XL**.
 
-## 100% parity plan (current block: Phase 6 Quick Menu/HUD landed)
+## 100% parity plan (current block: Phase 6B native Companion tabs landed)
 
 The exhaustive audit is in [AUDIT_100.md](AUDIT_100.md),
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
@@ -29,10 +29,10 @@ pre-rendered TOOLS cards), Phase 2A (full header with ADD, ADD GAMES,
 fling), Phase 2B (one-screen media page on X) and the Phase 3 launcher pieces
 (SORT BY selector, Search dialog/strip with live accent-insensitive filtering,
 offline DocsReader, exact pills/focus, blocked notices) are built in
-`dist/PokeDaisy-NX-android-classic-5.nro` (SHA-256
-`B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E`).
-Phase 6 adds the native RING/GRID Quick Menu with the 15 actions, the
-window-resolution HUD/status bar and the basic touch pad.
+`dist/PokeDaisy-NX-android-classic-6.nro` (SHA-256
+`B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE`).
+Phase 6B draws all remaining Companion tabs natively (no 320x240 canvas) and
+adds the status-bar selector/performance overlay.
 
 Order:
 
@@ -48,9 +48,9 @@ Order:
 4. **P1 full SETTINGS - Phase 4 landed**: all 28 screens/rows, HOME search and
    group tabs, footer, real FOLDERS/BACKUPS/HIDDEN/COVER data and DocsReader.
    Open: wiring the remaining row actions/backends.
-5. **P1 Companion - Phase 5 landed**: Android shell, dynamic tab bar/MORE,
-   all 10 tabs and 15 settings pages. Open: item action bridge, popups,
-   achievements backend and hardware validation.
+5. **P1 Companion - Phase 5/6B landed**: Android shell, dynamic tab bar/MORE,
+   all 10 tabs, 15 settings pages and native tab bodies. Open: item/field
+   bridges, full dex/map/battle detail and hardware validation.
 6. **P1 Quick Menu/HUD/touch - Phase 6 landed**: RING/GRID + 15 actions,
    native HUD/status bar and D-pad/A/B touch pad. Open: MOVE_ADVICE/battle
    panels, OFF/GAME/COMPANION status selector, touch presets/editor.

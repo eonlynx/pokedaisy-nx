@@ -2,6 +2,7 @@
 
 #include "companion_party.h"
 #include "companion_settings.h"
+#include "companion_tabs.h"
 #include "pd_canvas.h"
 #include "pd_core_ui.h"
 #include "pd_game.h"
@@ -345,7 +346,7 @@ static void draw_shell(struct ui_surface *c) {
   else if (tab == TAB_ACHIEVEMENTS)
     draw_achievements_empty(c);
   else
-    draw_pd_tab(c);
+    companion_tabs_draw(c, tab, contentX, contentY, contentW, contentH);
   draw_more(c);
 }
 
@@ -475,23 +476,9 @@ void companion_ui_keys(int dx, int dy, bool accept, bool back, bool prev, bool n
       companion_ui_close();
     return;
   }
-  struct pd_ui *ui = pd_core_ui();
-  if (!ui) {
-    if (back)
-      companion_ui_close();
-    return;
-  }
-  ui->keyFocus = true;
-  if (dx || dy) {
-    int dir = dy < 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;
-    pd_ui_focus_move(ui, dir);
-  } else if (accept) {
-    pd_ui_focus_press(ui);
-  } else if (back) {
-    if (!pd_ui_back(ui))
-      companion_ui_close();
-  }
-  pd_handle_action();
+  bool used = companion_tabs_keys(tab, dy ? dy : dx, accept, back);
+  if (back && !used)
+    companion_ui_close();
 }
 
 void companion_ui_drag(int dx, int dy) {
@@ -507,15 +494,7 @@ void companion_ui_drag(int dx, int dy) {
     companion_settings_drag(dx, dy);
     return;
   }
-  struct pd_ui *ui = pd_core_ui();
-  if (!ui || !lastPointerX)
-    return;
-  int x = (lastPointerX - contentX) * PD_UI_WIDTH / (contentW > 0 ? contentW : 1);
-  int y = (lastPointerY - contentY) * (PD_UI_HEIGHT - 30) / (contentH > 0 ? contentH : 1);
-  lastPointerX += dx;
-  lastPointerY += dy;
-  pd_ui_touch(ui, x, y, true);
-  pd_handle_action();
+  companion_tabs_drag(dy);
 }
 
 void companion_ui_pointer(int x, int y, bool click) {
@@ -568,18 +547,7 @@ void companion_ui_pointer(int x, int y, bool click) {
   }
   if (tab == TAB_ACHIEVEMENTS)
     return;
-  struct pd_ui *ui = pd_core_ui();
-  if (!ui)
-    return;
-  int cx = (x - contentX) * PD_UI_WIDTH / (contentW > 0 ? contentW : 1);
-  int cy = (y - contentY) * (PD_UI_HEIGHT - 30) / (contentH > 0 ? contentH : 1);
-  if (cx < 0) cx = 0;
-  if (cy < 0) cy = 0;
-  if (cx >= PD_UI_WIDTH) cx = PD_UI_WIDTH - 1;
-  if (cy >= PD_UI_HEIGHT) cy = PD_UI_HEIGHT - 1;
-  pd_ui_touch(ui, cx, cy, true);
-  pd_ui_touch(ui, cx, cy, false);
-  pd_handle_action();
+  companion_tabs_pointer(tab, x, y, true);
 }
 
 void companion_ui_present(SDL_Renderer *renderer, int width, int height) {

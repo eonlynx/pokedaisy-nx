@@ -6,9 +6,9 @@ sessions), **L** (1-2 weeks), **XL** (several weeks/external dependency).
 
 This schedule follows the 100% audit in [`AUDIT_100.md`](AUDIT_100.md),
 [`PARITY_GAPS.md`](PARITY_GAPS.md) and [`PORT_PLAN_100.md`](PORT_PLAN_100.md).
-Current block: **Phase 6 Quick Menu/HUD landed** in
-`dist/PokeDaisy-NX-android-classic-5.nro` (SHA-256
-`B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E`), 0
+Current block: **Phase 6B native Companion tabs landed** in
+`dist/PokeDaisy-NX-android-classic-6.nro` (SHA-256
+`B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE`), 0
 undefined symbols; hardware validation pending.
 
 ## Rules
@@ -32,7 +32,7 @@ undefined symbols; hardware validation pending.
 | 2 | **Classic GAMES parity** | L | 1 | Phase 2A+2B landed: classic frame + A/B/X/Y console adaptation, ADD header, 16-row menu, badges, touch/fling/long-press, one-screen media page. Screen-by-screen shadow audit open |
 | 3 | **Launcher secondary UI + TOOLS + HELP** | L | 2 | Phase 3 launcher pieces landed: SORT BY, Search dialog/strip + live filter, offline DocsReader, Add menu, blocked notices. Full subdialogs/TOOLS backends open |
 | 4 | **Full SETTINGS** | XL | 3 | Phase 4 landed: 28 screens, HOME search/tabs/footer, FOLDERS/BACKUPS/HIDDEN/COVER data, INFO/RENAME/COVER/RESTORE dialogs; remaining backends |
-| 5 | **Companion shell + tabs** | XL | 1 | Phase 5 landed: Android 879x634/1317x950 shell, dynamic 10-tab bar + MORE + gear, 10 tabs through pd_ui/pd_snapshot, 15 settings pages; action bridge/popups open |
+| 5 | **Companion shell + tabs** | XL | 1 | Phase 5/6B landed: Android shell, 10 tabs, 15 settings pages and native tab bodies (no 320x240 rescale); engine bridges/dex detail open |
 | 6 | **Quick Menu + HUD + touch** | XL | 5 | Phase 6 landed: native RING/GRID 15 actions + submenus, window-resolution HUD/status bar and D-pad/A/B pad; MOVE_ADVICE/editor open |
 | 7 | **Cheats + save tools** | XL | 4,5 | `pk_cheats`, Gen 3 editor/trade, Pal Park/Transfer/Collection (PKSM-Core for 4/5) |
 | 8 | **Link Play + achievements** | XL | 5 | `pk_link` 2-4 GBA, rcheevos UI/backend |

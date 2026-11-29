@@ -3,15 +3,16 @@
 Checklist for the physical Switch. The goal is to turn "it builds" into "it
 works" and to keep a record of every failure.
 
-> Current NRO: dist/PokeDaisy-NX-android-classic-5.nro, SHA-256
-> B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E. The
-> Phase 6 Quick Menu/HUD checks below are new; items marked pending still apply.
+> Current NRO: dist/PokeDaisy-NX-android-classic-6.nro, SHA-256
+> B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE. The
+> Phase 6B native-tab checks below are new; items marked pending still apply.
 
 ## NROs
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-android-classic-5.nro` | Phase 6: native Quick Menu, HUD/status bar, touch pad | `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E` |
+| `dist/PokeDaisy-NX-android-classic-6.nro` | Phase 6B: native Companion tabs, no 320x240 rescale | `B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE` |
+| `dist/PokeDaisy-NX-android-classic-5.nro` | Phase 6: native Quick Menu, HUD/status bar, touch pad (protected) | `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E` |
 | `dist/PokeDaisy-NX-android-classic-4.nro` | Phase 5: Companion shell, 10 tabs, 15 settings pages (protected) | `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C` |
 | `dist/PokeDaisy-NX-android-classic-3.nro` | Phase 4: 28 SETTINGS screens, HOME search/tabs/footer, game subdialogs (protected) | `1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C` |
 | `dist/PokeDaisy-NX-android-classic-2.nro` | Phase 2B/3: media page, search, sort, DocsReader, pills/focus (protected) | `02161206952BEA0C080682123A5A332E69219279868428471129AC1D35E6818C` |
@@ -161,6 +162,21 @@ sdmc:/switch/pokedaisy/pokedaisy.nro
 - [ ] Touch pad D-pad/A/B over the game drives the core; no double tap and no
   stuck button.
 - [ ] GB/GBC/GBA still boot and play with the native HUD on.
+
+## 1.5 Phase 6B native Companion tabs
+
+- [ ] ITEMS: pockets, item list/counts, description and USE/GIVE buttons; no
+  320x240 miniature, text is native TTF.
+- [ ] DEX: ALL/SEEN/CAUGHT filters, species list and type/status detail.
+- [ ] MAP: place, native map panel/cursor and PLACES/FLY/TAKE OFF buttons.
+- [ ] GUIDE: page/section/entry text with Atkinson; scroll through long entries.
+- [ ] BATTLE: battler cards, HP, types, moves and INFO/SUGGESTIONS.
+- [ ] BOXES/CARD/STATES/NUZLOCKE show native panels; STATES shows 10 slots and
+  thumbnails when the host exposes them.
+- [ ] STATUS BAR cycles OFF/GAME/COMPANION in Companion SETTINGS; performance
+  overlay shows FPS/frame time when FPS/CPU is on.
+- [ ] Confirm every tab is crisp at 720p and 1080p (no upscaled 320x240 pixel
+  block) and that touch/drag still works.
 
 ## 2. `Swkbd`
 

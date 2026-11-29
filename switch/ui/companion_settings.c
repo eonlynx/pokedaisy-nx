@@ -1,5 +1,6 @@
 #include "companion_settings.h"
 
+#include "hud_ui.h"
 #include "pd_core_ui.h"
 #include "pd_game.h"
 #include "pd_snapshot.h"
@@ -20,7 +21,7 @@ enum sid {
   S_FF, S_FF_SPEED, S_FF_MODE, S_GAME_SPEED, S_SCENE0, S_SCENE1, S_SCENE2, S_SCENE3, S_SCENE4, S_REWIND,
   S_VOLUME, S_MUTE,
   S_WILD, S_AUTORUN, S_RUNINDOORS, S_REUSABLE_TMS, S_INSTANT_TEXT, S_TRADE_EVOS, S_NUZLOCKE, S_CHEATS,
-  S_VIEW, S_AUTO_ZOOM, S_HUD, S_HUD_LAYOUT, S_HUD_LOOK, S_HUD_SIZE, S_HUD_SHOW, S_PERF, S_FILTER, S_QUICK_MENU,
+  S_VIEW, S_AUTO_ZOOM, S_HUD, S_HUD_LAYOUT, S_HUD_LOOK, S_HUD_SIZE, S_HUD_SHOW, S_PERF, S_STATUS_BAR, S_FILTER, S_QUICK_MENU,
   S_DARK, S_THEME,
   S_BATTLE_INFO, S_HINTS, S_BATTLE_VIEW, S_ONE_TAP, S_BATTLE_STYLE,
   S_FLY_STYLE, S_FLIGHT_AREA, S_FLY_ON,
@@ -178,6 +179,7 @@ static void build_rows(void) {
     if (h && h->hasExpand) add_row(S_VIEW, "SCREEN", "VIEW");
     if (h && h->hasExpand) add_row(S_AUTO_ZOOM, "SCREEN", "AUTO ZOOM IN");
     add_row(S_PERF, "SCREEN", "FPS / CPU");
+    add_row(S_STATUS_BAR, "SCREEN", "STATUS BAR");
     if (h && h->hasDisplayFilter) add_row(S_FILTER, "SCREEN", "FILTER");
     add_row(S_THEME, "SCREEN", "THEME");
     add_row(S_DARK, "SCREEN", "DARK MODE");
@@ -296,6 +298,7 @@ static void value_of(int id, char *out, size_t n) {
     break;
   }
   case S_PERF: snprintf(out, n, "%s", s->showPerf ? "ON" : "OFF"); break;
+  case S_STATUS_BAR: snprintf(out, n, "%s", hud_ui_status_name()); break;
   case S_FILTER: snprintf(out, n, "%s", switch_host_lcd() ? "LCD" : "OFF"); break;
   case S_QUICK_MENU: snprintf(out, n, "%s", s->quickGrid ? "GRID" : "RING"); break;
   case S_DARK: snprintf(out, n, "%s", s->darkMode ? "ON" : "OFF"); break;
@@ -494,6 +497,10 @@ static void activate(int id) {
     modal = MODAL_HUD;
     modalSel = 0;
     snprintf(modalTitle, sizeof modalTitle, "HUD SHOW");
+    return;
+  }
+  if (id == S_STATUS_BAR) {
+    hud_ui_status_next();
     return;
   }
   if (id == S_RESET) {

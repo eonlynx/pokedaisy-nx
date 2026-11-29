@@ -54,16 +54,17 @@ touch are equal.
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
 [PARITY_GAPS.md](PARITY_GAPS.md).
 
-## 0.2 Current implementation status (Phase 6)
+## 0.2 Current implementation status (Phase 6B)
 
-Built in `dist/PokeDaisy-NX-android-classic-5.nro` (SHA-256
-`B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E`,
-0 undefined symbols): native Quick Menu RING/GRID with the 15 Android actions
-and submenus, a window-resolution HUD/status bar with real Switch battery, and
-a D-pad/A/B touch pad that injects joypad bits. Earlier `classic-4`
-(`AD9F2456...`), `classic-3` (`1FBFA0D1...`), `classic-2` (`02161206...`) and
-`classic-1` (`6156C45A...`) remain as references. MOVE_ADVICE/battle panels,
-status-bar OFF/GAME/COMPANION and the touch editor are open.
+Built in `dist/PokeDaisy-NX-android-classic-6.nro` (SHA-256
+`B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE`,
+0 undefined symbols): all remaining Companion tabs (ITEMS, DEX, MAP, GUIDE,
+BATTLE, BOXES, CARD, STATES, NUZLOCKE) are native `ui_kit` views at the
+window's resolution, with no 320x240 canvas. Status Bar cycles
+OFF/GAME/COMPANION and the FPS/frame overlay is wired. Earlier `classic-5`
+(`B720A43E...`), `classic-4` (`AD9F2456...`), `classic-3` (`1FBFA0D1...`),
+`classic-2` (`02161206...`) and `classic-1` (`6156C45A...`) remain as
+references. Full dex/map/battle detail and field bridges are open.
 ## 1. Module inventory and current incompatibilities
 
 | Module | Role today | Problem / risk |
