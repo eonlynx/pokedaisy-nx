@@ -91,7 +91,7 @@ the clean blocked/notice state. Recorded in `AUDIT_100.md` §1.
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Last code | Phase 6C live bridges (uncommitted at build time) |
+| Last code | `b3157ca9` - Phase 6C live bridges |
 | Latest test NRO | `dist/PokeDaisy-NX-android-classic-6c.nro` |
 | Latest test SHA-256 | `19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE` |
 | Previous NROs | `classic-6` `B1F0ECE5...`, `classic-5` `B720A43E...`, `classic-4` `AD9F2456...`, `classic-3` `1FBFA0D1...`, `classic-2` `02161206...`, `classic-1` `6156C45A...`, `launcher-classic` `448F65CE...` (protected) |

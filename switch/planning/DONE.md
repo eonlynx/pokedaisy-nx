@@ -173,6 +173,7 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
 - [x] Build: `dist/PokeDaisy-NX-android-classic-6c.nro`, 15,744,384 bytes,
   SHA-256 `19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE`,
   0 undefined symbols. Protected NROs untouched (`classic-6` stays `B1F0ECE5...`).
+- [x] Commit `b3157ca9`: Phase 6C live bridges and S/M polish.
 - [ ] ITEMS USE/GIVE field action, PARTY EVOLVE/TAKE memory bridge, real
   Quick-Menu FLY/REPEL lists, capture-area lists, full battle suggestions and
   the unified overlay manager remain open.
