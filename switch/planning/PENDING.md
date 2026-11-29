@@ -30,7 +30,7 @@ fling), Phase 2B (one-screen media page on X) and the Phase 3 launcher pieces
 (SORT BY selector, Search dialog/strip with live accent-insensitive filtering,
 offline DocsReader, exact pills/focus, blocked notices) are built in
 `dist/PokeDaisy-NX-android-classic-7a.nro` (SHA-256
-`79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`).
+`B454D50ECFD72B7210B4AA30B39225C72513E572E4EC1118FEB49DC12D6C5250`).
 Phase 6D adds live ITEMS USE/GIVE, PARTY TAKE/EVOLVE, Quick-Menu and MAP
 FLY/REPEL lists, PixelSmall default, FONT selection and one overlay owner.
 Phase 7A links `pk_cheats`, per-CRC `.cheats`, the master switch, ADD CODE

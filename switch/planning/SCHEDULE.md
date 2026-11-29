@@ -8,7 +8,7 @@ This schedule follows the 100% audit in [`AUDIT_100.md`](AUDIT_100.md),
 [`PARITY_GAPS.md`](PARITY_GAPS.md) and [`PORT_PLAN_100.md`](PORT_PLAN_100.md).
 Current block: **Phase 6D + 7A live bridges and CHEATS** in
 `dist/PokeDaisy-NX-android-classic-7a.nro` (SHA-256
-`79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`), 0
+`B454D50ECFD72B7210B4AA30B39225C72513E572E4EC1118FEB49DC12D6C5250`), 0
 undefined symbols; hardware validation pending.
 
 ## Rules

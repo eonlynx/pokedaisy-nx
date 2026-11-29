@@ -57,7 +57,7 @@ touch are equal.
 ## 0.2 Current implementation status (Phase 6D + 7A)
 
 Built in `dist/PokeDaisy-NX-android-classic-7a.nro` (SHA-256
-`79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`,
+`B454D50ECFD72B7210B4AA30B39225C72513E572E4EC1118FEB49DC12D6C5250`,
 0 undefined symbols): live ITEMS USE/GIVE, PARTY TAKE/EVOLVE, Quick-Menu and
 MAP FLY/REPEL, PixelSmall default with a FONT switch, one host overlay owner,
 `pk_cheats` linked with per-CRC `.cheats`, a master switch, ADD CODE through

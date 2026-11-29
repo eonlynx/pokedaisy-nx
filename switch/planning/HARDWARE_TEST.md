@@ -4,14 +4,14 @@ Checklist for the physical Switch. The goal is to turn "it builds" into "it
 works" and to keep a record of every failure.
 
 > Current NRO: dist/PokeDaisy-NX-android-classic-7a.nro, SHA-256
-> 79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04. The
+> B454D50ECFD72B7210B4AA30B39225C72513E572E4EC1118FEB49DC12D6C5250. The
 > Phase 6D + 7A checks below are new; items marked pending still apply.
 
 ## NROs
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-android-classic-7a.nro` | Phase 6D + 7A: live items/party/fly/repel, PixelSmall, CHEATS | `79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04` |
+| `dist/PokeDaisy-NX-android-classic-7a.nro` | Phase 6D + 7A: live items/party/fly/repel, PixelSmall, CHEATS | `B454D50ECFD72B7210B4AA30B39225C72513E572E4EC1118FEB49DC12D6C5250` |
 | `dist/PokeDaisy-NX-android-classic-6c.nro` | Phase 6C: dex/map/battle/move-advice/turbo/pad bridges (protected) | `19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE` |
 | `dist/PokeDaisy-NX-android-classic-6.nro` | Phase 6B: native Companion tabs, no 320x240 rescale (protected) | `B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE` |
 | `dist/PokeDaisy-NX-android-classic-5.nro` | Phase 6: native Quick Menu, HUD/status bar, touch pad (protected) | `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E` |

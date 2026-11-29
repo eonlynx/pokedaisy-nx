@@ -11,7 +11,7 @@ font with a FONT switch, and put one owner over the native overlays. It
 linked `pk_cheats` with per-CRC `.cheats` files, a master switch, ADD CODE
 through `Swkbd` and the 15 built-in GBA cheats. It produced
 `dist/PokeDaisy-NX-android-classic-7a.nro` (15,797,632 bytes, SHA-256
-`79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`),
+`B454D50ECFD72B7210B4AA30B39225C72513E572E4EC1118FEB49DC12D6C5250`),
 0 undefined symbols. `classic-6c` (`19323B72...`), `classic-6`
 (`B1F0ECE5...`), `classic-5`, `classic-4`, `classic-3`, `classic-2`,
 `classic-1` and every protected NRO are untouched.
@@ -99,9 +99,9 @@ the clean blocked/notice state. Recorded in `AUDIT_100.md` §1.
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Last code | `32517faf` - Phase 6D + 7A live bridges and CHEATS |
+| Last code | `84374840` - Phase 6D + 7A live bridges and CHEATS |
 | Latest test NRO | `dist/PokeDaisy-NX-android-classic-7a.nro` |
-| Latest test SHA-256 | `79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04` |
+| Latest test SHA-256 | `B454D50ECFD72B7210B4AA30B39225C72513E572E4EC1118FEB49DC12D6C5250` |
 | Previous NROs | `classic-6` `B1F0ECE5...`, `classic-5` `B720A43E...`, `classic-4` `AD9F2456...`, `classic-3` `1FBFA0D1...`, `classic-2` `02161206...`, `classic-1` `6156C45A...`, `launcher-classic` `448F65CE...` (protected) |
 | Undefined symbols | 0 |
 | Hardware | pending |

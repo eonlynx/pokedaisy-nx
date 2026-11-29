@@ -201,10 +201,10 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
   to Emerald/FireRed/LeafGreen/Ultra Violet code revisions; code patches are
   restored when switched off.
 - [x] Build: `dist/PokeDaisy-NX-android-classic-7a.nro`, 15,797,632 bytes,
-  SHA-256 `79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`,
+  SHA-256 `B454D50ECFD72B7210B4AA30B39225C72513E572E4EC1118FEB49DC12D6C5250`,
   0 undefined symbols. Protected NROs untouched, including `classic-6c`
   `19323B72...`.
-- [x] Commit `32517faf`: Phase 6D + 7A live field bridges and real CHEATS.
+- [x] Commits `32517faf` (Phase 6D + 7A) and `84374840` (FLY list viewport).
 - [ ] Hardware validation and the remaining save-editor/PKSM back ends.
 
 ## Port foundation
