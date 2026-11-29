@@ -10,6 +10,8 @@
 #include "pd_backend.h"
 
 #include "field_items.h"
+#include "pd_cheats.h"
+#include "pd_items.h"
 #include "flash.h"
 #include "flight.h"
 #include "fly.h"
@@ -711,6 +713,7 @@ static struct pd_snapshot snap;
 static struct pd_host_info host;
 static char settingsPath[1100];
 static char pdDir[1050]; // <save dir>/pokedaisy: settings.ini and FLIGHT AREA's seen maps ("" = none)
+static uint32_t gameCrc;
 
 static bool companion, companionWas, haveGame;
 /* The host owns the picture (native pause / Companion): the core keeps emulating
@@ -1416,6 +1419,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   pd_canvas_init(&canvas, CW, CH, cvs);
   uint32_t crc = 0;
   PD_BE_CRC32(&crc);
+  gameCrc = crc;
   const unsigned char *rom = PD_BE_ROM();
   size_t len = PD_BE_ROM_LEN();
   pd_game_detect(&game, rom, len);
@@ -1512,6 +1516,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   itemsOk = game.cfg && gba && field_items_supported(game.cfg, rom, len);
   pcOk = itemsOk && pc_supported(game.cfg, rom, len);
   bikeOk = itemsOk && bike_supported(game.cfg);
+  if (game.cfg && gba)
+    pd_items_setup(game.cfg, rom, len);
+  pd_cheats_open(crc, pdDir, gba, settings.cheats);
+  settings.cheats = pd_cheats_master();
+  pd_cheats_attach(core);
   gbf = !gba && game.cfg ? gb_field_find(rom, len) : NULL;
   polishedActions = !gba && game.cfg && polished_field_supported(game.sha1);
   shortcutBlocked = 0;
@@ -1630,6 +1639,7 @@ RETRO_API void retro_unload_game(void) {
   wideSupported = wideReady = false;
   quickOpen = flyList = repelList = false;
   PD_BE_BEFORE_UNLOAD();
+  pd_cheats_reset(core);
   if (hudHost && realEnv) { // the picture goes with hudPixels
     struct pd_hud off;
     memset(&off, 0, sizeof off);
@@ -2317,6 +2327,8 @@ RETRO_API void retro_run(void) {
                       ? 1u << B : 0;
     PF_T(pa);
     mgba_retro_run();
+    if (PD_BE_IS_GBA())
+      pd_cheats_frame(core, held);
     autoRunFlip = 0;
     if (freeFlight)
       pk_flight_tick(core);
@@ -2809,6 +2821,8 @@ void pd_core_clear_leave_request(void) { nativeLeave = false; }
 
 void pd_core_settings_apply(void) {
   pd_settings_save(&settings, settingsPath);
+  if (pd_cheats_gba() && settings.cheats != pd_cheats_master())
+    pd_cheats_set_master(core, settings.cheats);
   pd_look_apply(&game, &settings);
   pd_flight_area_resend();
   hudDrawnKey = 0;
@@ -2857,3 +2871,230 @@ bool pd_core_party_swap(int a, int b) {
 }
 
 void pd_core_refresh_snapshot(void) { snapshot(); }
+
+/* ---- 6D: USE / GIVE / TAKE, EVOLVE, FLY and REPEL from the native companion / pause menu ---- */
+static bool field_busy(void) {
+  return snap.inBattle || (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_BATTLE));
+}
+
+bool pd_core_item_targets(int item, bool give, struct pd_party_targets *out, const char **why) {
+  if (why)
+    *why = NULL;
+  if (!out)
+    return false;
+  if (!game.cfg || !itemsOk || (!give && !pd_items_can_use(item)) || (give && !pd_items_can_give(item))) {
+    if (why)
+      *why = give ? "That item can't be held" : "That item can't be used here";
+    return false;
+  }
+  if (field_busy() || !pk_call_safe(core)) {
+    if (why)
+      *why = "Not now: close the game's menus first";
+    return false;
+  }
+  pd_items_targets(core, game.cfg, item, give, false, out);
+  if (out->result != PD_ITEM_USED) {
+    if (why)
+      *why = pd_item_outcome_text(out->result);
+    return false;
+  }
+  return out->count > 0;
+}
+
+const char *pd_core_item_apply(int item, bool give, int slot, uint32_t personality, int move) {
+  static char text[96];
+  if (!game.cfg || !itemsOk)
+    return "Not available";
+  enum pd_item_outcome r;
+  if (give) {
+    int swapped = 0;
+    r = pd_items_give(core, game.cfg, item, slot, personality, field_busy() || !pk_call_safe(core), &swapped);
+  } else {
+    r = pd_items_use(core, game.cfg, item, slot, personality, move, field_busy() || !pk_call_safe(core));
+  }
+  snprintf(text, sizeof text, "%s", pd_item_outcome_text(r));
+  snapshot();
+  return text;
+}
+
+const char *pd_core_item_take(int slot) {
+  if (!game.cfg || !itemsOk || slot < 0 || slot >= snap.partyCount || snap.party[slot].egg)
+    return "Nothing to take";
+  int held = 0;
+  enum pd_item_outcome r = pd_items_take(core, game.cfg, slot, snap.party[slot].personality,
+                                         field_busy() || !pk_call_safe(core), &held);
+  snapshot();
+  return pd_item_outcome_text(r);
+}
+
+bool pd_core_party_can_take(int slot) {
+  return game.cfg && !game.cfg->gb && itemsOk && snap.partyCount > 0 && slot >= 0 && slot < snap.partyCount &&
+         snap.party[slot].hasHeldItem && snap.party[slot].heldItem != 0;
+}
+
+static bool trade_evo_ok(void) {
+  const struct pd_config *cfg = game.cfg;
+  if (!cfg || !cfg->tradeEvoTarget || !cfg->playerParty || !romData || !romLen || !settings.tradeEvos)
+    return false;
+  const uint32_t fns[4] = {cfg->tradeEvoTarget, cfg->tradeEvoScene, cfg->tradeEvoReturn, cfg->tradeEvoLock};
+  for (int i = 0; i < 4; i++) {
+    uint32_t o = (fns[i] & ~1u) - 0x08000000u;
+    if (fns[i] < 0x08000000u || o + 32 > romLen || pd_crc32(romData + o, 32) != cfg->tradeEvoCrcs[i])
+      return false;
+  }
+  return true;
+}
+
+static uint32_t trade_mon_size(void) {
+  return (uint32_t) (game.cfg && game.cfg->monStride ? game.cfg->monStride : 100);
+}
+
+bool pd_core_party_evolve_target(int slot, int *species) {
+  if (species)
+    *species = 0;
+  if (!trade_evo_ok() || field_busy() || !pk_call_safe(core) || slot < 0 || slot >= snap.partyCount ||
+      snap.party[slot].egg)
+    return false;
+  const uint32_t at = game.cfg->playerParty + (uint32_t) slot * trade_mon_size();
+  uint8_t saved[128];
+  uint32_t size = trade_mon_size();
+  if (size > sizeof saved || !pd_lr_read_memory(core, at, saved, size))
+    return false;
+  const uint32_t args[4] = {at, 1, 0, 0};
+  uint32_t r0 = 0;
+  bool ok = pk_call(core, game.cfg->tradeEvoTarget, args, &r0) != 0;
+  for (uint32_t i = 0; i < size; i++)
+    core->busWrite8(core, at + i, saved[i]);
+  if (!ok || !(r0 & 0xFFFF))
+    return false;
+  if (species)
+    *species = (int) (r0 & 0xFFFF);
+  return true;
+}
+
+const char *pd_core_party_evolve(int slot) {
+  if (!trade_evo_ok())
+    return "TRADE EVOS is off for this game";
+  if (field_busy() || !pk_call_safe(core))
+    return "Not now: close the game's menus first";
+  if (slot < 0 || slot >= snap.partyCount || snap.party[slot].egg)
+    return "It can't evolve now";
+  int target = 0;
+  if (!pd_core_party_evolve_target(slot, &target))
+    return "It doesn't evolve by trading now";
+  const uint32_t at = game.cfg->playerParty + (uint32_t) slot * trade_mon_size();
+  uint32_t back = game.cfg->tradeEvoReturn | 1u;
+  uint8_t word[4] = {(uint8_t) back, (uint8_t) (back >> 8), (uint8_t) (back >> 16), (uint8_t) (back >> 24)};
+  for (int i = 0; i < 4; i++)
+    core->busWrite8(core, game.cfg->tradeEvoAfter + (uint32_t) i, word[i]);
+  const uint32_t noargs[4] = {0, 0, 0, 0};
+  uint32_t r0 = 0;
+  if (!pk_call(core, game.cfg->tradeEvoLock, noargs, &r0))
+    return "Couldn't evolve it";
+  const uint32_t args[4] = {at, (uint32_t) target, 0, (uint32_t) slot};
+  if (!pk_call(core, game.cfg->tradeEvoScene, args, &r0))
+    return "Couldn't evolve it";
+  snapshot();
+  return "Evolving...";
+}
+
+int pd_core_fly_places(const char **names, int max, const char **why) {
+  if (why)
+    *why = NULL;
+  if (!flyCfg || !game.cfg || game.cfg->gb) {
+    if (why)
+      *why = "FLY is not available in this game";
+    return -1;
+  }
+  if (field_busy() || !pk_call_safe(core)) {
+    if (why)
+      *why = "Not now: close the game's menus first";
+    return -1;
+  }
+  snapshot();
+  fly_targets(core, flyCfg, romData, romLen, &snap, false, false, &flyT);
+  if (flyT.result != FLY_OK) {
+    if (why)
+      *why = fly_reason(flyT.result);
+    return -1;
+  }
+  int n = flyT.count < max ? flyT.count : max;
+  for (int i = 0; i < n; i++) {
+    const char *name = pd_mapsec_name(&game, flyT.towns[i]);
+    flyNames[i] = name && *name ? name : "?";
+    if (names)
+      names[i] = flyNames[i];
+  }
+  return n;
+}
+
+bool pd_core_fly_to(int index) {
+  if (index < 0 || index >= flyT.count)
+    return false;
+  flyMapsec = flyT.towns[index];
+  if (scenic_ok()) {
+    scenicMapsec = flyMapsec;
+    scenicAsk = 1;
+  } else {
+    flyStage = 1;
+    flyWait = 0;
+  }
+  return true;
+}
+
+bool pd_core_take_off(void) {
+  if (!freeFlight && !gbf)
+    return false;
+  takeOff = true;
+  return true;
+}
+
+int pd_core_repel_items(int *items, const char **names, int max, const char **why) {
+  if (why)
+    *why = NULL;
+  if (!itemsOk) {
+    if (why)
+      *why = "REPEL is not available in this game";
+    return -1;
+  }
+  int n = 0;
+  for (int k = 0; k < REPEL_KINDS; k++) {
+    int item = repel_kinds[k][0];
+    if (bag_count(&snap, item) <= 0)
+      continue;
+    if (items)
+      items[n] = item;
+    snprintf(repelRows[n], sizeof repelRows[n], "%s x%d  %d steps", pd_item_name(&game, item), bag_count(&snap, item),
+             repel_kinds[k][1]);
+    if (names)
+      names[n] = repelRows[n];
+    n++;
+    if (n >= max)
+      break;
+  }
+  if (!n && why)
+    *why = "No REPEL in your bag";
+  return n;
+}
+
+const char *pd_core_repel_use(int item) {
+  if (!itemsOk || !game.cfg)
+    return "REPEL is not available in this game";
+  if (bag_count(&snap, item) <= 0)
+    return "No REPEL in your bag";
+  job = JOB_REPEL;
+  jobItem = item;
+  jobFrames = 0;
+  return "Using REPEL...";
+}
+
+void pd_core_cheats_master(bool on) {
+  if (settings.cheats == on)
+    return;
+  settings.cheats = on;
+  pd_cheats_set_master(core, on);
+  pd_settings_save(&settings, settingsPath);
+}
+
+void pd_core_cheats_changed(void) { pd_cheats_apply(core); }
+

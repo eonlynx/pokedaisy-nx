@@ -43,10 +43,11 @@ if(POCKET_STATIC_CORE)
 else()
   set(PD_CORE_LIB SHARED)
 endif()
-add_library(pokedaisy_gbc_libretro ${PD_CORE_LIB} ${MGBA_SRC} ${PD_VFS_SRC} pd_libretro.c pd_lr_mem.c ${PD_CORE}
+add_library(pokedaisy_gbc_libretro ${PD_CORE_LIB} ${MGBA_SRC} ${PD_VFS_SRC} pd_libretro.c pd_lr_mem.c pd_cheats.c ${PD_CORE}
   ../linux/hud.c ../linux/quick_menu.c ../linux/fly.c ../linux/flight.c ../linux/flash.c ../linux/field_items.c ../linux/wild.c ../linux/gb_field.c
   ../linux/polished_field.c
-  pd_flight_area.c ${APP}/pk_call.c ${APP}/pk_flight.c ${APP}/pk_wide.c ${APP}/pk_wide_gb.c ${APP}/pk_gb_field.c)
+  pd_flight_area.c ${APP}/pk_call.c ${APP}/pk_flight.c ${APP}/pk_wide.c ${APP}/pk_wide_gb.c ${APP}/pk_gb_field.c ${APP}/pk_cheats.c
+  ../3ds/host/pd_items.c)
 set_source_files_properties(${APP}/pk_wide.c ${APP}/pk_wide_gb.c PROPERTIES COMPILE_OPTIONS -Wno-unused-parameter)
 # The launcher core draws a Game Boy game's margins off the field as a glow; the app keeps plain bars (pk_wide_gb.c).
 set_source_files_properties(${APP}/pk_wide_gb.c PROPERTIES COMPILE_DEFINITIONS PK_WIDE_GB_GLOW=1)
@@ -55,7 +56,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
   # newlib has setjmp but not sigsetjmp/SA_SIGINFO; the EXPAND fault guard is POSIX-only.
   target_compile_definitions(pokedaisy_gbc_libretro PRIVATE PK_WIDE_NO_GUARD=1)
 endif()
-target_include_directories(pokedaisy_gbc_libretro PRIVATE ${MGBA_INC} ${MGBA}/include ${CMAKE_CURRENT_BINARY_DIR}/mgba/include ${MGBA}/src/platform/libretro ${MGBA}/src ../3ds/core ../linux ${APP})
+target_include_directories(pokedaisy_gbc_libretro PRIVATE ${MGBA_INC} ${MGBA}/include ${CMAKE_CURRENT_BINARY_DIR}/mgba/include ${MGBA}/src/platform/libretro ${MGBA}/src ../3ds/core ../3ds/host ../linux ${APP})
 target_link_libraries(pokedaisy_gbc_libretro PRIVATE m)
 # Switch: the emulator core is the hot path. FullDex builds its emulation core at -O3; -O2 was the release default.
 # POCKET_LTO adds -flto to the core archive and the NRO link (tested with devkitA64; see switch/README).

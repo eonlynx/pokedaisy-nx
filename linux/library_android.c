@@ -12,7 +12,9 @@
 #include "library.h"
 #include "library_icons.h"
 #include "manual_docs.h"
+#include "cheat_prompt.h"
 #include "pd_canvas.h"
+#include "pd_cheats.h"
 #include "pd_icons_gen.h"
 #include "pd_library_internal.h"
 #include "pd_ui.h"
@@ -94,6 +96,9 @@ static int menuSel, settingsSel, toolSel, sortSel, deleteSel, helpSel, restoreSe
 static int settingsScreen, settingsGroup;
 static char settingsQuery[64];
 static bool settingsDescriptions = true, settingsTabs = true, helpReturnSettings;
+static int cheatType;
+static char cheatCode[PD_CHEAT_CODE], cheatName[PD_CHEAT_NAME];
+static bool cheatsOpened;
 #define SETTINGS_ROWS_MAX 160
 struct settings_row {
   char group[32], label[72], value[80], sub[160];
@@ -109,7 +114,8 @@ enum {
 };
 enum {
   SA_NONE, SA_OPEN, SA_DARK, SA_THEME, SA_ASPECT, SA_DESC, SA_TABS, SA_HIDDEN_ALL, SA_HELP, SA_RESTORE,
-  SA_UNHIDE, SA_COVER, SA_NOTICE
+  SA_UNHIDE, SA_COVER, SA_NOTICE, SA_FONT, SA_CHEAT_MASTER, SA_CHEAT_BUILTIN, SA_CHEAT_CUSTOM, SA_CHEAT_TYPE,
+  SA_CHEAT_CODE, SA_CHEAT_NAME, SA_CHEAT_COMMIT
 };
 static int hitSetting[64][2], hitGroupTab[9][4], hitSettingsSearch[4], hitSettingBack[4], hitFooter[4];
 static int hitSettingN;
@@ -1637,7 +1643,7 @@ static void menu_build(void) {
   if (g->category != 0 && g->category != 1) GM_ADD(GM_EDITOR, false); // not Game Boy / Color
   GM_ADD(GM_FOLDER, false);
   GM_ADD(GM_DEFAULT_SAVE, false);
-  GM_ADD(GM_CHEATS, false);
+  GM_ADD(GM_CHEATS, g->category == 2 || g->category == 4);
   GM_ADD(GM_ADD_HOME, false);
   GM_ADD(GM_HIDE, true);
   GM_ADD(GM_DELETE, true);
@@ -1936,6 +1942,20 @@ static void settings_enter(int screen) {
   settingsSel = 0;
   settingsScroll = 0;
   settingsCoverLoaded = false;
+  if (screen == SS_CHEATS || screen == SS_CHEAT_ADD) {
+    const struct library_native_game *g = library_native_at(sel);
+    if (!cheatsOpened || screen == SS_CHEATS) {
+      if (g && (g->category == 2 || g->category == 4))
+        pd_cheats_open_rom(g->path, library_native_data_dir());
+      else
+        pd_cheats_none();
+      cheatsOpened = true;
+    }
+    if (screen == SS_CHEAT_ADD) {
+      cheatCode[0] = cheatName[0] = 0;
+      cheatType = 0;
+    }
+  }
   dirty = true;
 }
 
@@ -1973,7 +1993,7 @@ static void settings_build(void) {
     srow_add("SCREEN", "THEME", library_native_theme_name(), NULL, SA_THEME, 0, 1);
     srow_add("SCREEN", "COMPANION LOOK", "CLASSIC", NULL, SA_NOTICE, 0, 1);
     srow_add("SCREEN", "DARK MODE", library_native_dark() ? "ON" : "OFF", NULL, SA_DARK, 0, 1);
-    srow_add("SCREEN", "FONT", "PIXEL", "Pixel letters or smooth ones", SA_NOTICE, 0, 1);
+    srow_add("SCREEN", "FONT", ui_kit_font_mode() ? "PIXEL OPERATOR" : "PIXEL SMALL", "PIXEL SMALL by default; Atkinson for long reading", SA_FONT, 0, 1);
     srow_add("SCREEN", "FPS / CPU", "OFF", "Speed and CPU use in the game's corner", SA_NOTICE, 0, 1);
     srow_add("LIBRARY", "RESUME GAMES", "ON", "Open a game right where you left it", SA_NOTICE, 0, 1);
     srow_add("LIBRARY", "GAME NAMES", "GAME TITLE", "How the library names your games", SA_NOTICE, 0, 1);
@@ -1984,7 +2004,7 @@ static void settings_build(void) {
     srow_add("LIBRARY", "FOLDERS", NULL, "Where ROMs, saves and states live", SA_OPEN, SS_FOLDERS, 1);
     snprintf(v, sizeof v, "%d", library_native_hidden_count());
     srow_add("LIBRARY", "HIDDEN GAMES", library_native_hidden_count() ? v : "NONE", NULL, SA_OPEN, SS_HIDDEN, 1);
-    srow_add("LIBRARY", "CHEATS", "OFF", NULL, SA_OPEN, SS_CHEATS, 1);
+    srow_add("LIBRARY", "CHEATS", "OPEN", "GameShark, Action Replay and CodeBreaker codes", SA_OPEN, SS_CHEATS, 1);
     srow_add("ONLINE", "RetroAchievements", "OFF", NULL, SA_OPEN, SS_ACHIEVEMENTS, 1);
     srow_add("CO-OP", "PAIR", NULL, "Link one of your Emerald saves with a friend's", SA_OPEN, SS_COOP_PAIR, 1);
     srow_add("CO-OP", "PARTNERS", "NONE", NULL, SA_OPEN, SS_COOP_PARTNERS, 1);
@@ -2137,16 +2157,29 @@ static void settings_build(void) {
     srow_add("NOTIFICATIONS", "PROGRESS POPUPS", "ON", NULL, SA_NOTICE, 0, 1);
     srow_add("", "HARDCORE", "OFF", NULL, SA_NOTICE, 0, 1);
   } else if (screen == SS_CHEATS) {
-    srow_add("", "CHEATS", "OFF", NULL, SA_NOTICE, 0, 1);
-    srow_add("", "ADD CODE", NULL, NULL, SA_OPEN, SS_CHEAT_ADD, 1);
-    srow_add("", "IMPORT CODES", NULL, NULL, SA_NOTICE, 0, 0);
-    srow_add("CODES", "NO CODES YET", NULL, NULL, SA_NOTICE, 0, 0);
+    if (!pd_cheats_gba()) {
+      srow_add("", "CHEATS", "START A GBA GAME", "This game has no cheat engine", SA_NOTICE, 0, 0);
+    } else {
+      srow_add("", "CHEATS", pd_cheats_master() ? "ON" : "OFF", "The master switch over every code", SA_CHEAT_MASTER, 0, 1);
+      for (int i = 0; i < pd_cheats_builtin_count(); i++)
+        if (pd_cheats_builtin_available(i))
+          srow_add("BUILT-IN", pd_cheats_builtin_name(i), pd_cheats_builtin_on(i) ? "ON" : "OFF",
+                   pd_cheats_builtin_note(i), SA_CHEAT_BUILTIN, i, 1);
+      for (int i = 0; i < pd_cheats_count() && settingsRowN < 150; i++)
+        srow_add("CODES", pd_cheats_name(i), pd_cheats_enabled(i) ? "ON" : "OFF", pd_cheats_code(i),
+                 SA_CHEAT_CUSTOM, i, 1);
+      if (!pd_cheats_count())
+        srow_add("CODES", "NO CODES YET", NULL, NULL, SA_NOTICE, 0, 0);
+      srow_add("", "ADD CODE", NULL, "GameShark, Action Replay or CodeBreaker", SA_OPEN, SS_CHEAT_ADD, 1);
+    }
   } else if (screen == SS_CHEAT_ADD) {
     const struct library_native_game *g = library_native_at(sel);
+    static const char *const types[4] = {"AUTO", "GAMESHARK", "ACTION REPLAY", "CODEBREAKER"};
     srow_add("", "GAME", g ? g->title : "NONE", NULL, SA_NOTICE, 0, 0);
-    srow_add("", "CODE", "", NULL, SA_NOTICE, 0, 0);
-    srow_add("", "NAME", "", NULL, SA_NOTICE, 0, 0);
-    srow_add("", "ADD CODE", NULL, NULL, SA_NOTICE, 0, 0);
+    srow_add("", "TYPE", types[cheatType < 0 || cheatType > 3 ? 0 : cheatType], NULL, SA_CHEAT_TYPE, 0, 1);
+    srow_add("", "CODE", cheatCode[0] ? "SET" : "TYPE", "82025838 FFFF or a multi-line code", SA_CHEAT_CODE, 0, 1);
+    srow_add("", "NAME", cheatName[0] ? cheatName : "OPTIONAL", NULL, SA_CHEAT_NAME, 0, 1);
+    srow_add("", "ADD CODE", NULL, NULL, SA_CHEAT_COMMIT, 0, 1);
     srow_add("", "CANCEL", NULL, NULL, SA_OPEN, SS_CHEATS, 1);
   } else if (screen == SS_LICENSES) {
     srow_add("", "POKEDAISY", "GPL-3.0", NULL, SA_NOTICE, 0, 0);
@@ -2302,6 +2335,44 @@ static void settings_activate(int idx) {
       say("Cover set");
     else
       say("That image can't be a cover");
+    break;
+  case SA_FONT:
+    ui_kit_set_font_mode(!ui_kit_font_mode());
+    say(ui_kit_font_mode() ? "FONT: PIXEL OPERATOR" : "FONT: PIXEL SMALL");
+    break;
+  case SA_CHEAT_MASTER:
+    pd_cheats_set_master(NULL, !pd_cheats_master());
+    say(pd_cheats_master() ? "Cheats on" : "Cheats off");
+    break;
+  case SA_CHEAT_BUILTIN:
+    if (pd_cheats_builtin_toggle(NULL, r->target))
+      say(pd_cheats_builtin_on(r->target) ? "Cheat on" : "Cheat off");
+    break;
+  case SA_CHEAT_CUSTOM:
+    if (pd_cheats_toggle(NULL, r->target))
+      say("Cheat toggled");
+    break;
+  case SA_CHEAT_TYPE:
+    cheatType = (cheatType + 1) % 4;
+    break;
+  case SA_CHEAT_CODE: {
+    char got[PD_CHEAT_CODE];
+    if (cheat_prompt_text("CHEAT CODE", cheatCode, got, sizeof got))
+      snprintf(cheatCode, sizeof cheatCode, "%s", got);
+    break;
+  }
+  case SA_CHEAT_NAME: {
+    char got[PD_CHEAT_NAME];
+    if (cheat_prompt_text("CHEAT NAME", cheatName, got, sizeof got))
+      snprintf(cheatName, sizeof cheatName, "%s", got);
+    break;
+  }
+  case SA_CHEAT_COMMIT:
+    if (pd_cheats_add(NULL, cheatName, cheatCode, cheatType)) {
+      cheatCode[0] = cheatName[0] = 0;
+      settings_enter(SS_CHEATS);
+    } else
+      say(pd_cheats_message());
     break;
   default:
     sayf("%s is not connected on Switch yet", r->label);
@@ -3301,6 +3372,16 @@ static void menu_action(void) {
   case GM_HIDE:
     library_native_hide(sel);
     break;
+  case GM_CHEATS:
+    menuOpen = false;
+    settingsOpen = true;
+    toolsOpen = false;
+    cheatsOpened = false;
+    settings_enter(SS_CHEATS);
+    focus = 4;
+    railSel = 2;
+    dirty = true;
+    return;
   case GM_DELETE:
     deleteOpen = true;
     break;

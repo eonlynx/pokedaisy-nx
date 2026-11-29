@@ -14,6 +14,7 @@
 static int kitW = 1280, kitH = 720, kitScale = 2;
 static bool active;
 static TTF_Font *fontSmall, *fontTitle, *fontReading;
+static int fontMode; // 0 PIXEL SMALL (the default), 1 PIXEL OPERATOR
 static struct ui_surface frame;
 static uint32_t *framePx;
 static int frameW, frameH;
@@ -34,6 +35,8 @@ bool ui_kit_active(void) { return active; }
 int ui_kit_width(void) { return kitW; }
 int ui_kit_height(void) { return kitH; }
 int ui_kit_scale(void) { return kitScale; }
+void ui_kit_set_font_mode(int mode) { fontMode = mode ? 1 : 0; }
+int ui_kit_font_mode(void) { return fontMode; }
 
 bool ui_kit_init(void) {
   if (active)
@@ -219,10 +222,14 @@ void ui_kit_fill_tri(struct pd_canvas *c, int x1, int y1, int x2, int y2, int x3
 static int font_for(const char *text, int font) {
   if (font == 2 && fontReading)
     return 2;
-  if (font == 0 && text)
-    for (const unsigned char *p = (const unsigned char *)text; *p; p++)
-      if (*p >= 0x80)
-        return 1;
+  bool wide = false;
+  if (text)
+    for (const unsigned char *p = (const unsigned char *) text; *p; p++)
+      if (*p >= 0x80) { wide = true; break; }
+  if (font == 0)
+    return wide ? 1 : 0;
+  if (font == 1)
+    return fontMode ? 1 : wide ? 1 : 0;
   return font;
 }
 

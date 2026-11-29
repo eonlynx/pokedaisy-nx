@@ -36,6 +36,11 @@ static bool open;
 static bool turboA;
 static int submenu; // 0 none, 1 FLY, 2 REPEL, 3 HEAL
 static int subSel;
+static const char *flyRows[32];
+static int flyN;
+static int repelItems[3];
+static const char *repelRows[3];
+static int repelN;
 static char message[96];
 static Uint32 messageUntil;
 static int hit[15][4];
@@ -177,11 +182,11 @@ static void draw_tile(struct ui_surface *s, int i, bool on) {
 static void draw_submenu(struct ui_surface *s) {
   const int u = ui_kit_scale();
   static const char *const healRows[2] = {"HEAL YOUR PARTY", "CANCEL"};
-  static const char *const repelRows[3] = {"REPEL", "SUPER REPEL", "MAX REPEL"};
-  static const char *const flyRows[1] = {"NO PLACES READ YET"};
   const char *const *rows = submenu == 1 ? flyRows : submenu == 2 ? repelRows : healRows;
-  subN = submenu == 1 ? 1 : submenu == 2 ? 3 : 2;
-  int w = 360 * u, h = (subN * 20 + 36) * u;
+  subN = submenu == 1 ? flyN : submenu == 2 ? repelN : 2;
+  if (subN <= 0)
+    return;
+  int w = 420 * u, h = (subN * 20 + 36) * u;
   int x = (ui_kit_width() - w) / 2, y = (ui_kit_height() - h) / 2;
   ui_surface_round_fill(s, x, y, w, h, 8 * u, panel_fill(), 250);
   ui_surface_round_stroke(s, x, y, w, h, 8 * u, 2 * u, panel_line(), 255);
@@ -258,13 +263,25 @@ static void activate(int i) {
     return;
   }
   if (a->action == QUICK_FLY) {
+    const char *why = NULL;
+    flyN = pd_core_fly_places(flyRows, 32, &why);
+    if (flyN <= 0) {
+      say(why ? why : "No places to FLY to yet");
+      return;
+    }
     submenu = 1;
     subSel = 0;
     return;
   }
   if (a->action == QUICK_REPEL) {
+    const char *why = NULL;
+    repelN = pd_core_repel_items(repelItems, repelRows, 3, &why);
+    if (repelN <= 0) {
+      say(why ? why : "No REPEL in your bag");
+      return;
+    }
     submenu = 2;
-    subSel = 0;
+    subSel = repelN - 1;
     return;
   }
   if (a->action == QUICK_HEAL) {
@@ -341,15 +358,26 @@ void pause_ui_keys(int dir, bool accept, bool back) {
       return;
     }
     if (accept) {
-      if (submenu == 3 && subSel == 0)
-        say("HEAL is not connected on Switch yet");
-      else if (submenu == 3)
+      if (submenu == 3) {
+        if (subSel == 0)
+          say("HEAL is not connected on Switch yet");
+        else
+          submenu = 0;
+      } else if (submenu == 2) {
+        if (subSel >= 0 && subSel < repelN) {
+          say(pd_core_repel_use(repelItems[subSel]));
+          close_menu();
+        }
+      } else {
+        if (pd_core_fly_to(subSel)) {
+          say("Flying...");
+          close_menu();
+        } else {
+          say("That place can't be flown to now");
+        }
+      }
+      if (submenu == 3)
         submenu = 0;
-      else if (submenu == 2)
-        say("REPEL is not connected on Switch yet");
-      else
-        say("FLY destinations are not connected on Switch yet");
-      submenu = 0;
     }
     return;
   }

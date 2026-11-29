@@ -7,6 +7,8 @@
 #include "pd_ui.h"
 #include "quick_menu.h"
 
+struct pd_party_targets;
+
 #include <stdbool.h>
 
 /* The Switch host's native overlay: the core keeps emulation, snapshots and
@@ -49,6 +51,23 @@ void pd_core_settings_apply(void);
 void pd_core_settings_reset(void);
 /* Swap two party records in the live game (GBA field, outside battle). False = refused. */
 bool pd_core_party_swap(int a, int b);
+/* USE / GIVE: who the open item can go to (out), or false with a reason. */
+bool pd_core_item_targets(int item, bool give, struct pd_party_targets *out, const char **why);
+const char *pd_core_item_apply(int item, bool give, int slot, uint32_t personality, int move);
+const char *pd_core_item_take(int slot);
+bool pd_core_party_can_take(int slot);
+bool pd_core_party_evolve_target(int slot, int *species);
+const char *pd_core_party_evolve(int slot);
+/* FLY places (MAP / Quick Menu): names own by the core; count, or -1 with why. */
+int pd_core_fly_places(const char **names, int max, const char **why);
+bool pd_core_fly_to(int index);
+bool pd_core_take_off(void);
+/* REPEL kinds in the bag: item ids and rows; count, or -1 with why. */
+int pd_core_repel_items(int *items, const char **names, int max, const char **why);
+const char *pd_core_repel_use(int item);
+/* CHEATS: the master switch and a re-apply after the store changed. */
+void pd_core_cheats_master(bool on);
+void pd_core_cheats_changed(void);
 /* Force the next frame to re-read party/battle data. */
 void pd_core_refresh_snapshot(void);
 

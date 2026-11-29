@@ -42,11 +42,13 @@ add_executable(pokedaisy-switch
   ui/companion_settings.c
   ui/companion_tabs.c
   ui/hud_ui.c
+  ui/cheat_prompt.c
   ui/input.c)
 target_include_directories(pokedaisy-switch PRIVATE
   ../linux
   ../3ds/core
   ../3ds/desktop
+  ../3ds/host
   ../libretro
   ui
   ../third_party/mgba/src/platform/libretro

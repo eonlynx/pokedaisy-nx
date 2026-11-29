@@ -17,6 +17,10 @@ void ui_kit_resize(int width, int height);
 int ui_kit_width(void);
 int ui_kit_height(void);
 int ui_kit_scale(void);
+/* The app's FONT choice: 0 PIXEL SMALL (the default), 1 PIXEL OPERATOR.
+ * Atkinson (font 2) stays for DocsReader / GUIDE. */
+void ui_kit_set_font_mode(int mode);
+int ui_kit_font_mode(void);
 
 /* The single native overlay surface. ARGB8888 with a real alpha channel; the
  * frame is transparent until a screen draws on it, and the presenter uploads

@@ -6,6 +6,7 @@
 #include "pd_dex.h"
 #include "pd_game.h"
 #include "pd_guide.h"
+#include "pd_items.h"
 #include "pd_map.h"
 #include "pd_nuzlocke.h"
 #include "pd_snapshot.h"
@@ -31,6 +32,13 @@ static int guideHits[32][2];
 static int guideHitN;
 static char msg[96];
 static Uint32 msgUntil;
+static int itemPick = -1; // USE / GIVE's target picker, -1 = closed
+static bool itemGivePick;
+static int itemPickItem;
+static struct pd_party_targets itemTargets;
+static int flyPick = -1;
+static const char *flyRows[32];
+static int flyN;
 
 static bool dark(void) {
   const struct pd_settings *s = pd_core_settings();
@@ -81,6 +89,91 @@ static int items_pocket(int *pockets, int max) {
     if (q->bag[p].count > 0)
       pockets[n++] = p;
   return n;
+}
+static int item_selected_id(void) {
+  const struct pd_snapshot *q = pd_core_snapshot();
+  if (!q || !q->bagOk)
+    return 0;
+  int filter = st[PD_TAB_BAG].filter;
+  int p = filter ? filter - 1 : 0;
+  int k = st[PD_TAB_BAG].sel;
+  while (p < PD_POCKET_COUNT && k >= q->bag[p].count) {
+    k -= q->bag[p].count;
+    p++;
+    if (!filter)
+      continue;
+    p = PD_POCKET_COUNT;
+  }
+  return p < PD_POCKET_COUNT ? q->bag[p].items[k].id : 0;
+}
+static void item_open_pick(bool give) {
+  const struct pd_game *g = pd_core_game();
+  int item = item_selected_id();
+  const char *why = NULL;
+  if (!item) {
+    say("Pick an item first");
+    return;
+  }
+  if (!pd_core_item_targets(item, give, &itemTargets, &why)) {
+    say(why ? why : "That item can't be used here");
+    return;
+  }
+  itemPick = 0;
+  itemGivePick = give;
+  itemPickItem = item;
+  char line[96];
+  snprintf(line, sizeof line, "%s %s: pick a POKEMON", give ? "GIVE" : "USE", pd_item_name(g, item));
+  say(line);
+}
+static void item_apply_pick(int slot) {
+  if (slot < 0 || slot >= itemTargets.count)
+    return;
+  const struct pd_party_target *t = &itemTargets.slots[slot];
+  if (t->verdict != PD_SLOT_OK) {
+    say(t->verdict == PD_SLOT_EGG ? "An EGG can't hold or use that" : "It wouldn't have any effect");
+    return;
+  }
+  int move = 0;
+  if (!itemGivePick)
+    for (int m = 0; m < 4; m++)
+      if (t->moves[m]) { move = m; break; }
+  const char *out = pd_core_item_apply(itemPickItem, itemGivePick, slot, t->personality, move);
+  say(out ? out : "Done");
+  itemPick = -1;
+}
+static void draw_item_picker(struct ui_surface *s, int x, int y, int w, int h) {
+  if (itemPick < 0)
+    return;
+  const int u = ui_kit_scale();
+  const struct pd_snapshot *q = pd_core_snapshot();
+  const struct pd_game *g = pd_core_game();
+  const int pw = w * 4 / 5, ph = h * 4 / 5;
+  const int px = x + (w - pw) / 2, py = y + (h - ph) / 2;
+  ui_surface_round_fill(s, px + 3 * u, py + 4 * u, pw, ph, 6 * u, 0x000000, 180);
+  panel(s, px, py, pw, ph);
+  char head[96];
+  snprintf(head, sizeof head, "%s %s", itemGivePick ? "GIVE" : "USE", pd_item_name(g, itemPickItem));
+  ui_surface_text_fit(s, px + 10 * u, py + 8 * u, pw - 20 * u, head, 0, 11 * u, accent(), 0);
+  if (itemPick >= itemTargets.count)
+    itemPick = itemTargets.count - 1;
+  for (int i = 0; i < itemTargets.count && i < PD_PARTY_SIZE; i++) {
+    const int ry = py + 34 * u + i * 22 * u;
+    const bool on = i == itemPick;
+    const bool ok = itemTargets.slots[i].verdict == PD_SLOT_OK;
+    if (on)
+      ui_surface_round_fill(s, px + 6 * u, ry - 2 * u, pw - 12 * u, 20 * u, 3 * u, 0xFFF0C0, 255);
+    char name[64], species[40];
+    const char *shown = "?";
+    if (q && i < q->partyCount) {
+      shown = q->party[i].nickname[0] ? q->party[i].nickname
+                                     : pd_species_name(g, q->party[i].species, species, sizeof species);
+    }
+    snprintf(name, sizeof name, "%s", shown);
+    ui_surface_text_fit(s, px + 12 * u, ry, pw - 80 * u, name, 0, 10 * u, on ? 0x30303A : ok ? text() : muted(), 0);
+    ui_surface_text(s, px + pw - 60 * u, ry, ok ? "OK" : "NO EFFECT", 0, 8 * u, ok ? green() : muted(), 0, 0);
+    add_hit(px + 6 * u, ry - 2 * u, pw - 12 * u, 20 * u, 310 + i);
+  }
+  ui_surface_text(s, px + 10 * u, py + ph - 16 * u, "A PICK   B CANCEL", 0, 8 * u, muted(), 0, 0);
 }
 static void draw_items(struct ui_surface *s, int x, int y, int w, int h) {
   const int u = ui_kit_scale();
@@ -282,6 +375,36 @@ static void draw_dex(struct ui_surface *s, int x, int y, int w, int h) {
 }
 
 /* ---- MAP --------------------------------------------------------------------------------- */
+static void map_fly_open(void) {
+  const char *why = NULL;
+  flyN = pd_core_fly_places(flyRows, 32, &why);
+  if (flyN <= 0) {
+    say(why ? why : "No places to FLY to yet");
+    return;
+  }
+  flyPick = 0;
+}
+static void draw_fly_picker(struct ui_surface *s, int x, int y, int w, int h) {
+  if (flyPick < 0 || flyN <= 0)
+    return;
+  const int u = ui_kit_scale();
+  const int pw = w * 4 / 5, ph = h * 4 / 5;
+  const int px = x + (w - pw) / 2, py = y + (h - ph) / 2;
+  ui_surface_round_fill(s, px + 3 * u, py + 4 * u, pw, ph, 6 * u, 0x000000, 180);
+  panel(s, px, py, pw, ph);
+  ui_surface_text(s, px + 10 * u, py + 8 * u, "FLY TO", 0, 11 * u, accent(), 0, 0);
+  if (flyPick >= flyN)
+    flyPick = flyN - 1;
+  for (int i = 0; i < flyN; i++) {
+    const int ry = py + 34 * u + i * 22 * u;
+    const bool on = i == flyPick;
+    if (on)
+      ui_surface_round_fill(s, px + 6 * u, ry - 2 * u, pw - 12 * u, 20 * u, 3 * u, 0xFFF0C0, 255);
+    ui_surface_text_fit(s, px + 12 * u, ry, pw - 24 * u, flyRows[i], 0, 10 * u, on ? 0x30303A : text(), 0);
+    add_hit(px + 6 * u, ry - 2 * u, pw - 12 * u, 20 * u, 420 + i);
+  }
+  ui_surface_text(s, px + 10 * u, py + ph - 16 * u, "A FLY   B CANCEL", 0, 8 * u, muted(), 0, 0);
+}
 static void draw_map(struct ui_surface *s, int x, int y, int w, int h) {
   const int u = ui_kit_scale();
   const struct pd_snapshot *q = pd_core_snapshot();
@@ -615,9 +738,47 @@ void companion_tabs_draw(struct ui_surface *s, int tab, int x, int y, int w, int
     draw_states(s, x, y, w, h);
   else if (tab == PD_TAB_NUZLOCKE)
     draw_nuzlocke(s, x, y, w, h);
+  draw_item_picker(s, x, y, w, h);
+  if (tab == PD_TAB_MAP)
+    draw_fly_picker(s, x, y, w, h);
 }
 
 bool companion_tabs_keys(int tab, int dir, bool accept, bool back) {
+  if (flyPick >= 0) {
+    if (back) {
+      flyPick = -1;
+      return true;
+    }
+    if (dir) {
+      flyPick = (flyPick + dir + flyN) % (flyN ? flyN : 1);
+      return true;
+    }
+    if (accept) {
+      if (pd_core_fly_to(flyPick)) {
+        say("Flying...");
+        flyPick = -1;
+      } else {
+        say("That place can't be flown to now");
+      }
+      return true;
+    }
+    return true;
+  }
+  if (itemPick >= 0) {
+    if (back) {
+      itemPick = -1;
+      return true;
+    }
+    if (dir) {
+      itemPick = (itemPick + dir + itemTargets.count) % (itemTargets.count ? itemTargets.count : 1);
+      return true;
+    }
+    if (accept) {
+      item_apply_pick(itemPick);
+      return true;
+    }
+    return true;
+  }
   if (back)
     return false;
   if (tab == PD_TAB_BAG || tab == PD_TAB_DEX || tab == PD_TAB_GUIDE) {
@@ -658,17 +819,32 @@ bool companion_tabs_pointer(int tab, int x, int y, bool click) {
   for (int i = 0; i < hitN; i++)
     if (x >= hit[i][0] && x < hit[i][0] + hit[i][2] && y >= hit[i][1] && y < hit[i][1] + hit[i][3]) {
       int id = hit[i][4];
-      if (id >= 10 && id < 13) st[PD_TAB_DEX].filter = id - 10;
+      if (id >= 420 && id < 452) {
+        flyPick = id - 420;
+        if (pd_core_fly_to(flyPick)) {
+          say("Flying...");
+          flyPick = -1;
+        } else {
+          say("That place can't be flown to now");
+        }
+        return true;
+      }
+      if (id >= 310 && id < 310 + PD_PARTY_SIZE) {
+        itemPick = id - 310;
+        item_apply_pick(itemPick);
+        return true;
+      }
+      if (id == 300) item_open_pick(false);
+      else if (id == 301) item_open_pick(true);
+      else if (id >= 10 && id < 13) st[PD_TAB_DEX].filter = id - 10;
       else if (id >= 100 && id < 101) st[PD_TAB_BAG].filter = 0;
-      else if (id >= 200 && id < 400) st[PD_TAB_BAG].sel = id - 200;
-      else if (id == 300) say("USE needs the field-item bridge");
-      else if (id == 301) say("GIVE needs the field-item bridge");
+      else if (id >= 200 && id < 300) st[PD_TAB_BAG].sel = id - 200;
       else if (id >= 40 && id < 200) {
         st[PD_TAB_DEX].sel = id - 40;
         st[PD_TAB_DEX].detail = st[PD_TAB_DEX].sel;
-      } else if (id == 400) say("FLY places need the native field bridge");
-      else if (id == 401) say("TAKE OFF needs the native flight bridge");
-      else if (id == 402) say("PLACES is empty until the map reader is wired");
+      } else if (id == 400) map_fly_open();
+      else if (id == 401) say(pd_core_take_off() ? "Taking off..." : "TAKE OFF is not available here");
+      else if (id == 402) say("PLACES: use FLY to pick a destination");
       else if (id >= 500 && id < 600) {
         st[PD_TAB_GUIDE].sel = id - 500;
         st[PD_TAB_GUIDE].detail = st[PD_TAB_GUIDE].sel;

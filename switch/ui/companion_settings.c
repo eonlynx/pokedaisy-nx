@@ -1,6 +1,8 @@
 #include "companion_settings.h"
 
+#include "cheat_prompt.h"
 #include "hud_ui.h"
+#include "pd_cheats.h"
 #include "pd_core_ui.h"
 #include "pd_game.h"
 #include "pd_snapshot.h"
@@ -21,13 +23,15 @@ enum sid {
   S_FF, S_FF_SPEED, S_FF_MODE, S_GAME_SPEED, S_SCENE0, S_SCENE1, S_SCENE2, S_SCENE3, S_SCENE4, S_REWIND,
   S_VOLUME, S_MUTE,
   S_WILD, S_AUTORUN, S_RUNINDOORS, S_REUSABLE_TMS, S_INSTANT_TEXT, S_TRADE_EVOS, S_NUZLOCKE, S_CHEATS,
-  S_VIEW, S_AUTO_ZOOM, S_HUD, S_HUD_LAYOUT, S_HUD_LOOK, S_HUD_SIZE, S_HUD_SHOW, S_PERF, S_STATUS_BAR, S_PAD_SIZE, S_PAD_OPACITY, S_FILTER, S_QUICK_MENU,
+  S_VIEW, S_AUTO_ZOOM, S_HUD, S_HUD_LAYOUT, S_HUD_LOOK, S_HUD_SIZE, S_HUD_SHOW, S_PERF, S_STATUS_BAR, S_PAD_SIZE, S_PAD_OPACITY, S_FILTER, S_QUICK_MENU, S_FONT,
   S_DARK, S_THEME,
   S_BATTLE_INFO, S_HINTS, S_BATTLE_VIEW, S_ONE_TAP, S_BATTLE_STYLE,
   S_FLY_STYLE, S_FLIGHT_AREA, S_FLY_ON,
   S_TAB_BAR, S_LANGUAGE, S_RESET,
   S_OPEN_PAGE = 200,
-  S_COUNT = 220
+  S_CHEAT_BUILTIN = 300, S_CHEAT_CUSTOM = 400, S_CHEAT_TYPE = 500, S_CHEAT_CODE, S_CHEAT_NAME,
+  S_CHEAT_COMMIT, S_CHEAT_CANCEL,
+  S_COUNT = 600
 };
 
 enum cpage {
@@ -41,13 +45,17 @@ static const char *const PAGE_NAMES[CP_COUNT] = {
 static int page;
 
 struct row { int id; const char *group; const char *label; };
-static struct row rows[64];
+static struct row rows[96];
 static int rowCount, selected, scroll;
 static bool userScrolled;
 static int cx, cy, cw, ch;
-static int rowHit[64][4];
+static int rowHit[96][4];
 static int tabHit[8][4], tabCount;
 static int modalHit[16][4];
+static int cheatType;
+static char cheatCode[PD_CHEAT_CODE];
+static char cheatName[PD_CHEAT_NAME];
+static char sheetMessage[96];
 
 enum modal_kind { MODAL_NONE, MODAL_PICK, MODAL_TABS, MODAL_HUD, MODAL_CONFIRM };
 static int modal;
@@ -181,19 +189,31 @@ static void build_rows(void) {
     if (h && h->hasExpand) add_row(S_VIEW, "SCREEN", "VIEW");
     if (h && h->hasExpand) add_row(S_AUTO_ZOOM, "SCREEN", "AUTO ZOOM IN");
     add_row(S_PERF, "SCREEN", "FPS / CPU");
+    add_row(S_FONT, "SCREEN", "FONT");
     add_row(S_STATUS_BAR, "SCREEN", "STATUS BAR");
     if (h && h->hasDisplayFilter) add_row(S_FILTER, "SCREEN", "FILTER");
     add_row(S_THEME, "SCREEN", "THEME");
     add_row(S_DARK, "SCREEN", "DARK MODE");
   } else if (page == CP_CHEATS) {
-    add_row(S_CHEATS, "CHEATS", "CHEATS");
-    add_row(S_NONE, "CHEATS", "IMPORT CODES");
+    add_row(S_CHEATS, "CHEATS", "MASTER SWITCH");
+    if (!pd_cheats_gba()) {
+      add_row(S_NONE, "CHEATS", "START A GBA GAME");
+    } else {
+      for (int i = 0; i < pd_cheats_builtin_count(); i++)
+        if (pd_cheats_builtin_available(i))
+          add_row(S_CHEAT_BUILTIN + i, "BUILT-IN", pd_cheats_builtin_name(i));
+      for (int i = 0; i < pd_cheats_count() && rowCount < 90; i++)
+        add_row(S_CHEAT_CUSTOM + i, "CODES", pd_cheats_name(i));
+      if (!pd_cheats_count())
+        add_row(S_NONE, "CODES", "NO CODES YET");
+    }
+    add_page(CP_ADD_CODE);
   } else if (page == CP_ADD_CODE) {
-    add_row(S_NONE, "ADD CODE", "TYPE");
-    add_row(S_NONE, "ADD CODE", "CODE");
-    add_row(S_NONE, "ADD CODE", "NAME");
-    add_row(S_NONE, "ADD CODE", "ADD CODE");
-    add_row(S_NONE, "ADD CODE", "CANCEL");
+    add_row(S_CHEAT_TYPE, "ADD CODE", "TYPE");
+    add_row(S_CHEAT_CODE, "ADD CODE", "CODE");
+    add_row(S_CHEAT_NAME, "ADD CODE", "NAME");
+    add_row(S_CHEAT_COMMIT, "ADD CODE", "ADD CODE");
+    add_row(S_CHEAT_CANCEL, "ADD CODE", "CANCEL");
   } else if (page == CP_TWEAKS) {
     if (h && h->wildSupported) add_row(S_WILD, "GAMEPLAY", "WILD ENCOUNTERS");
     add_row(S_AUTORUN, "GAMEPLAY", "AUTO-RUN");
@@ -233,17 +253,41 @@ static void value_of(int id, char *out, size_t n) {
       return;
     switch (id - S_OPEN_PAGE) {
     case CP_TAB_BAR: snprintf(out, n, "EDIT"); break;
-    case CP_GAME_BUTTONS: case CP_HOTKEYS: case CP_ADD_CODE: case CP_PARTNERS: case CP_HELP: break;
+    case CP_GAME_BUTTONS: case CP_HOTKEYS: case CP_PARTNERS: case CP_HELP: break;
+    case CP_ADD_CODE: snprintf(out, n, "OPEN"); break;
     case CP_SHADERS: snprintf(out, n, "%s", switch_host_lcd() ? "LCD" : "OFF"); break;
     case CP_HUD: snprintf(out, n, "%s", s->hud ? "ON" : "OFF"); break;
     case CP_QUICK_MENU: snprintf(out, n, "%s", s->quickGrid ? "GRID" : "RING"); break;
     case CP_TOUCH: snprintf(out, n, "AUTO"); break;
     case CP_SPEED: snprintf(out, n, "%s", PD_GAME_SPEEDS[s->gameSpeed]); break;
     case CP_DISPLAY: snprintf(out, n, "%s", pd_view_name(pd_view_of(s, h && h->expandGame))); break;
-    case CP_CHEATS: snprintf(out, n, "%s", s->cheats ? "ON" : "OFF"); break;
+    case CP_CHEATS: snprintf(out, n, "%s", pd_cheats_master() ? "ON" : "OFF"); break;
     case CP_TWEAKS: snprintf(out, n, "%s", s->autoRun ? "ON" : "OFF"); break;
     default: break;
     }
+    return;
+  }
+  if (id >= S_CHEAT_BUILTIN && id < S_CHEAT_BUILTIN + 32) {
+    int i = id - S_CHEAT_BUILTIN;
+    snprintf(out, n, "%s", pd_cheats_builtin_available(i) ? (pd_cheats_builtin_on(i) ? "ON" : "OFF") : "N/A");
+    return;
+  }
+  if (id >= S_CHEAT_CUSTOM && id < S_CHEAT_CUSTOM + 128) {
+    int i = id - S_CHEAT_CUSTOM;
+    snprintf(out, n, "%s", pd_cheats_enabled(i) ? "ON" : "OFF");
+    return;
+  }
+  if (id == S_CHEAT_TYPE) {
+    static const char *const types[4] = {"AUTO", "GAMESHARK", "ACTION REPLAY", "CODEBREAKER"};
+    snprintf(out, n, "%s", types[cheatType < 0 || cheatType > 3 ? 0 : cheatType]);
+    return;
+  }
+  if (id == S_CHEAT_CODE) {
+    snprintf(out, n, "%s", cheatCode[0] ? "SET" : "TYPE");
+    return;
+  }
+  if (id == S_CHEAT_NAME) {
+    snprintf(out, n, "%s", cheatName[0] ? cheatName : "OPTIONAL");
     return;
   }
   if (!s)
@@ -285,7 +329,7 @@ static void value_of(int id, char *out, size_t n) {
   case S_INSTANT_TEXT: snprintf(out, n, "%s", s->instantText ? "ON" : "OFF"); break;
   case S_TRADE_EVOS: snprintf(out, n, "%s", s->tradeEvos ? "ON" : "OFF"); break;
   case S_NUZLOCKE: snprintf(out, n, "%s", h && h->nuzlockeOn ? "ON" : "OFF"); break;
-  case S_CHEATS: snprintf(out, n, "%s", s->cheats ? "ON" : "OFF"); break;
+  case S_CHEATS: snprintf(out, n, "%s", pd_cheats_master() ? "ON" : "OFF"); break;
   case S_VIEW: snprintf(out, n, "%s", pd_view_name(pd_view_of(s, h && h->expandGame))); break;
   case S_AUTO_ZOOM: snprintf(out, n, "%s", s->autoZoom ? "ON" : "OFF"); break;
   case S_HUD: snprintf(out, n, "%s", s->hud ? "ON" : "OFF"); break;
@@ -304,6 +348,7 @@ static void value_of(int id, char *out, size_t n) {
   case S_PAD_SIZE: snprintf(out, n, "%d%%", hud_ui_pad_size()); break;
   case S_PAD_OPACITY: snprintf(out, n, "%d%%", hud_ui_pad_opacity()); break;
   case S_FILTER: snprintf(out, n, "%s", switch_host_lcd() ? "LCD" : "OFF"); break;
+  case S_FONT: snprintf(out, n, "%s", ui_kit_font_mode() ? "PIXEL OPERATOR" : "PIXEL SMALL"); break;
   case S_QUICK_MENU: snprintf(out, n, "%s", s->quickGrid ? "GRID" : "RING"); break;
   case S_DARK: snprintf(out, n, "%s", s->darkMode ? "ON" : "OFF"); break;
   case S_THEME: {
@@ -476,6 +521,62 @@ static void activate(int id) {
     selected = 0;
     scroll = 0;
     userScrolled = false;
+    sheetMessage[0] = 0;
+    if (page == CP_ADD_CODE)
+      cheatCode[0] = cheatName[0] = 0;
+    build_rows();
+    return;
+  }
+  if (id >= S_CHEAT_BUILTIN && id < S_CHEAT_BUILTIN + 32) {
+    if (pd_cheats_builtin_toggle(NULL, id - S_CHEAT_BUILTIN))
+      snprintf(sheetMessage, sizeof sheetMessage, "%s", pd_cheats_builtin_on(id - S_CHEAT_BUILTIN) ? "Cheat on" : "Cheat off");
+    return;
+  }
+  if (id >= S_CHEAT_CUSTOM && id < S_CHEAT_CUSTOM + 128) {
+    if (pd_cheats_toggle(NULL, id - S_CHEAT_CUSTOM)) {
+      pd_core_cheats_changed();
+      snprintf(sheetMessage, sizeof sheetMessage, "Cheat toggled");
+    }
+    return;
+  }
+  if (id == S_CHEAT_TYPE) {
+    cheatType = (cheatType + 1) % 4;
+    return;
+  }
+  if (id == S_CHEAT_CODE) {
+    char got[PD_CHEAT_CODE];
+    if (cheat_prompt_text("CHEAT CODE", cheatCode, got, sizeof got)) {
+      snprintf(cheatCode, sizeof cheatCode, "%s", got);
+      snprintf(sheetMessage, sizeof sheetMessage, "Code set");
+    }
+    return;
+  }
+  if (id == S_CHEAT_NAME) {
+    char got[PD_CHEAT_NAME];
+    if (cheat_prompt_text("CHEAT NAME", cheatName, got, sizeof got)) {
+      snprintf(cheatName, sizeof cheatName, "%s", got);
+      snprintf(sheetMessage, sizeof sheetMessage, "Name set");
+    }
+    return;
+  }
+  if (id == S_CHEAT_COMMIT) {
+    if (pd_cheats_add(NULL, cheatName, cheatCode, cheatType)) {
+      pd_core_cheats_changed();
+      snprintf(sheetMessage, sizeof sheetMessage, "%s", pd_cheats_message());
+      cheatCode[0] = cheatName[0] = 0;
+      page = CP_CHEATS;
+      selected = 0;
+      scroll = 0;
+      build_rows();
+    } else {
+      snprintf(sheetMessage, sizeof sheetMessage, "%s", pd_cheats_message());
+    }
+    return;
+  }
+  if (id == S_CHEAT_CANCEL) {
+    page = CP_CHEATS;
+    selected = 0;
+    scroll = 0;
     build_rows();
     return;
   }
@@ -489,6 +590,11 @@ static void activate(int id) {
   }
   if (id == S_FILTER) {
     switch_host_set_lcd(!switch_host_lcd());
+    return;
+  }
+  if (id == S_FONT) {
+    ui_kit_set_font_mode(!ui_kit_font_mode());
+    snprintf(sheetMessage, sizeof sheetMessage, "%s", ui_kit_font_mode() ? "FONT: PIXEL OPERATOR" : "FONT: PIXEL SMALL");
     return;
   }
   if (id == S_TAB_BAR) {
@@ -657,6 +763,8 @@ void companion_settings_draw(struct ui_surface *c, int x, int y, int w, int h) {
   }
   if (rowCount == 0)
     ui_surface_text(c, cx + 8 * u, topY + 8 * u, "No settings available", 0, 10 * u, col_muted(), col_shadow(), 0);
+  if (sheetMessage[0])
+    ui_surface_text_fit(c, cx + 6 * u, cy + ch - 14 * u, cw - 12 * u, sheetMessage, 0, 8 * u, col_accent(), col_shadow());
   draw_modal(c);
 }
 

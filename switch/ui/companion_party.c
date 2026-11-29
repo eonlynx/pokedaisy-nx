@@ -12,6 +12,7 @@
 #include "pd_ui.h"
 #include "ui_kit.h"
 
+#include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,9 +24,37 @@ static int chipSel;
 static int learnScroll;
 static bool switching;
 static int slotHit[PD_PARTY_SIZE][4];
-static int chipHit[5][4];
+static int chipHit[8][4];
 static int chipCount;
+static int chipKind[8]; // 0 page, 1 SWITCH, 2 TAKE, 3 EVOLVE
+static bool takeAvail, evoAvail;
+static char note[96];
+static Uint32 noteUntil;
 static int backHit[4];
+
+static void party_say(const char *text) {
+  snprintf(note, sizeof note, "%s", text ? text : "");
+  noteUntil = SDL_GetTicks() + 3000;
+}
+
+static void build_chips(bool refresh) {
+  const struct pd_host_info *host = pd_core_host_info();
+  const struct pd_ui *ui = pd_core_ui();
+  const struct pd_snapshot *s = pd_core_snapshot();
+  chipCount = 0;
+  if (refresh) {
+    takeAvail = evoAvail = false;
+    if (s && ui && ui->summarySlot >= 0 && ui->summarySlot < s->partyCount) {
+      takeAvail = pd_core_party_can_take(ui->summarySlot);
+      int to = 0;
+      evoAvail = pd_core_party_evolve_target(ui->summarySlot, &to);
+    }
+  }
+  for (int i = 0; i < 4; i++) { chipKind[chipCount] = 0; chipCount++; }
+  if (takeAvail) chipKind[chipCount++] = 2;
+  if (evoAvail) chipKind[chipCount++] = 3;
+  if (host && host->canSwitchParty) chipKind[chipCount++] = 1;
+}
 
 static bool dark(void) {
   const struct pd_settings *s = pd_core_settings();
@@ -275,11 +304,9 @@ static void draw_summary(struct ui_surface *c) {
   const int footerH = 30 * u;
   const int bodyY = cy + headerH + 6 * u;
   const int bodyH = ch - headerH - footerH - 10 * u;
-  chipCount = 4;
-  const struct pd_host_info *host = pd_core_host_info();
-  if (host && host->canSwitchParty)
-    chipCount = 5;
-  static const char *labels[5] = {"MOVES", "STATS", "LEARN", "INFO", "SWITCH"};
+  build_chips(false);
+  static const char *labels[8] = {"MOVES", "STATS", "LEARN", "INFO", "TAKE", "EVOLVE", "SWITCH", ""};
+  static const int labelFor[4] = {0, 1, 2, 3};
   int chipW = (cw - (chipCount - 1) * 5 * u) / chipCount;
   for (int i = 0; i < chipCount; i++) {
     const int x = cx + i * (chipW + 5 * u), y = cy + ch - footerH;
@@ -287,9 +314,12 @@ static void draw_summary(struct ui_surface *c) {
     const bool on = summaryFocus == 1 && i == chipSel;
     ui_surface_round_fill(c, x, y, chipW, footerH - 4 * u, 4 * u, on ? col_panel() : col_panel_alt(), 255);
     ui_surface_round_stroke(c, x, y, chipW, footerH - 4 * u, 4 * u, 2 * u, on ? col_accent() : col_line(), 255);
-    ui_surface_text(c, x + chipW / 2, y + 7 * u, labels[i], 0, 9 * u, on ? col_accent() : col_text(),
+    const char *label = chipKind[i] == 0 ? labels[labelFor[i]] : chipKind[i] == 1 ? "SWITCH" : chipKind[i] == 2 ? "TAKE" : "EVOLVE";
+    ui_surface_text(c, x + chipW / 2, y + 7 * u, label, 0, 9 * u, on ? col_accent() : col_text(),
                      col_shadow(), 1);
   }
+  if (note[0] && SDL_GetTicks() < noteUntil)
+    ui_surface_text_fit(c, cx + 8 * u, cy + ch - footerH - 15 * u, cw - 16 * u, note, 0, 8 * u, col_accent(), col_shadow());
 
   if (ui->summaryInfo) {
     const int rowH = 17 * u;
@@ -402,6 +432,8 @@ void companion_party_open(void) {
     chipSel = 0;
   learnScroll = 0;
   switching = false;
+  note[0] = 0;
+  build_chips(true);
 }
 
 void companion_party_close(void) {
@@ -428,6 +460,7 @@ bool companion_party_keys(int dx, int dy, bool accept, bool back) {
   const struct pd_snapshot *s = pd_core_snapshot();
   if (!ui || !s)
     return false;
+  build_chips(false);
   if (back) {
     if (switching) {
       switching = false;
@@ -458,6 +491,7 @@ bool companion_party_keys(int dx, int dy, bool accept, bool back) {
       summaryFocus = 1;
       chipSel = 0;
       learnScroll = 0;
+      build_chips(true);
       return true;
     }
     return true;
@@ -489,7 +523,7 @@ bool companion_party_keys(int dx, int dy, bool accept, bool back) {
       chipSel += dx > 0 ? 1 : -1;
       if (chipSel < 0) chipSel = chipCount - 1;
       if (chipSel >= chipCount) chipSel = 0;
-      if (chipSel < 4) {
+      if (chipKind[chipSel] == 0) {
         summary_set_page(ui, chipSel);
         if (ui->summaryLearn)
           learnScroll = 0;
@@ -497,9 +531,15 @@ bool companion_party_keys(int dx, int dy, bool accept, bool back) {
     } else if (dy > 0) {
       summaryFocus = 0;
     } else if (accept) {
-      if (chipSel == 4) {
+      if (chipKind[chipSel] == 1) {
         switching = true;
         selected = ui->summarySlot;
+      } else if (chipKind[chipSel] == 2) {
+        party_say(pd_core_item_take(ui->summarySlot));
+        build_chips(true);
+      } else if (chipKind[chipSel] == 3) {
+        party_say(pd_core_party_evolve(ui->summarySlot));
+        build_chips(true);
       } else {
         summary_set_page(ui, chipSel);
         if (ui->summaryLearn)
@@ -545,17 +585,25 @@ bool companion_party_pointer(int x, int y, bool click) {
           ui->summaryStats = ui->summaryLearn = ui->summaryInfo = false;
           summaryFocus = 1;
           chipSel = 0;
+          build_chips(true);
         }
         return true;
       }
     return false;
   }
+  build_chips(false);
   for (int i = 0; i < chipCount; i++)
     if (hit(x, y, chipHit[i])) {
       chipSel = i;
-      if (i == 4) {
+      if (chipKind[i] == 1) {
         switching = true;
         selected = ui->summarySlot;
+      } else if (chipKind[i] == 2) {
+        party_say(pd_core_item_take(ui->summarySlot));
+        build_chips(true);
+      } else if (chipKind[i] == 3) {
+        party_say(pd_core_party_evolve(ui->summarySlot));
+        build_chips(true);
       } else {
         summary_set_page(ui, i);
         summaryFocus = 1;

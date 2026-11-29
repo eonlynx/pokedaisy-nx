@@ -2702,6 +2702,9 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
 #ifdef POCKET_NATIVE_UI
     const bool pauseWasActive = pause_ui_active();
     const bool companionWasActive = companion_ui_active();
+    // One overlay owner: the host's native UI (pause or Companion) decides,
+    // never two flags written by separate close paths.
+    #define SYNC_OVERLAY() pd_core_native_overlay(companion_ui_active() || pause_ui_active())
     // L3 is the native pause menu, or the Companion's close key while it is open.
     // The core's own Quick Menu is disabled for this game (pd_core_native_pause),
     // so L3 never opens two menus.
@@ -2710,10 +2713,8 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
         companion_ui_close();
       } else if (pause_ui_active()) {
         pause_ui_close();
-        pd_core_native_overlay(false);
       } else {
         pause_ui_open();
-        pd_core_native_overlay(true);
       }
     }
     if (companion_ui_active()) {
@@ -2742,9 +2743,8 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
       }
       if (pd_core_leave_requested())
         leave = true;
-      if (!pause_ui_active())
-        pd_core_native_overlay(false);
     }
+    SYNC_OVERLAY();
 #endif
     snprintf(rows[M_RESUME], 40, "RESUME");
     snprintf(rows[M_SAVE], 40, "SAVE STATE");
@@ -3077,9 +3077,9 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
     }
     muted = false;
 #ifdef POCKET_NATIVE_UI
-    const bool companionFrozen = companion_ui_active();
+    const bool companionFrozen = companion_ui_active() || pause_ui_active();
     if (companionFrozen) {
-      muted = true; // PARTY writes happen with the emulator stopped: no live-memory race
+      muted = true; // PARTY writes and field calls happen with the emulator stopped
       if (audio)
         SDL_ClearQueuedAudio(audio);
     }
