@@ -37,6 +37,7 @@ static bool itemGivePick;
 static int itemPickItem;
 static struct pd_party_targets itemTargets;
 static int flyPick = -1;
+static int flyFirst;
 static const char *flyRows[32];
 static int flyN;
 
@@ -395,13 +396,20 @@ static void draw_fly_picker(struct ui_surface *s, int x, int y, int w, int h) {
   ui_surface_text(s, px + 10 * u, py + 8 * u, "FLY TO", 0, 11 * u, accent(), 0, 0);
   if (flyPick >= flyN)
     flyPick = flyN - 1;
-  for (int i = 0; i < flyN; i++) {
+  int vis = flyN > 8 ? 8 : flyN;
+  flyFirst = flyPick - vis / 2;
+  if (flyFirst < 0)
+    flyFirst = 0;
+  if (flyFirst > flyN - vis)
+    flyFirst = flyN - vis;
+  for (int i = 0; i < vis; i++) {
+    int row = flyFirst + i;
     const int ry = py + 34 * u + i * 22 * u;
-    const bool on = i == flyPick;
+    const bool on = row == flyPick;
     if (on)
       ui_surface_round_fill(s, px + 6 * u, ry - 2 * u, pw - 12 * u, 20 * u, 3 * u, 0xFFF0C0, 255);
-    ui_surface_text_fit(s, px + 12 * u, ry, pw - 24 * u, flyRows[i], 0, 10 * u, on ? 0x30303A : text(), 0);
-    add_hit(px + 6 * u, ry - 2 * u, pw - 12 * u, 20 * u, 420 + i);
+    ui_surface_text_fit(s, px + 12 * u, ry, pw - 24 * u, flyRows[row], 0, 10 * u, on ? 0x30303A : text(), 0);
+    add_hit(px + 6 * u, ry - 2 * u, pw - 12 * u, 20 * u, 420 + row);
   }
   ui_surface_text(s, px + 10 * u, py + ph - 16 * u, "A FLY   B CANCEL", 0, 8 * u, muted(), 0, 0);
 }

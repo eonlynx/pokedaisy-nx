@@ -46,6 +46,7 @@ static Uint32 messageUntil;
 static int hit[15][4];
 static int subHit[8][4];
 static int subN;
+static int subFirst, subVis;
 static int panelX, panelY, panelW, panelH;
 static int tileW, tileH;
 static int centerX, centerY, radius;
@@ -186,17 +187,24 @@ static void draw_submenu(struct ui_surface *s) {
   subN = submenu == 1 ? flyN : submenu == 2 ? repelN : 2;
   if (subN <= 0)
     return;
-  int w = 420 * u, h = (subN * 20 + 36) * u;
+  subVis = subN > 8 ? 8 : subN;
+  subFirst = subSel - subVis / 2;
+  if (subFirst < 0)
+    subFirst = 0;
+  if (subFirst > subN - subVis)
+    subFirst = subN - subVis;
+  int w = 420 * u, h = (subVis * 20 + 36) * u;
   int x = (ui_kit_width() - w) / 2, y = (ui_kit_height() - h) / 2;
   ui_surface_round_fill(s, x, y, w, h, 8 * u, panel_fill(), 250);
   ui_surface_round_stroke(s, x, y, w, h, 8 * u, 2 * u, panel_line(), 255);
   const char *title = submenu == 1 ? "FLY" : submenu == 2 ? "REPEL" : "HEAL";
   ui_surface_text(s, x + w / 2, y + 7 * u, title, 0, 11 * u, text_color(), dark() ? 0x0B0D11 : 0xD6D6CE, 1);
-  for (int i = 0; i < subN; i++) {
+  for (int i = 0; i < subVis; i++) {
+    int row = subFirst + i;
     int ry = y + 26 * u + i * 20 * u;
-    if (i == subSel)
+    if (row == subSel)
       ui_surface_round_fill(s, x + 8 * u, ry - 2 * u, w - 16 * u, 17 * u, 3 * u, selected_fill(), 255);
-    ui_surface_text(s, x + 16 * u, ry, rows[i], 0, 9 * u, i == subSel ? accent_color() : text_color(),
+    ui_surface_text(s, x + 16 * u, ry, rows[row], 0, 9 * u, row == subSel ? accent_color() : text_color(),
                     dark() ? 0x0B0D11 : 0xD6D6CE, 0);
     subHit[i][0] = x + 8 * u;
     subHit[i][1] = ry - 2 * u;
@@ -399,10 +407,10 @@ void pause_ui_pointer(int x, int y, bool click) {
   if (!open || !click)
     return;
   if (submenu) {
-    for (int i = 0; i < subN; i++)
+    for (int i = 0; i < subVis; i++)
       if (x >= subHit[i][0] && x < subHit[i][0] + subHit[i][2] && y >= subHit[i][1] &&
           y < subHit[i][1] + subHit[i][3]) {
-        subSel = i;
+        subSel = subFirst + i;
         pause_ui_keys(0, true, false);
         return;
       }
