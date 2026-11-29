@@ -3,6 +3,7 @@
 #include "pd_boxes.h"
 #include "pd_card.h"
 #include "pd_core_ui.h"
+#include "pd_dex.h"
 #include "pd_game.h"
 #include "pd_guide.h"
 #include "pd_map.h"
@@ -251,9 +252,31 @@ static void draw_dex(struct ui_surface *s, int x, int y, int w, int h) {
     ui_surface_text(s, px + 8 * u, listY + 24 * u, types, 0, 9 * u, accent(), 0, 0);
     ui_surface_text(s, px + 8 * u, listY + 42 * u, pd_dex_caught(q, sp) ? "CAUGHT" : pd_dex_seen(q, sp) ? "SEEN" : "UNKNOWN",
                     0, 9 * u, muted(), 0, 0);
-    ui_surface_text(s, px + 8 * u, listY + 64 * u, "INFO / EVOLVE / AREA / MOVES", 0, 8 * u, muted(), 0, 0);
-    ui_surface_text(s, px + 8 * u, listY + 80 * u, "Native entry; move/area lists use the", 0, 7 * u, muted(), 0, 0);
-    ui_surface_text(s, px + 8 * u, listY + 92 * u, "same save readers as the game.", 0, 7 * u, muted(), 0, 0);
+    struct pd_dex_evolution evo[6];
+    int en = pd_dex_evolutions(g, sp, evo, 6);
+    int ty = listY + 58 * u;
+    ui_surface_text(s, px + 8 * u, ty, "EVOLVE", 0, 8 * u, accent(), 0, 0);
+    ty += 12 * u;
+    for (int i = 0; i < en && i < 3 && ty < listY + 100 * u; i++) {
+      char n2[48];
+      pd_species_name(g, evo[i].to, n2, sizeof n2);
+      ui_surface_text_fit(s, px + 12 * u, ty, pw - 20 * u, n2, 0, 8 * u, text(), 0);
+      ty += 11 * u;
+    }
+    struct pd_level_move lm[6];
+    int mn = pd_dex_level_moves(g, sp, lm, 6);
+    ty += 2 * u;
+    ui_surface_text(s, px + 8 * u, ty, "MOVES", 0, 8 * u, accent(), 0, 0);
+    ty += 12 * u;
+    for (int i = 0; i < mn && i < 4 && ty < listY + 150 * u; i++) {
+      char mv[48];
+      pd_move_name(g, lm[i].move, mv, sizeof mv);
+      char row[80];
+      snprintf(row, sizeof row, "L%d %s", lm[i].level, mv);
+      ui_surface_text_fit(s, px + 12 * u, ty, pw - 20 * u, row, 0, 7 * u, text(), 0);
+      ty += 10 * u;
+    }
+    ui_surface_text(s, px + 8 * u, listY + 164 * u, "AREA: current map only", 0, 7 * u, muted(), 0, 0);
   } else
     ui_surface_text(s, px + 8 * u, listY + 8 * u, "SELECT A SPECIES", 0, 9 * u, muted(), 0, 0);
 }
@@ -270,13 +293,35 @@ static void draw_map(struct ui_surface *s, int x, int y, int w, int h) {
                       text(), 0);
   int mapY = y + 54 * u, mapH = h - 100 * u;
   ui_surface_round_fill(s, x + 10 * u, mapY, w - 20 * u, mapH, 3 * u, dark() ? 0x223A24 : 0xBCD8B0, 255);
-  for (int gy = 0; gy < 5; gy++)
-    for (int gx = 0; gx < 9; gx++) {
-      int cw = (w - 20 * u) / 9, chh = mapH / 5;
-      uint32_t c = ((gx + gy) & 1) ? (dark() ? 0x2C4A2E : 0xA8C89C) : (dark() ? 0x365838 : 0xC4DEB8);
-      ui_surface_fill_rect(s, x + 10 * u + gx * cw, mapY + gy * chh, cw - u, chh - u, c, 255);
+  const struct pd_map_art *art = g ? pd_map_art(g) : NULL;
+  int page = 0, tx = -1, ty = -1;
+  if (q && g)
+    pd_map_player_tile(g, q, &page, &tx, &ty);
+  if (art && art->ok && page >= 0 && page < art->pages) {
+    int dw = w - 20 * u, dh = mapH;
+    for (int yy = 0; yy < dh; yy++) {
+      int sy = yy * art->h / dh;
+      for (int xx = 0; xx < dw; xx++) {
+        int sx = xx * art->w / dw;
+        uint32_t p = art->page[page][sy * art->w + sx];
+        if (p != PD_MAP_CLEAR)
+          ui_surface_fill_rect(s, x + 10 * u + xx, mapY + yy, 1, 1, p & 0xFFFFFF, 255);
+      }
     }
+  } else {
+    for (int gy = 0; gy < 5; gy++)
+      for (int gx = 0; gx < 9; gx++) {
+        int cw = (w - 20 * u) / 9, chh = mapH / 5;
+        uint32_t c = ((gx + gy) & 1) ? (dark() ? 0x2C4A2E : 0xA8C89C) : (dark() ? 0x365838 : 0xC4DEB8);
+        ui_surface_fill_rect(s, x + 10 * u + gx * cw, mapY + gy * chh, cw - u, chh - u, c, 255);
+      }
+  }
   int cx = x + 10 * u + (w - 20 * u) / 2, cy = mapY + mapH / 2;
+  if (art && art->ok && tx >= 0 && ty >= 0) {
+    int cw = (w - 20 * u) / 30, chh = mapH / 20;
+    cx = x + 10 * u + tx * cw + cw / 2;
+    cy = mapY + ty * chh + chh / 2;
+  }
   ui_surface_fill_circle(s, cx, cy, 4 * u, red(), 255);
   ui_surface_text(s, x + 10 * u, mapY + mapH - 14 * u, "PLACES", 0, 8 * u, muted(), 0, 0);
   int by = y + h - 38 * u;
@@ -352,6 +397,24 @@ static void draw_guide(struct ui_surface *s, int x, int y, int w, int h) {
 }
 
 /* ---- BATTLE ------------------------------------------------------------------------------ */
+static int type_effect(const struct pd_game *g, int move, int t1, int t2) {
+  if (!g || !move || t1 < 0)
+    return 10;
+  int mt = pd_move_type(g, move);
+  const struct pd_type_pair *ch = pd_type_chart;
+  int n = pd_type_chart_count;
+  if (g->cfg && g->cfg->text && g->cfg->text->typeChart) {
+    ch = g->cfg->text->typeChart;
+    n = g->cfg->text->typeChartCount;
+  }
+  int pct = 10;
+  for (int i = 0; i < n; i++) {
+    if (ch[i].atk != mt || (ch[i].def != t1 && ch[i].def != t2))
+      continue;
+    pct = pct * ch[i].pct / 10;
+  }
+  return pct;
+}
 static void draw_battle(struct ui_surface *s, int x, int y, int w, int h) {
   const int u = ui_kit_scale();
   const struct pd_snapshot *q = pd_core_snapshot();
@@ -383,13 +446,18 @@ static void draw_battle(struct ui_surface *s, int x, int y, int w, int h) {
       ui_surface_text(s, bx + 6 * u, y + 40 * u, "-", 0, 10 * u, muted(), 0, 0);
   }
   const struct pd_battle_mon *me = &q->battlers[0];
+  const struct pd_battle_mon *foe = &q->battlers[1];
   int my = y + 120 * u;
   ui_surface_text(s, x + 10 * u, my, "MOVES", 0, 9 * u, accent(), 0, 0);
   my += 16 * u;
   for (int i = 0; i < PD_NUM_MOVES && me->moves[i]; i++) {
     char mv[48];
     pd_move_name(g, me->moves[i], mv, sizeof mv);
-    ui_surface_text_fit(s, x + 12 * u, my, w - 24 * u, mv, 0, 9 * u, text(), 0);
+    ui_surface_text_fit(s, x + 12 * u, my, w - 80 * u, mv, 0, 9 * u, text(), 0);
+    int e = type_effect(g, me->moves[i], foe->type1, foe->type2);
+    char eff[16];
+    snprintf(eff, sizeof eff, "x%d.%d", e / 10, e % 10);
+    ui_surface_text(s, x + w - 60 * u, my, eff, 0, 8 * u, e > 10 ? green() : e < 10 ? red() : muted(), 0, 0);
     my += 16 * u;
   }
   ui_surface_text(s, x + 10 * u, y + h - 40 * u, "INFO", 0, 9 * u, accent(), 0, 0);

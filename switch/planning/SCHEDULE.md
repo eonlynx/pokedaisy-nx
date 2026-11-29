@@ -6,9 +6,9 @@ sessions), **L** (1-2 weeks), **XL** (several weeks/external dependency).
 
 This schedule follows the 100% audit in [`AUDIT_100.md`](AUDIT_100.md),
 [`PARITY_GAPS.md`](PARITY_GAPS.md) and [`PORT_PLAN_100.md`](PORT_PLAN_100.md).
-Current block: **Phase 6B native Companion tabs landed** in
-`dist/PokeDaisy-NX-android-classic-6.nro` (SHA-256
-`B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE`), 0
+Current block: **Phase 6C live bridges (partial)** in
+`dist/PokeDaisy-NX-android-classic-6c.nro` (SHA-256
+`19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE`), 0
 undefined symbols; hardware validation pending.
 
 ## Rules
@@ -33,7 +33,7 @@ undefined symbols; hardware validation pending.
 | 3 | **Launcher secondary UI + TOOLS + HELP** | L | 2 | Phase 3 launcher pieces landed: SORT BY, Search dialog/strip + live filter, offline DocsReader, Add menu, blocked notices. Full subdialogs/TOOLS backends open |
 | 4 | **Full SETTINGS** | XL | 3 | Phase 4 landed: 28 screens, HOME search/tabs/footer, FOLDERS/BACKUPS/HIDDEN/COVER data, INFO/RENAME/COVER/RESTORE dialogs; remaining backends |
 | 5 | **Companion shell + tabs** | XL | 1 | Phase 5/6B landed: Android shell, 10 tabs, 15 settings pages and native tab bodies (no 320x240 rescale); engine bridges/dex detail open |
-| 6 | **Quick Menu + HUD + touch** | XL | 5 | Phase 6 landed: native RING/GRID 15 actions + submenus, window-resolution HUD/status bar and D-pad/A/B pad; MOVE_ADVICE/editor open |
+| 6 | **Quick Menu + HUD + touch** | XL | 5 | Phase 6/6B/6C landed: RING/GRID + 15 actions, native HUD/status bar, native Companion tabs, DEX/map/battle/turbo/pad polish; field bridges open |
 | 7 | **Cheats + save tools** | XL | 4,5 | `pk_cheats`, Gen 3 editor/trade, Pal Park/Transfer/Collection (PKSM-Core for 4/5) |
 | 8 | **Link Play + achievements** | XL | 5 | `pk_link` 2-4 GBA, rcheevos UI/backend |
 | 9 | **DS** | XL | 1,5 | melonDS/DSperate/BananaDS, DS wide/touch/battle |

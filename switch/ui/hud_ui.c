@@ -28,6 +28,8 @@ static int selected_slot = -1;
 static uint32_t popupSerial;
 static bool nativeOn;
 static int statusMode = 1; // 0 OFF, 1 GAME, 2 COMPANION
+static int padScale = 100;
+static int padAlpha = 120;
 static Uint32 lastPresent;
 static float fpsShown;
 
@@ -128,6 +130,46 @@ static void draw_button(struct ui_surface *s, int x, int y, int w, int h, const 
   add_hit(x, y, w, h, id);
 }
 
+static int hud_type_eff(const struct pd_game *g, int move, int t1, int t2) {
+  if (!g || !move || t1 < 0)
+    return 10;
+  int mt = pd_move_type(g, move);
+  const struct pd_type_pair *ch = pd_type_chart;
+  int n = pd_type_chart_count;
+  if (g->cfg && g->cfg->text && g->cfg->text->typeChart) {
+    ch = g->cfg->text->typeChart;
+    n = g->cfg->text->typeChartCount;
+  }
+  int pct = 10;
+  for (int i = 0; i < n; i++)
+    if (ch[i].atk == mt && (ch[i].def == t1 || ch[i].def == t2))
+      pct = pct * ch[i].pct / 10;
+  return pct;
+}
+static void draw_move_advice(struct ui_surface *s, const struct pd_snapshot *q, const struct pd_game *g, int x, int y,
+                             int w) {
+  if (!q || !q->inBattle || !g)
+    return;
+  const int u = ui_kit_scale();
+  panel(s, x, y, w, 38 * u);
+  ui_surface_text(s, x + 6 * u, y + 4 * u, "MOVE ADVICE", 0, 8 * u, accent_color(), 0, 0);
+  const struct pd_battle_mon *me = &q->battlers[0];
+  const struct pd_battle_mon *foe = &q->battlers[1];
+  int best = -1, bestE = -1;
+  for (int i = 0; i < PD_NUM_MOVES && me->moves[i]; i++) {
+    int e = hud_type_eff(g, me->moves[i], foe->type1, foe->type2);
+    if (e > bestE) { bestE = e; best = i; }
+  }
+  if (best >= 0) {
+    char mv[48];
+    pd_move_name(g, me->moves[best], mv, sizeof mv);
+    char line[80];
+    snprintf(line, sizeof line, "%s  x%d.%d", mv, bestE / 10, bestE % 10);
+    ui_surface_text_fit(s, x + 6 * u, y + 18 * u, w - 12 * u, line, 0, 8 * u, text_color(), 0);
+  }
+  add_hit(x, y, w, 38 * u, HUD_MAP_BUTTON);
+}
+
 static void draw_status(struct ui_surface *s, int W, int x, int y, int w, const struct pd_snapshot *q,
                         const struct pd_game *g) {
   const int u = ui_kit_scale();
@@ -209,7 +251,8 @@ static void pad_hit_add(int x, int y, int w, int h, unsigned key) {
 static void draw_touch_pad(struct ui_surface *s, SDL_Rect frame) {
   const int u = ui_kit_scale();
   int cx = frame.x + 64 * u, cy = frame.y + frame.h - 64 * u;
-  int d = 22 * u, gap = 4 * u;
+  int d = (22 * u * padScale) / 100;
+  int gap = 4 * u;
   uint32_t face = dark() ? 0xE6E8F0 : 0x202830;
   uint32_t ink = dark() ? 0x202830 : 0xE6E8F0;
   padHitN = 0;
@@ -223,8 +266,8 @@ static void draw_touch_pad(struct ui_surface *s, SDL_Rect frame) {
     int x = (i < 4 ? cx : buttons[i].x) - d / 2;
     int y = (i < 4 ? cy + buttons[i].y : buttons[i].y) - d / 2;
     int w = d, h = d;
-    ui_surface_fill_circle(s, x + d / 2, y + d / 2, d / 2, face, 120);
-    ui_surface_stroke_circle(s, x + d / 2, y + d / 2, d / 2, u, ink, 190);
+    ui_surface_fill_circle(s, x + d / 2, y + d / 2, d / 2, face, padAlpha);
+    ui_surface_stroke_circle(s, x + d / 2, y + d / 2, d / 2, u, ink, padAlpha + 70 > 255 ? 255 : padAlpha + 70);
     const char *label = i == 0 ? "UP" : i == 1 ? "DOWN" : i == 2 ? "LEFT" : i == 3 ? "RIGHT" : i == 4 ? "A" : "B";
     ui_surface_text(s, x + d / 2, y + (d - 7 * u) / 2, label, 0, 7 * u, ink, 0, 1);
     pad_hit_add(x, y, w, h, buttons[i].key);
@@ -255,6 +298,10 @@ const char *hud_ui_status_name(void) {
   return statusMode == 0 ? "OFF" : statusMode == 2 ? "COMPANION" : "GAME";
 }
 void hud_ui_status_next(void) { statusMode = (statusMode + 1) % 3; }
+int hud_ui_pad_size(void) { return padScale; }
+int hud_ui_pad_opacity(void) { return padAlpha; }
+void hud_ui_pad_size_next(void) { padScale = padScale >= 120 ? 80 : padScale + 20; }
+void hud_ui_pad_opacity_next(void) { padAlpha = padAlpha >= 180 ? 60 : padAlpha + 40; }
 
 void hud_ui_present(SDL_Renderer *renderer, int width, int height, SDL_Rect frame) {
   if (!renderer || width <= 0 || height <= 0)
@@ -317,6 +364,8 @@ void hud_ui_present(SDL_Renderer *renderer, int width, int height, SDL_Rect fram
   draw_button(sf, x0 + ww - 64 * u, by, 54 * u, 20 * u, "MENU", HUD_COMPANION);
   if (!(s->hudHidden & (1 << PD_HUD_MAP)))
     add_hit(mx, my, pw, ph, HUD_MAP);
+  if (q->inBattle)
+    draw_move_advice(sf, q, g, x0 + ww / 2 - 90 * u, top, 180 * u);
   draw_touch_pad(sf, frame);
   if (popup)
     draw_popup(sf, q, g, x0, y0, ww, hh);

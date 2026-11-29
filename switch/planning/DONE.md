@@ -159,6 +159,24 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
   scrolling, battle effectivity/suggestions, USE/GIVE field bridge, NUZ edit
   popups and hardware validation.
 
+## In-game - Phase 6C (live bridges and S/M polish)
+
+- [x] DEX native detail now shows evolutions and level moves from
+  `pd_dex.c`; species/type/seen-caught remain.
+- [x] MAP draws the real `pd_map_art` page and player tile natively, with
+  PLACES/FLY/TAKE OFF buttons.
+- [x] BATTLE native tab shows type effectiveness per move; the native HUD has
+  a MOVE ADVICE panel using the same chart.
+- [x] TURBO A latches A into the core input from the Quick Menu.
+- [x] Touch pad rows `PAD SIZE` and `PAD OPACITY` added to Companion SETTINGS.
+- [x] Status Bar OFF/GAME/COMPANION and FPS/frame overlay retained.
+- [x] Build: `dist/PokeDaisy-NX-android-classic-6c.nro`, 15,744,384 bytes,
+  SHA-256 `19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE`,
+  0 undefined symbols. Protected NROs untouched (`classic-6` stays `B1F0ECE5...`).
+- [ ] ITEMS USE/GIVE field action, PARTY EVOLVE/TAKE memory bridge, real
+  Quick-Menu FLY/REPEL lists, capture-area lists, full battle suggestions and
+  the unified overlay manager remain open.
+
 ## Port foundation
 
 - [x] Single NRO with the mGBA libretro core linked statically

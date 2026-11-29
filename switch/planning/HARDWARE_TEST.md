@@ -3,15 +3,16 @@
 Checklist for the physical Switch. The goal is to turn "it builds" into "it
 works" and to keep a record of every failure.
 
-> Current NRO: dist/PokeDaisy-NX-android-classic-6.nro, SHA-256
-> B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE. The
-> Phase 6B native-tab checks below are new; items marked pending still apply.
+> Current NRO: dist/PokeDaisy-NX-android-classic-6c.nro, SHA-256
+> 19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE. The
+> Phase 6C bridge checks below are new; items marked pending still apply.
 
 ## NROs
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-android-classic-6.nro` | Phase 6B: native Companion tabs, no 320x240 rescale | `B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE` |
+| `dist/PokeDaisy-NX-android-classic-6c.nro` | Phase 6C: dex/map/battle/move-advice/turbo/pad bridges | `19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE` |
+| `dist/PokeDaisy-NX-android-classic-6.nro` | Phase 6B: native Companion tabs, no 320x240 rescale (protected) | `B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE` |
 | `dist/PokeDaisy-NX-android-classic-5.nro` | Phase 6: native Quick Menu, HUD/status bar, touch pad (protected) | `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E` |
 | `dist/PokeDaisy-NX-android-classic-4.nro` | Phase 5: Companion shell, 10 tabs, 15 settings pages (protected) | `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C` |
 | `dist/PokeDaisy-NX-android-classic-3.nro` | Phase 4: 28 SETTINGS screens, HOME search/tabs/footer, game subdialogs (protected) | `1FBFA0D1C27A694C13767A2A250C6250A4A6722D8B38A48BFE7B99854620BF9C` |
@@ -177,6 +178,18 @@ sdmc:/switch/pokedaisy/pokedaisy.nro
   overlay shows FPS/frame time when FPS/CPU is on.
 - [ ] Confirm every tab is crisp at 720p and 1080p (no upscaled 320x240 pixel
   block) and that touch/drag still works.
+
+## 1.6 Phase 6C bridge checks
+
+- [ ] DEX detail shows evolutions and level moves for a known GBA game.
+- [ ] MAP shows the real region-map page with the player's head/cursor.
+- [ ] BATTLE shows `x2` / `x0.5` effectiveness per move; HUD MOVE ADVICE shows
+  the best move and multiplier during a battle.
+- [ ] Quick Menu `TURBO A` turns on/off and keeps A pressed in the game.
+- [ ] Companion SETTINGS > TOUCH CONTROLS changes `PAD SIZE` and `PAD OPACITY`.
+- [ ] STATUS BAR OFF/GAME/COMPANION and FPS/frame overlay still work.
+- [ ] Verify the still-blocked buttons (ITEMS USE/GIVE, PARTY EVOLVE/TAKE,
+  Quick Menu FLY/REPEL destinations) show a clean notice, never a crash.
 
 ## 2. `Swkbd`
 

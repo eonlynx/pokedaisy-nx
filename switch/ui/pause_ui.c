@@ -33,6 +33,7 @@ static struct qa act[15];
 static int actN;
 static int selected;
 static bool open;
+static bool turboA;
 static int submenu; // 0 none, 1 FLY, 2 REPEL, 3 HEAL
 static int subSel;
 static char message[96];
@@ -107,7 +108,7 @@ static void build_actions(void) {
   add_action(QUICK_SAVE_STATE, "SAVE STATE", NULL);
   add_action(QUICK_LOAD_STATE, "LOAD STATE", NULL);
   add_action(QUICK_FF, "FF", NULL);
-  add_action(QUICK_TURBO, "TURBO A", "TURBO A is not connected on Switch yet");
+  add_action(QUICK_TURBO, "TURBO A", NULL);
   add_action(QUICK_TOUCH_SCREEN, "TOUCH SCREEN", "TOUCH SCREEN needs a DS game");
   add_action(QUICK_COMPANION, "COMPANION", NULL);
   if (selected >= actN)
@@ -271,7 +272,12 @@ static void activate(int i) {
     subSel = 0;
     return;
   }
-  if (a->action == QUICK_TURBO || a->action == QUICK_TOUCH_SCREEN) {
+  if (a->action == QUICK_TURBO) {
+    turboA = !turboA;
+    say(turboA ? "TURBO A ON" : "TURBO A OFF");
+    return;
+  }
+  if (a->action == QUICK_TOUCH_SCREEN) {
     say(a->label);
     return;
   }
@@ -305,6 +311,7 @@ bool pause_ui_init(void) {
 }
 void pause_ui_shutdown(void) {}
 bool pause_ui_active(void) { return open; }
+bool pause_ui_turbo(void) { return turboA; }
 
 void pause_ui_open(void) {
   build_actions();

@@ -9,6 +9,8 @@ struct SDL_Renderer;
 bool pause_ui_init(void);
 void pause_ui_shutdown(void);
 bool pause_ui_active(void);
+/* TURBO A: the host ORs A into the core input while this is on. */
+bool pause_ui_turbo(void);
 void pause_ui_open(void);
 void pause_ui_close(void);
 void pause_ui_resize(int width, int height);

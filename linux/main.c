@@ -3117,6 +3117,8 @@ static void run_game_play(const char *path, int maxFrames, const char *shot, boo
 #ifdef POCKET_NATIVE_UI
     if (!pause_ui_active() && !companion_ui_active())
       gameKeys |= hud_ui_virtual_keys();
+    if (pause_ui_turbo())
+      gameKeys |= 1u << RETRO_DEVICE_ID_JOYPAD_A;
 #endif
 #ifdef POCKET_NATIVE_UI
     if (pause_ui_active() || pauseWasActive || companion_ui_active() || companionWasActive) {

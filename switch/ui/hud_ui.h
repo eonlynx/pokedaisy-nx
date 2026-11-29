@@ -17,5 +17,9 @@ unsigned hud_ui_virtual_keys(void);
 int hud_ui_status_mode(void);
 const char *hud_ui_status_name(void);
 void hud_ui_status_next(void);
+int hud_ui_pad_size(void);
+int hud_ui_pad_opacity(void);
+void hud_ui_pad_size_next(void);
+void hud_ui_pad_opacity_next(void);
 
 #endif

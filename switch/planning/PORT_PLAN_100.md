@@ -240,6 +240,12 @@ moves; BOXES/CARD/STATES/NUZLOCKE their save data. Status Bar now cycles
 OFF/GAME/COMPANION and the performance overlay reads `showPerf`. Actions whose
 field/engine bridge is not linked yet show a clean notice.
 
+**Phase 6C status (partial):** DEX lists evolutions and level moves, MAP draws
+the real `pd_map_art` page and player tile, BATTLE shows type effectiveness and
+the native HUD a MOVE ADVICE panel, TURBO A latches A into the host input, and
+the touch pad has size/opacity rows. ITEMS USE/GIVE, PARTY EVOLVE/TAKE, real
+Quick-Menu FLY/REPEL lists and the unified overlay manager remain open.
+
 - QuickMenu RING/GRID, 15 actions, blocked reasons, fly/repel/heal submenus,
   open/close animation, L3 hotkey, touch.
 - HUD: 8 parts, 4 layouts, 4 looks, 3 sizes, status bar, performance overlay,

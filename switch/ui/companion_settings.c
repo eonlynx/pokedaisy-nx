@@ -21,7 +21,7 @@ enum sid {
   S_FF, S_FF_SPEED, S_FF_MODE, S_GAME_SPEED, S_SCENE0, S_SCENE1, S_SCENE2, S_SCENE3, S_SCENE4, S_REWIND,
   S_VOLUME, S_MUTE,
   S_WILD, S_AUTORUN, S_RUNINDOORS, S_REUSABLE_TMS, S_INSTANT_TEXT, S_TRADE_EVOS, S_NUZLOCKE, S_CHEATS,
-  S_VIEW, S_AUTO_ZOOM, S_HUD, S_HUD_LAYOUT, S_HUD_LOOK, S_HUD_SIZE, S_HUD_SHOW, S_PERF, S_STATUS_BAR, S_FILTER, S_QUICK_MENU,
+  S_VIEW, S_AUTO_ZOOM, S_HUD, S_HUD_LAYOUT, S_HUD_LOOK, S_HUD_SIZE, S_HUD_SHOW, S_PERF, S_STATUS_BAR, S_PAD_SIZE, S_PAD_OPACITY, S_FILTER, S_QUICK_MENU,
   S_DARK, S_THEME,
   S_BATTLE_INFO, S_HINTS, S_BATTLE_VIEW, S_ONE_TAP, S_BATTLE_STYLE,
   S_FLY_STYLE, S_FLIGHT_AREA, S_FLY_ON,
@@ -164,6 +164,8 @@ static void build_rows(void) {
     static const char *const names[] = {"SHOW", "LAYOUT", "SIZE", "LOOK", "OPACITY", "HAPTICS", "EDIT LAYOUT"};
     for (int i = 0; i < 7; i++)
       add_row(S_NONE, "TOUCH CONTROLS", names[i]);
+    add_row(S_PAD_SIZE, "TOUCH CONTROLS", "PAD SIZE");
+    add_row(S_PAD_OPACITY, "TOUCH CONTROLS", "PAD OPACITY");
   } else if (page == CP_SPEED) {
     add_row(S_FF, "FF / SPEED", "FF");
     add_row(S_FF_SPEED, "FF / SPEED", "FF SPEED");
@@ -299,6 +301,8 @@ static void value_of(int id, char *out, size_t n) {
   }
   case S_PERF: snprintf(out, n, "%s", s->showPerf ? "ON" : "OFF"); break;
   case S_STATUS_BAR: snprintf(out, n, "%s", hud_ui_status_name()); break;
+  case S_PAD_SIZE: snprintf(out, n, "%d%%", hud_ui_pad_size()); break;
+  case S_PAD_OPACITY: snprintf(out, n, "%d%%", hud_ui_pad_opacity()); break;
   case S_FILTER: snprintf(out, n, "%s", switch_host_lcd() ? "LCD" : "OFF"); break;
   case S_QUICK_MENU: snprintf(out, n, "%s", s->quickGrid ? "GRID" : "RING"); break;
   case S_DARK: snprintf(out, n, "%s", s->darkMode ? "ON" : "OFF"); break;
@@ -497,6 +501,14 @@ static void activate(int id) {
     modal = MODAL_HUD;
     modalSel = 0;
     snprintf(modalTitle, sizeof modalTitle, "HUD SHOW");
+    return;
+  }
+  if (id == S_PAD_SIZE) {
+    hud_ui_pad_size_next();
+    return;
+  }
+  if (id == S_PAD_OPACITY) {
+    hud_ui_pad_opacity_next();
     return;
   }
   if (id == S_STATUS_BAR) {

@@ -272,9 +272,9 @@ the launcher-side info/rename/delete/backup/help subsets.
 | Tab bar | dynamic order `PARTY, DEX, MAP, ITEMS, BOXES, GUIDE, NUZLOCKE, CARD, STATES, ACHIEVEMENTS`; default `PARTY, DEX, MAP, ITEMS, GUIDE`; max 5 + MORE + SETTINGS; BATTLE takes a slot | DONE: configured bits, max 5, MORE, gear, L/R and HID; BATTLE inserted in battle |
 | MORE grid | `MoreScreen.kt` | DONE: 2-column Android-style list of the 10 long labels |
 | PARTY | `PartyScreen.kt`, `GbaPartySlot.kt` (6 slots, 3x2/2x3, long-press drag swap) | DONE native: 6 slots, summary (MOVES/STATS/LEARN/INFO), EXP, safe SWITCH |
-| DEX/details | `PokedexScreen.kt`, `DexDetailPages.kt` | DONE native: filters/list/types/seen-caught; evolution/area/moves detail still abbreviated |
-| MAP | `MapScreen.kt`, `AreaMapView.kt` | DONE native: place/cursor/PLACES/FLY/TAKE OFF; real map art/places reader still pending |
-| ITEMS/BAG | `ItemsScreen.kt`, `SaveBagScreen.kt` | DONE native: pockets/list/descriptions/USE/GIVE buttons; USE/GIVE field bridge still pending |
+| DEX/details | `PokedexScreen.kt`, `DexDetailPages.kt` | DONE native: filters/list/types/evolutions/level moves; capture-area list still abbreviated |
+| MAP | `MapScreen.kt`, `AreaMapView.kt` | DONE native: real `pd_map_art` page/player tile + PLACES/FLY/TAKE OFF UI; field destinations bridge pending |
+| ITEMS/BAG | `ItemsScreen.kt`, `SaveBagScreen.kt` | PARTIAL native: pockets/list/descriptions/USE/GIVE buttons; field action bridge still pending |
 | BOXES/PC | `BoxesScreen.kt`, `PcBoxesScreen.kt` | DONE native: box names/grid/species when the core provides `ui->boxes`; empty state otherwise |
 | GUIDE | `GuideScreen.kt` | DONE native: page/section/entry text with ui_kit; Atkinson reading text |
 | NUZLOCKE | `NuzlockeScreen.kt` | DONE native: host run/area/alive-dead/encounters; edit popups still pending |
@@ -284,12 +284,12 @@ the launcher-side info/rename/delete/backup/help subsets.
 | Tab availability/labels | 3DS: PARTY/ITEMS/STATES only; unsupported: SETTINGS/ACHIEVEMENTS/MORE; ITEMS becomes CUBE/INVENTORY/POCKETS/PACK/ITEM/BAG, ACHIEVEMENTS becomes CHEEVOS | DONE for the Android labels; user-configurable bar |
 | Companion SETTINGS pages | `CompanionSettingsScreen.kt` (HOME, TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS, PARTNERS, HELP) | DONE structure: 15 pages; real `pd_settings` rows connected; blocked rows show N/A |
 | Quick Menu RING/GRID | `QuickMenu.kt`; RING circular wheel, GRID balanced rows; 55% scrim; 300/220 ms open/close; L3 | DONE native geometry: RING/GRID, 55% scrim, 15 tiles, touch/outside-close and D-pad/A/B |
-| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | DONE 15 rows; core actions execute; HEAL/ROD/TURBO/TOUCH and FLY/REPEL submenus show clean blocked states |
-| HUD parts | PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE | PARTIAL native: PARTY/MAP/BALLS/REPEL/PC/BAG/WILD; MOVE_ADVICE placeholder |
+| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | DONE 15 rows; core actions execute; TURBO A latches; HEAL/ROD/TOUCH and FLY/REPEL destination lists still blocked |
+| HUD parts | PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE | DONE native with MOVE ADVICE using type effectiveness |
 | HUD layouts/looks/sizes | CORNERS/CORNERS 2/RAILS/DOCK; GAME/GLASS/WHITE GLASS/WINDOW; SMALL/NORMAL/LARGE | DONE layout/look/size selection at window resolution; MOVE_ADVICE/battle panels partial |
 | Status bar/performance | `GameStatusBar.kt` (OFF/GAME/COMPANION), `PerformanceOverlay.kt` | DONE native: battery bar + OFF/GAME/COMPANION selector + FPS/frame overlay |
-| Battle buttons/controls | `BattleButtons.kt`, `BattleControls*.kt` | PARTIAL: real `pd_ui` battle tab scaled into the shell |
-| Touch controls/editor | `TouchControls*.kt` | PARTIAL: native D-pad/A/B overlay injects keys; presets/looks/editor blocked |
+| Battle buttons/controls | `BattleButtons.kt`, `BattleControls*.kt` | PARTIAL native battle tab: cards/HP/types/moves/effectiveness; suggestions/INFO detail open |
+| Touch controls/editor | `TouchControls*.kt` | PARTIAL: native D-pad/A/B overlay injects keys, size/opacity rows; presets/looks/editor blocked |
 
 ## 7. Feature/engine matrix
 

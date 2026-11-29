@@ -16,7 +16,7 @@ Open spikes and unanswered questions are tracked in
 
 Sizes: **S** / **M** / **L** / **XL**.
 
-## 100% parity plan (current block: Phase 6B native Companion tabs landed)
+## 100% parity plan (current block: Phase 6C live bridges, partial)
 
 The exhaustive audit is in [AUDIT_100.md](AUDIT_100.md),
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
@@ -29,10 +29,12 @@ pre-rendered TOOLS cards), Phase 2A (full header with ADD, ADD GAMES,
 fling), Phase 2B (one-screen media page on X) and the Phase 3 launcher pieces
 (SORT BY selector, Search dialog/strip with live accent-insensitive filtering,
 offline DocsReader, exact pills/focus, blocked notices) are built in
-`dist/PokeDaisy-NX-android-classic-6.nro` (SHA-256
-`B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE`).
-Phase 6B draws all remaining Companion tabs natively (no 320x240 canvas) and
-adds the status-bar selector/performance overlay.
+`dist/PokeDaisy-NX-android-classic-6c.nro` (SHA-256
+`19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE`).
+Phase 6C adds DEX evolutions/moves, real map art, battle/move-advice
+effectiveness, TURBO A and touch pad size/opacity. ITEMS USE/GIVE, PARTY
+EVOLVE/TAKE, real Quick-Menu FLY/REPEL lists and the overlay manager remain
+open.
 
 Order:
 
