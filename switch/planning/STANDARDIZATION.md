@@ -54,17 +54,17 @@ touch are equal.
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
 [PARITY_GAPS.md](PARITY_GAPS.md).
 
-## 0.2 Current implementation status (Phase 6C)
+## 0.2 Current implementation status (Phase 6D + 7A)
 
-Built in `dist/PokeDaisy-NX-android-classic-6c.nro` (SHA-256
-`19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE`,
-0 undefined symbols): DEX evolutions/level moves, real `pd_map_art`/player
-tile, BATTLE/HUD MOVE ADVICE effectiveness, TURBO A, and touch pad size/
-opacity. ITEMS USE/GIVE, PARTY EVOLVE/TAKE, real Quick-Menu FLY/REPEL
-destinations and the unified overlay manager remain open. Earlier
-`classic-6` (`B1F0ECE5...`), `classic-5` (`B720A43E...`), `classic-4`
-(`AD9F2456...`), `classic-3` (`1FBFA0D1...`), `classic-2` (`02161206...`) and
-`classic-1` (`6156C45A...`) remain as references.
+Built in `dist/PokeDaisy-NX-android-classic-7a.nro` (SHA-256
+`79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`,
+0 undefined symbols): live ITEMS USE/GIVE, PARTY TAKE/EVOLVE, Quick-Menu and
+MAP FLY/REPEL, PixelSmall default with a FONT switch, one host overlay owner,
+`pk_cheats` linked with per-CRC `.cheats`, a master switch, ADD CODE through
+`Swkbd` and the 15 built-in GBA cheats. Earlier `classic-6c`
+(`19323B72...`), `classic-6` (`B1F0ECE5...`), `classic-5` (`B720A43E...`),
+`classic-4` (`AD9F2456...`), `classic-3` (`1FBFA0D1...`), `classic-2`
+(`02161206...`) and `classic-1` (`6156C45A...`) remain as references.
 ## 1. Module inventory and current incompatibilities
 
 | Module | Role today | Problem / risk |

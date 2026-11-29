@@ -178,6 +178,35 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
   Quick-Menu FLY/REPEL lists, capture-area lists, full battle suggestions and
   the unified overlay manager remain open.
 
+## In-game - Phase 6D + 7A (live bridges and CHEATS)
+
+- [x] ITEMS `USE` / `GIVE` call `pd_items.c` through a native party picker;
+  verdicts, move picks and Android outcome text are shown.
+- [x] PARTY `TAKE` removes the held item; `EVOLVE` runs the configured trade
+  evolution (`tradeEvoTarget`/`Scene`/`Return`/`Lock`, CRC-checked).
+- [x] Quick Menu `FLY` lists real destinations and flies there; `REPEL` lists
+  the bag's kinds and uses the chosen one. MAP `FLY`/`TAKE OFF` use the same
+  core bridges.
+- [x] PixelSmall is the default UI font; launcher and Companion `FONT` rows
+  switch to PixelOperator; Atkinson stays for DocsReader/GUIDE.
+- [x] One host overlay owner (`SYNC_OVERLAY`) replaces competing
+  `nativePause`/`nativeOverlay` writes.
+- [x] `pk_cheats.c` is linked. Per-CRC files live at
+  `sdmc:/switch/pokedaisy/cheats/<crc>.cheats`; the master switch is persisted
+  in `master.ini` and mirrored to settings.
+- [x] Companion SETTINGS > CHEATS/ADD CODE, launcher SETTINGS > CHEATS/ADD CODE
+  and the game menu's CHEATS row are live; ADD CODE uses `Swkbd`.
+- [x] The 15 built-in GBA cheats (walls, money, candies, balls, shiny, catch,
+  HP, PP, EXP, no wild, eggs, badges, TMs, dex, fly) are ported to C and keyed
+  to Emerald/FireRed/LeafGreen/Ultra Violet code revisions; code patches are
+  restored when switched off.
+- [x] Build: `dist/PokeDaisy-NX-android-classic-7a.nro`, 15,797,632 bytes,
+  SHA-256 `79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`,
+  0 undefined symbols. Protected NROs untouched, including `classic-6c`
+  `19323B72...`.
+- [x] Commit `32517faf`: Phase 6D + 7A live field bridges and real CHEATS.
+- [ ] Hardware validation and the remaining save-editor/PKSM back ends.
+
 ## Port foundation
 
 - [x] Single NRO with the mGBA libretro core linked statically

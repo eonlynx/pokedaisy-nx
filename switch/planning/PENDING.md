@@ -16,7 +16,7 @@ Open spikes and unanswered questions are tracked in
 
 Sizes: **S** / **M** / **L** / **XL**.
 
-## 100% parity plan (current block: Phase 6C live bridges, partial)
+## 100% parity plan (current block: Phase 6D + 7A landed)
 
 The exhaustive audit is in [AUDIT_100.md](AUDIT_100.md),
 [UI_BEHAVIOUR_SPEC.md](UI_BEHAVIOUR_SPEC.md),
@@ -29,12 +29,14 @@ pre-rendered TOOLS cards), Phase 2A (full header with ADD, ADD GAMES,
 fling), Phase 2B (one-screen media page on X) and the Phase 3 launcher pieces
 (SORT BY selector, Search dialog/strip with live accent-insensitive filtering,
 offline DocsReader, exact pills/focus, blocked notices) are built in
-`dist/PokeDaisy-NX-android-classic-6c.nro` (SHA-256
-`19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE`).
-Phase 6C adds DEX evolutions/moves, real map art, battle/move-advice
-effectiveness, TURBO A and touch pad size/opacity. ITEMS USE/GIVE, PARTY
-EVOLVE/TAKE, real Quick-Menu FLY/REPEL lists and the overlay manager remain
-open.
+`dist/PokeDaisy-NX-android-classic-7a.nro` (SHA-256
+`79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`).
+Phase 6D adds live ITEMS USE/GIVE, PARTY TAKE/EVOLVE, Quick-Menu and MAP
+FLY/REPEL lists, PixelSmall default, FONT selection and one overlay owner.
+Phase 7A links `pk_cheats`, per-CRC `.cheats`, the master switch, ADD CODE
+through `Swkbd`, and the 15 built-in GBA cheats in Companion, launcher and
+the game menu. Save editor/trade/Pal Park/Transfer/Collection and hardware
+validation remain open.
 
 Order:
 

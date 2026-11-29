@@ -240,11 +240,15 @@ moves; BOXES/CARD/STATES/NUZLOCKE their save data. Status Bar now cycles
 OFF/GAME/COMPANION and the performance overlay reads `showPerf`. Actions whose
 field/engine bridge is not linked yet show a clean notice.
 
-**Phase 6C status (partial):** DEX lists evolutions and level moves, MAP draws
-the real `pd_map_art` page and player tile, BATTLE shows type effectiveness and
-the native HUD a MOVE ADVICE panel, TURBO A latches A into the host input, and
-the touch pad has size/opacity rows. ITEMS USE/GIVE, PARTY EVOLVE/TAKE, real
-Quick-Menu FLY/REPEL lists and the unified overlay manager remain open.
+**Phase 6D + 7A status:** ITEMS USE/GIVE and PARTY TAKE now call
+`pd_items.c` with a native party picker; PARTY EVOLVE runs the configured
+trade-evolution functions; Quick Menu FLY/REPEL and MAP FLY use the live
+destination/bag lists; `TURBO A` stays latched; PixelSmall is the default
+with PIXEL OPERATOR selectable in FONT; one host overlay owner now drives
+`pd_core_native_overlay`. `pk_cheats.c` is linked to the mGBA core with
+per-CRC `.cheats` files under `sdmc:/switch/pokedaisy/cheats/`, a master
+switch, ADD CODE through `Swkbd`, and the 15 built-in GBA cheats. The
+launcher CHEATS page and the 16-row game menu are live.
 
 - QuickMenu RING/GRID, 15 actions, blocked reasons, fly/repel/heal submenus,
   open/close animation, L3 hotkey, touch.
@@ -261,7 +265,7 @@ Acceptance: 60fps with HUD+Quick Menu; every touch surface accepts HID.
 
 Order by dependency and user value:
 
-1. Cheats (`pk_cheats` + Android CHEATS/ADD CODE UI).
+1. Cheats (`pk_cheats` + Android CHEATS/ADD CODE UI) - **Phase 7A landed**.
 2. Save editor/trade/pal park/transfer/collection (`pd_save`/PKSM-Core).
 3. Link Play (`pk_link` + Android LinkActivity UI).
 4. RetroAchievements (`rcheevos` + Achievements UI).

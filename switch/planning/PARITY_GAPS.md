@@ -73,7 +73,7 @@ rules are in [`UI_BEHAVIOUR_SPEC.md`](UI_BEHAVIOUR_SPEC.md).
 | SAVE EDITOR | GBA/editable DS/Gen5 | BLOCKED/muted | save editor |
 | SAVE FOLDER | always | BLOCKED/muted | per-game folder |
 | DEFAULT SAVE FOLDER | custom folder | BLOCKED/muted (row drawn) | per-game folder |
-| CHEATS | always | BLOCKED/muted | cheats UI |
+| CHEATS | GBA / GBA hack | DONE: master, built-ins, CODES, ADD CODE | `.cheats` store |
 | ADD TO HOME | always (Android) | BLOCKED/muted (row drawn; Android-only action) | NCA |
 | HIDE | always | DONE | hidden store |
 | DELETE | not linked | DONE with confirmation | file delete |
@@ -153,8 +153,8 @@ Android `Screen` enum and current status:
 | SCREENSCRAPER | account/setup | BLOCKED rows, clean notice |
 | HIDDEN | hidden games list/show | DONE: list, SHOW, SHOW ALL |
 | ACHIEVEMENTS | RA account/list | BLOCKED rows |
-| CHEATS | list/import/toggle | BLOCKED rows |
-| CHEAT_ADD | type/code/name | BLOCKED rows |
+| CHEATS | master/list/toggle + ADD CODE | DONE: real `.cheats`, built-ins and `Swkbd` |
+| CHEAT_ADD | type/code/name | DONE: TYPE/CODE/NAME/ADD CODE via `Swkbd` |
 | LICENSES | license list | DONE: component/license list |
 | HELP | docs reader | DONE: opens DocsReader |
 | COOP_PAIR/JOIN/PARTNERS/RELAY | coop pages | BLOCKED rows, clean notice |
@@ -282,14 +282,14 @@ the launcher-side info/rename/delete/backup/help subsets.
 | STATES | `StatesScreen.kt` | DONE native: 10 slots/when/thumbnails from the host |
 | ACHIEVEMENTS | `AchievementsScreen.kt` | BLOCKED: clean empty state (no rcheevos backend) |
 | Tab availability/labels | 3DS: PARTY/ITEMS/STATES only; unsupported: SETTINGS/ACHIEVEMENTS/MORE; ITEMS becomes CUBE/INVENTORY/POCKETS/PACK/ITEM/BAG, ACHIEVEMENTS becomes CHEEVOS | DONE for the Android labels; user-configurable bar |
-| Companion SETTINGS pages | `CompanionSettingsScreen.kt` (HOME, TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS, PARTNERS, HELP) | DONE structure: 15 pages; real `pd_settings` rows connected; blocked rows show N/A |
+| Companion SETTINGS pages | `CompanionSettingsScreen.kt` (HOME, TAB BAR, GAME BUTTONS, HOTKEYS, SHADERS, HUD, QUICK MENU, TOUCH CONTROLS, SPEED, DISPLAY, CHEATS, ADD CODE, TWEAKS, PARTNERS, HELP) | DONE structure: 15 pages; real `pd_settings` rows connected; CHEATS/ADD CODE live, other blocked rows show N/A |
 | Quick Menu RING/GRID | `QuickMenu.kt`; RING circular wheel, GRID balanced rows; 55% scrim; 300/220 ms open/close; L3 | DONE native geometry: RING/GRID, 55% scrim, 15 tiles, touch/outside-close and D-pad/A/B |
-| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | DONE 15 rows; core actions execute; TURBO A latches; HEAL/ROD/TOUCH and FLY/REPEL destination lists still blocked |
+| Quick actions | `QuickAction`: PC, HEAL, FLY, FLIGHT, FLASH, REPEL, BIKE, ROD, WILD, SAVE_STATE, LOAD_STATE, FF, TURBO, TOUCH_SCREEN, COMPANION; blocked dimmed with reason | DONE 15 rows; FLY/REPEL lists live; TURBO A latches; HEAL/ROD/TOUCH remain blocked |
 | HUD parts | PARTY, MAP, BALLS, REPEL, PC, BAG, WILD, MOVE_ADVICE | DONE native with MOVE ADVICE using type effectiveness |
 | HUD layouts/looks/sizes | CORNERS/CORNERS 2/RAILS/DOCK; GAME/GLASS/WHITE GLASS/WINDOW; SMALL/NORMAL/LARGE | DONE layout/look/size selection at window resolution; MOVE_ADVICE/battle panels partial |
 | Status bar/performance | `GameStatusBar.kt` (OFF/GAME/COMPANION), `PerformanceOverlay.kt` | DONE native: battery bar + OFF/GAME/COMPANION selector + FPS/frame overlay |
 | Battle buttons/controls | `BattleButtons.kt`, `BattleControls*.kt` | PARTIAL native battle tab: cards/HP/types/moves/effectiveness; suggestions/INFO detail open |
-| Touch controls/editor | `TouchControls*.kt` | PARTIAL: native D-pad/A/B overlay injects keys, size/opacity rows; presets/looks/editor blocked |
+| Touch controls/editor | `TouchControls*.kt` | PARTIAL: native D-pad/A/B overlay injects keys, PAD SIZE/PAD OPACITY rows; presets/looks/editor blocked |
 
 ## 7. Feature/engine matrix
 
@@ -303,7 +303,7 @@ the launcher-side info/rename/delete/backup/help subsets.
 | Save editor/trade/Pal Park/Transfer/Collection | Gen3-5 | MISSING | mostly pure Kotlin + save readers; needs C port |
 | Link Play (2-4 GBA) | `pk_link.c` | MISSING | portable C, not linked |
 | Online co-op | Emerald bridge + network | MISSING/ANDROID-ONLY transport | C bridge portable; transport Kotlin/Android |
-| Cheats (GBA/DS) | `pk_cheats`/AR | ENGINE PRESENT, UI/loader missing | portable C / DS-specific |
+| Cheats (GBA/DS) | `pk_cheats`/AR | GBA DONE: engine linked, per-CRC store, UI, built-ins; DS open | portable C / DS-specific |
 | RetroAchievements | rcheevos + HTTP | MISSING | rcheevos C portable; host HTTP/JNI missing |
 | Fast-forward/rewind/slowmo/game speed/FF music | yes | PARTIAL | host logic; rewind threaded |
 | Widescreen/EXPAND/wide camera | `pk_wide*` | PARTIAL (core linked) | portable C |
@@ -328,7 +328,7 @@ the launcher-side info/rename/delete/backup/help subsets.
   `pk_wide.c`, `pk_wide_gb.c`, `pk_gb_field.c`, `linux/fly.c`,
   `linux/flight.c`, `linux/flash.c`, `linux/field_items.c`, `linux/wild.c`,
   `linux/gb_field.c`, `linux/polished_field.c`.
-- **Portable C but not linked:** `pk_cheats.c`, `pk_rewind.c`, `pk_link.c`,
+- **Portable C but not linked:** `pk_rewind.c`, `pk_link.c`,
   `pk_coop*.c`, `pk_state.c`, `pk_savevf.c`, `pk_host.c`.
 - **Portable logic that is Kotlin-only today:** Gen 3/4/5 save reads/edits,
   trade, Pal Park, Poké Transfer, Collection, BPS, archives, cheat

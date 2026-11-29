@@ -3,15 +3,18 @@
 This directory is the entry point for the Switch port. It does not replace the
 code or the area-specific documents.
 
-## Current block: Phase 6C live bridges (partial)
+## Current block: Phase 6D + 7A live bridges and CHEATS
 
-This block connected the S/M live bridges that were ready: DEX evolutions/
-level moves, real region-map art, battle/ HUD MOVE ADVICE effectiveness,
-TURBO A and touch pad size/opacity. It produced
-`dist/PokeDaisy-NX-android-classic-6c.nro` (15,744,384 bytes, SHA-256
-`19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE`),
-0 undefined symbols. `classic-6` (`B1F0ECE5...`), `classic-5`, `classic-4`,
-`classic-3`, `classic-2`, `classic-1` and every protected NRO are untouched.
+This block closed the remaining field bridges (ITEMS USE/GIVE, PARTY
+TAKE/EVOLVE, live Quick-Menu/MAP FLY and REPEL), made PixelSmall the default
+font with a FONT switch, and put one owner over the native overlays. It
+linked `pk_cheats` with per-CRC `.cheats` files, a master switch, ADD CODE
+through `Swkbd` and the 15 built-in GBA cheats. It produced
+`dist/PokeDaisy-NX-android-classic-7a.nro` (15,797,632 bytes, SHA-256
+`79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04`),
+0 undefined symbols. `classic-6c` (`19323B72...`), `classic-6`
+(`B1F0ECE5...`), `classic-5`, `classic-4`, `classic-3`, `classic-2`,
+`classic-1` and every protected NRO are untouched.
 
 - **Phase 2B:** `X` opens the one-screen `LauncherMediaPage`: cover/fanart
   backdrop with the Android gradient, box art, title window, 3:2 picture,
@@ -36,8 +39,13 @@ TURBO A and touch pad size/opacity. It produced
   FPS/frame overlay are wired.
 - **Phase 6C:** DEX evolutions/level moves, real map art/player tile, battle
   and HUD MOVE ADVICE type effectiveness, TURBO A, pad size/opacity.
-- **Open:** ITEMS USE/GIVE field bridge, PARTY EVOLVE/TAKE, real Quick-Menu
-  FLY/REPEL destinations, full battle suggestions, overlay manager,
+- **Phase 6D:** live ITEMS USE/GIVE, PARTY TAKE/EVOLVE, Quick-Menu/MAP
+  FLY and REPEL, PixelSmall default, FONT selector, one overlay owner.
+- **Phase 7A:** `pk_cheats` linked, per-CRC `.cheats`, master switch,
+  ADD CODE via `Swkbd`, 15 built-in GBA cheats, live Companion/launcher/menu
+  CHEATS pages.
+- **Open:** full battle suggestions, save editor/trade/Pal Park/Transfer/
+  Collection,
   achievements/TOOLS backends and hardware validation.
 
 Read the audit first:
@@ -91,9 +99,9 @@ the clean blocked/notice state. Recorded in `AUDIT_100.md` §1.
 | Item | Value |
 |---|---|
 | Branch | `switch/daisy-launcher` |
-| Last code | `b3157ca9` - Phase 6C live bridges |
-| Latest test NRO | `dist/PokeDaisy-NX-android-classic-6c.nro` |
-| Latest test SHA-256 | `19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE` |
+| Last code | `32517faf` - Phase 6D + 7A live bridges and CHEATS |
+| Latest test NRO | `dist/PokeDaisy-NX-android-classic-7a.nro` |
+| Latest test SHA-256 | `79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04` |
 | Previous NROs | `classic-6` `B1F0ECE5...`, `classic-5` `B720A43E...`, `classic-4` `AD9F2456...`, `classic-3` `1FBFA0D1...`, `classic-2` `02161206...`, `classic-1` `6156C45A...`, `launcher-classic` `448F65CE...` (protected) |
 | Undefined symbols | 0 |
 | Hardware | pending |

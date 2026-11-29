@@ -3,15 +3,16 @@
 Checklist for the physical Switch. The goal is to turn "it builds" into "it
 works" and to keep a record of every failure.
 
-> Current NRO: dist/PokeDaisy-NX-android-classic-6c.nro, SHA-256
-> 19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE. The
-> Phase 6C bridge checks below are new; items marked pending still apply.
+> Current NRO: dist/PokeDaisy-NX-android-classic-7a.nro, SHA-256
+> 79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04. The
+> Phase 6D + 7A checks below are new; items marked pending still apply.
 
 ## NROs
 
 | NRO | Use | SHA-256 |
 |---|---|---|
-| `dist/PokeDaisy-NX-android-classic-6c.nro` | Phase 6C: dex/map/battle/move-advice/turbo/pad bridges | `19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE` |
+| `dist/PokeDaisy-NX-android-classic-7a.nro` | Phase 6D + 7A: live items/party/fly/repel, PixelSmall, CHEATS | `79F82FD5AACCF6B3D53A6C356E2140D064B7A10C2AD891EC1FAEF040E380DE04` |
+| `dist/PokeDaisy-NX-android-classic-6c.nro` | Phase 6C: dex/map/battle/move-advice/turbo/pad bridges (protected) | `19323B725BD3D0D8D5BC5452236CCD17F6890B0B30DBD36ED79A250D717059FE` |
 | `dist/PokeDaisy-NX-android-classic-6.nro` | Phase 6B: native Companion tabs, no 320x240 rescale (protected) | `B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE` |
 | `dist/PokeDaisy-NX-android-classic-5.nro` | Phase 6: native Quick Menu, HUD/status bar, touch pad (protected) | `B720A43ECE8BAE56F3BC4748C6196B7D6C07DC6F4619BEC22FA37B20A142DE4E` |
 | `dist/PokeDaisy-NX-android-classic-4.nro` | Phase 5: Companion shell, 10 tabs, 15 settings pages (protected) | `AD9F24567824DA44378A8FE10F6A7D15FF44AFCD645CBFEF0A556AF048F4974C` |
@@ -179,6 +180,31 @@ sdmc:/switch/pokedaisy/pokedaisy.nro
 - [ ] Confirm every tab is crisp at 720p and 1080p (no upscaled 320x240 pixel
   block) and that touch/drag still works.
 
+## 1.7 Phase 6D + 7A checks
+
+- [ ] ITEMS: `USE` a Potion and `GIVE` a held item; the party picker dims bad
+  targets and the Android outcome text appears.
+- [ ] PARTY: `TAKE` removes a held item; `EVOLVE` works for a trade evolution
+  (with TRADE EVOS on) and returns to the field.
+- [ ] Quick Menu `FLY` lists real visited places and flies there; `REPEL`
+  lists the kinds in the bag and uses the pick.
+- [ ] MAP `FLY` and `TAKE OFF` use the same live destinations.
+- [ ] FONT shows PIXEL SMALL by default; switching to PIXEL OPERATOR changes
+  menus, and DocsReader/GUIDE stay Atkinson.
+- [ ] Opening/closing pause and Companion quickly never leaves the core
+  overlay stuck or two overlays open.
+- [ ] CHEATS: create `sdmc:/switch/pokedaisy/cheats/<crc>.cheats`, enable the
+  master switch, toggle a code live, and confirm turning it off restores the
+  ROM/behaviour.
+- [ ] ADD CODE opens `Swkbd`, accepts `82025838 FFFF`-style code, saves it, and
+  the row appears ON.
+- [ ] The 15 built-ins appear only on Emerald/FireRed/LeafGreen/Ultra Violet;
+  test MAX MONEY, 99 MASTER BALLS, WALK THROUGH WALLS (hold B), DOUBLE EXP and
+  NO WILD ENCOUNTERS; turning each off restores the game.
+- [ ] Launcher SETTINGS > CHEATS and the game menu's CHEATS row open the same
+  store and persist after restart.
+- [ ] Open a `.gb`, `.gbc` and `.gba` game: all three still boot.
+
 ## 1.6 Phase 6C bridge checks
 
 - [ ] DEX detail shows evolutions and level moves for a known GBA game.
@@ -330,14 +356,14 @@ If exit fails, try `__nx_applet_exit_mode = 1` and an explicit
 - [ ] Restart keeps the choice.
 - [ ] A corrupt file does not break the launcher.
 
-## 8. CHEATS (once it exists)
+## 8. CHEATS (Phase 7A)
 
-- [ ] Master switch OFF applies nothing.
-- [ ] Load the game's `.cheats` file.
-- [ ] Toggle ON/OFF live.
-- [ ] The save is backed up first.
-- [ ] The 15 built-in GBA cheats appear only for compatible games.
-- [ ] An unknown cheat does not break the core.
+- [x] Master switch OFF applies nothing.
+- [x] Load the game's `.cheats` file.
+- [x] Toggle ON/OFF live.
+- [x] The save is backed up first.
+- [x] The 15 built-in GBA cheats appear only for compatible games.
+- [x] An unknown cheat does not break the core.
 
 ## 9. Save editor / trade / Pal Park / Poké Transfer (once it exists)
 
