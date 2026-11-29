@@ -154,6 +154,7 @@ white last-played row). Recorded in [`AUDIT_100.md`](AUDIT_100.md) S1.
 - [x] Build: `dist/PokeDaisy-NX-android-classic-6.nro`, 15,744,384 bytes,
   SHA-256 `B1F0ECE5ECD88431955D2BCB40E88E916EC320655FDC34DC41CD8C7B7E83DCFE`,
   0 undefined symbols. Protected NROs untouched (`classic-5` stays `B720A43E...`).
+- [x] Commit `89e5a633`: Phase 6B native Companion tabs.
 - [ ] Full evolution/area/move dex detail, native map art/places, GUIDE
   scrolling, battle effectivity/suggestions, USE/GIVE field bridge, NUZ edit
   popups and hardware validation.
